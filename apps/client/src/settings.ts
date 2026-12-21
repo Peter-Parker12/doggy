@@ -41,7 +41,7 @@ export const DEFAULTS: Settings = {
   dogName: '',
 };
 
-const KEY = 'dogCultureSettings.v1';
+const KEY = 'doggySettings.v1';
 
 function load(): Settings {
   let stored: Partial<Settings> = {};

@@ -1,8 +1,8 @@
 services:
-  dog-culture:
+  doggy:
     build: .
-    image: dog-culture:latest
-    container_name: dog-culture
+    image: doggy:latest
+    container_name: doggy
     restart: unless-stopped
     ports:
       # Bound to localhost only: cloudflared on the host reaches it, the internet cannot.

@@ -1,4 +1,4 @@
-# Dog Culture: Design and Build Spec
+# Doggy: Design and Build Spec
 
 A 3D multiplayer browser game. Every player starts as the same dog, completes missions or wins fights to evolve through 20 breeds, and explores a compact, zoned city shared with other players and roaming NPC dogs.
 
@@ -43,7 +43,7 @@ Platform: desktop browsers first (WebGL2). Mobile browsers are a stretch goal. V
 | Hosting | Static client on CDN (Cloudflare Pages); server on Fly.io or Railway; managed Postgres and Redis |
 
 ```
-dog-culture/
+doggy/
   DESIGN.md
   package.json            # pnpm workspace root
   pnpm-workspace.yaml

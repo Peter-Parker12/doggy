@@ -31,7 +31,7 @@ const gameServer = new Server({ transport: new WebSocketTransport({ server: http
 gameServer.define('region', RegionRoom);
 
 gameServer.listen(port, '0.0.0.0').then(() => {
-  console.log(`dog-culture listening on :${port}`);
+  console.log(`doggy listening on :${port}`);
   console.log(serveStatic ? `serving client from ${clientDist}` : `no client build at ${clientDist} (API/WS only)`);
 });
 

@@ -5,10 +5,10 @@ One container serves everything on port **4029**: the web client, the `/health` 
 ## 1. Run the container
 
 ```bash
-git clone <your repo> dog-culture && cd dog-culture
+git clone <your repo> doggy && cd doggy
 docker compose up -d --build
 curl localhost:4029/health        # {"ok":true,"protocol":1}
-docker compose logs -f dog-culture
+docker compose logs -f doggy
 ```
 
 The compose file publishes `127.0.0.1:4029:4029`, so only the VPS itself (and cloudflared) can reach it. To test directly from outside before the tunnel is set up, temporarily change it to `"4029:4029"`.
@@ -16,8 +16,8 @@ The compose file publishes `127.0.0.1:4029:4029`, so only the VPS itself (and cl
 Without compose:
 
 ```bash
-docker build -t dog-culture .
-docker run -d --name dog-culture --restart unless-stopped -p 127.0.0.1:4029:4029 dog-culture
+docker build -t doggy .
+docker run -d --name doggy --restart unless-stopped -p 127.0.0.1:4029:4029 doggy
 ```
 
 ## 2. Cloudflare Tunnel
@@ -37,7 +37,7 @@ ingress:
   - service: http_status:404
 ```
 
-If cloudflared itself runs as a container, put it on the same Docker network and use `http://dog-culture:4029` as the service.
+If cloudflared itself runs as a container, put it on the same Docker network and use `http://doggy:4029` as the service.
 
 ## 3. Operating notes
 
