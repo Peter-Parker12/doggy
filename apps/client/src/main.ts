@@ -35,6 +35,10 @@ const SERVER_URL =
 
 // ---------- renderer / scene ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
+// ?stats shows fps, draw calls and triangles (for finding what makes the game slow)
+const statsEl = new URLSearchParams(location.search).has('stats') ? document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;left:8px;bottom:8px;z-index:99;font:12px monospace;color:#fff;background:rgba(0,0,0,.6);padding:4px 8px;border-radius:4px;pointer-events:none' })) : null;
+let statsFrames = 0;
+let statsT = performance.now();
 function applyQuality() {
   const ratio = settings.quality === 'low' ? 0.6 : settings.quality === 'medium' ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, 2);
   renderer.setPixelRatio(ratio);
@@ -692,6 +696,16 @@ function frame(now: number) {
   }
 
   renderer.render(scene, camera);
+  if (statsEl) {
+    statsFrames++;
+    const now = performance.now();
+    if (now - statsT > 1000) {
+      const i = renderer.info;
+      statsEl.textContent = `${Math.round((statsFrames * 1000) / (now - statsT))} fps | ${i.render.calls} draw calls | ${(i.render.triangles / 1000).toFixed(0)}k tris | ${i.memory.geometries} geometries, ${i.memory.textures} textures`;
+      statsFrames = 0;
+      statsT = now;
+    }
+  }
   requestAnimationFrame(frame);
 }
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HUB_LAYOUT, MAP_BOUNDS, PARKS, ROADS, WATER_RECTS, type BuildingDef, type Road } from '@dog/shared';
-import { concreteTexture, cobbleTexture, facadeMaterial, grassTexture, gravelTexture, plainAsphalt, roadTexture, roofMaterial } from './textures';
+import { concreteTexture, cobbleTexture, facadeMaterial, tintScale, grassTexture, gravelTexture, plainAsphalt, roadTexture, roofMaterial } from './textures';
 import { treeGeometry, vertexColorMaterial } from './props';
 
 /** Helpers owned by hub.ts, passed in to avoid an import cycle. */
@@ -109,9 +109,18 @@ export function buildBlocks(parent: THREE.Object3D, list: BuildingDef[]) {
     top.setIndex(faceIdx(2));
     g.dispose();
     const cell = `${Math.floor(b.cx / CELL)},${Math.floor(b.cz / CELL)}`;
-    const mk = `${b.style}|${b.tint}`;
+    // One material per style (not per colour variant): the variant is a vertex colour, so a chunk is a handful of draws.
+    const mk = b.style;
     const key = `${mk}|${cell}`;
-    if (!mats.has(mk)) mats.set(mk, facadeMaterial(b.style, b.tint, 6, 2));
+    if (!mats.has(mk)) {
+      const m = facadeMaterial(b.style, 0, 6, 2).clone();
+      m.vertexColors = true;
+      mats.set(mk, m);
+    }
+    const [cr, cg, cb] = tintScale(b.style, b.tint);
+    const colors: number[] = [];
+    for (let i = 0; i < side.getAttribute('position').count; i++) colors.push(cr, cg, cb);
+    side.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     (sides.get(key) ?? sides.set(key, []).get(key)!).push(side);
     (tops.get(cell) ?? tops.set(cell, []).get(cell)!).push(top);
   }

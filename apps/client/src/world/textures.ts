@@ -56,6 +56,15 @@ function drawWindow(g: CanvasRenderingContext2D, x: number, y: number, w: number
   g.fillRect(x - 4, y + h + 3, w + 8, 3); // sill shadow
 }
 
+/** Colour of palette entry `tint` relative to entry 0, to multiply into vertex colours (one texture per style, tinted per building). */
+export function tintScale(style: BuildingStyle, tint: number): [number, number, number] {
+  const pal = PALETTES[style];
+  const a = new THREE.Color(pal[0]);
+  const b = new THREE.Color(pal[tint % pal.length]);
+  const f = (x: number, y: number) => Math.min(2, Math.max(0.35, y / Math.max(x, 0.04)));
+  return [f(a.r, b.r), f(a.g, b.g), f(a.b, b.b)];
+}
+
 const facadeCache = new Map<string, THREE.Texture>();
 /** One tile = 2 x 2 window cells (about 6 m x 6.4 m). */
 export function facadeTexture(style: BuildingStyle, tint: number): THREE.Texture {
