@@ -25,6 +25,8 @@ export function initInput(canvas: HTMLElement, active: () => boolean, onPause: (
   document.addEventListener('pointerlockchange', () => { input.locked = document.pointerLockElement === canvas; lookId = -1; });
   document.addEventListener('mousemove', (e) => { if (!input.locked || !active()) return; input.look -= e.movementX * 0.0026; input.lookY += e.movementY * 0.0022; input.lookAt = performance.now(); });
   const up = (e: PointerEvent) => { if (e.pointerId === stickId) { stickId = -1; sx = sy = 0; el.stick.style.cssText = ''; el.knob.style.transform = ''; } if (e.pointerId === lookId) lookId = -1; };
+  // Turning the phone moves everything under the thumbs: let go of the stick.
+  matchMedia('(orientation: portrait)').addEventListener('change', () => { stickId = lookId = -1; sx = sy = 0; el.stick.style.cssText = el.knob.style.transform = ''; });
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   for (const k of ['act', 'bark', 'pee', 'poop', 'lick', 'jump', 'dash'] as const) {
     const b = el[k];

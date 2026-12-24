@@ -3,7 +3,7 @@
 // Uses the Chrome installed on this computer (set CHROME=/path/to/chrome to use another one).
 // Pictures land in apps/village/playtest/shots: look at them, most bugs here are visual.
 import { chromium } from 'playwright-core';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -14,10 +14,20 @@ let failed = 0;
 const check = (name, ok, got = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : '  got: ' + JSON.stringify(got)}`); };
 
 /** Opens the game with a save, stops the real clock and adds helpers. The clock then only moves through D.run(seconds). */
-async function open({ w = 390, h = 844, touch = true, view = 3, save } = {}) {
+async function open({ w = 390, h = 844, touch = true, view = 3, save, wide = 'refuse', upright = true } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch });
   const p = await ctx.newPage(); p.on('pageerror', (e) => check('no script errors', false, String(e)));
   if (save) await p.addInitScript((s) => localStorage.setItem('doggy.xomque.v1', JSON.stringify(s)), save);
+  // Fullscreen and the sideways lock, as a phone would answer: 'refuse', 'missing' (iPhone) or 'allow'. D.asked lists what the game asked for.
+  await p.addInitScript((wide) => {
+    const E = Element.prototype, O = ScreenOrientation.prototype, asked = (window.asked = []); let full = null;
+    if (wide === 'missing') { delete E.requestFullscreen; delete E.webkitRequestFullscreen; delete E.webkitRequestFullScreen; delete O.lock; return; }
+    const answer = (what, then) => { asked.push(what); return wide === 'allow' ? Promise.resolve().then(then) : Promise.reject(new TypeError('no')); };
+    window.setFull = (e) => { full = e; document.dispatchEvent(new Event('fullscreenchange')); };
+    Object.defineProperty(document, 'fullscreenElement', { get: () => full });
+    E.requestFullscreen = function () { return answer(navigator.userActivation.isActive ? 'full' : 'full without a tap', () => window.setFull(this)); };
+    O.lock = (o) => answer(o + (full ? '' : ' too early'));
+  }, wide);
   await p.goto(page0); await p.waitForFunction(() => window.__doggy && !document.querySelector('#go').disabled);
   await p.evaluate(() => {
     const D = window.__doggy, G = D.game, d = G.dog; D.manual();
@@ -41,7 +51,9 @@ async function open({ w = 390, h = 844, touch = true, view = 3, save } = {}) {
       return out;
     };
   });
-  await p.click(`#pick button[data-v="${view}"]`); await p.click('#go'); await p.evaluate(() => window.__doggy.run(0.5));
+  await p.click(`#pick button[data-v="${view}"]`); await p.click('#go');
+  if (touch && w < h && upright) { await p.waitForTimeout(600); await p.evaluate(() => window.__doggy.run(0.01)); await p.click('#stay'); } // the hint to turn the phone
+  await p.evaluate(() => window.__doggy.run(0.5));
   return p;
 }
 async function shot(p, name) {
@@ -57,6 +69,46 @@ const badButtons = (p) => p.evaluate(() => {
 });
 const base = { score: 2000, oai: 32, belly: 60, bladder: 80, ammo: 2, n: { eat: 2 } };
 
+{ // Phones start fullscreen and sideways, or say how to
+  const save = { ...base, id: 'dat' }, state = (p) => p.evaluate(async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); __doggy.run(0.1); return { asked: asked.join(), hint: !document.querySelector('#turn').hidden, sheet: !document.querySelector('#sheet').hidden, paused: __doggy.game.paused, started: __doggy.game.started }; });
+  const land = { width: 844, height: 390 }, port = { width: 390, height: 844 }, later = (p) => p.waitForTimeout(700), is = (s, asked, hint, sheet = false) => s.started && s.asked === asked && s.hint === hint && s.sheet === sheet && s.paused === (hint || sheet);
+  let p = await open({ save, wide: 'allow', upright: false }), s; await p.setViewportSize(land); await later(p); s = await state(p);
+  check('a tap on start asks for fullscreen, then sideways', is(s, 'full,landscape', false), s);
+  await p.evaluate(() => setFull(null)); s = await state(p); check('leaving fullscreen waits on the pause sheet', is(s, 'full,landscape', false, true), s);
+  await p.tap('#sheet .row button'); await later(p); s = await state(p); check('the resume button goes fullscreen again', is(s, 'full,landscape,full,landscape', false), s);
+  for (const wide of ['refuse', 'missing']) {
+    const asked = wide === 'refuse' ? 'full' : '';
+    p = await open({ save, wide, upright: false }); await later(p); s = await state(p); check(`fullscreen ${wide}: the hint holds the game`, is(s, asked, true), s);
+    if (wide === 'missing') { await shot(p, '09-turn-hint'); await p.setViewportSize({ width: 360, height: 640 }); await shot(p, '09-turn-hint-small'); }
+    await p.setViewportSize(land); s = await state(p); check(`fullscreen ${wide}: turning the phone clears it`, is(s, asked, false), s);
+    await p.setViewportSize(port); s = await state(p); const again = s.hint; await p.tap('#stay'); s = await state(p); check(`fullscreen ${wide}: upright is a choice`, again && is(s, asked, false), s);
+    await p.setViewportSize(land); await state(p); await p.setViewportSize(port); await p.tap('#pause'); await p.tap('#sheet .row button'); await later(p); s = await state(p); check(`fullscreen ${wide}: no nagging after that`, !s.hint && !s.paused, s);
+  }
+  p = await open({ save, upright: false }); await later(p); await state(p); await p.evaluate(() => setFull(null)); s = await state(p); check('hint and pause sheet never show together', s.sheet && !s.hint && s.paused, s);
+  p = await open({ save, touch: false, w: 700, h: 900, wide: 'allow' }); await later(p); s = await state(p); check('desktop asks for nothing', is(s, '', false), s);
+  // The real browser, inside a frame that forbids fullscreen (as in a chat app)
+  const ctx = await browser.newContext({ viewport: port, isMobile: true, hasTouch: true }); p = await ctx.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(String(e)));
+  await p.route(/(frame|game)\.test/, (q) => q.fulfill({ contentType: 'text/html', body: q.request().url().includes('game.test') ? readFileSync(fileURLToPath(page0)) : '<body style="margin:0"><iframe src="http://game.test/" style="border:0;width:100vw;height:100vh">' })); await p.goto('http://frame.test/');
+  const f = p.frameLocator('iframe'); await f.locator('#go:enabled').tap(); await f.locator('#stay').tap(); await p.waitForTimeout(300); const g = await p.frames()[1].evaluate(() => ({ started: __doggy.game.started, paused: __doggy.game.paused, full: !!document.fullscreenElement }));
+  check('starts inside a frame that forbids fullscreen', g.started && !g.paused && !g.full && !errors.length, { g, errors });
+  await ctx.close(); p = await open({ w: 844, h: 390 }); await p.evaluate(() => { __doggy.game.mi = 3; __doggy.game.save(); }); await p.tap('#pause'); await Promise.all([p.waitForEvent('load'), p.tap('#sheet .row button:nth-child(2)')]); await p.waitForSelector('#go:enabled');
+  s = await p.evaluate(() => __doggy.game.mid + document.querySelector('#go').textContent); check('starting over really starts over', s === 'anVào xóm', s); await p.context().close();
+  // Room for everything when sideways, also beside a notch
+  for (const [w, h, notch] of [[844, 390, 47], [640, 360, 0], [640, 360, 32], [740, 360, 0]]) {
+    p = await open({ save: { ...base, id: 'sua', oai: 100 }, wide: 'missing', upright: false }); await later(p); await state(p); await p.setViewportSize({ width: w, height: h }); // the longest text and rank
+    if (notch) await p.addStyleTag({ content: `:root { --sal: ${notch}px; --sar: ${notch}px; --sab: 21px }` });
+    await p.evaluate(() => { __doggy.game.score = 12000; }); await state(p); await shot(p, `10-turned-${w}x${h}${notch ? '-notch' : ''}`);
+    const bad = [...(await badButtons(p)), ...(await p.evaluate((notch) => {
+      const n = ['card', 'job', 'pts', 'view', 'mute', 'pause', 'map', 'stick', 'pad'], R = n.map((k) => document.getElementById(k).getBoundingClientRect()), bad = [];
+      const c = document.querySelector('#c'), G = __doggy.game; if (Math.abs(G.camera.aspect - innerWidth / innerHeight) > 0.01 || c.clientWidth !== innerWidth) bad.push('camera');
+      R.forEach((a, i) => { if (a.left < notch || a.right > innerWidth - notch || a.top < 0 || a.bottom > innerHeight) bad.push(n[i] + ' off screen'); R.slice(i + 1).forEach((b, j) => { if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) bad.push(n[i] + ' on ' + n[i + 1 + j]); }); });
+      const m = G.dog.rig.mesh, v = G.dog.pos(), j = R[1]; for (let i = 0; i < m.geometry.attributes.position.count; i++) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).project(G.camera); const x = ((v.x + 1) / 2) * innerWidth, y = ((1 - v.y) / 2) * innerHeight; if (x > j.left && x < j.right && y < j.bottom) { bad.push('job on Mực'); break; } }
+      const r = document.querySelector('#rank'); if (r.scrollWidth > r.clientWidth) bad.push('rank cut off');
+      return bad; }, notch))];
+    check(`turned to ${w}x${h}${notch ? ' with a notch' : ''}: everything fits`, !bad.length, bad);
+  }
+  if (process.env.ONLY === 'wide') { await browser.close(); process.exit(failed ? 1 : 0); }
+}
 { // First minutes: breakfast, then over the wall
   const p = await open(); await shot(p, '01-start');
   check('breakfast', await p.evaluate(() => { const D = __doggy; D.go(-9, 17.4); D.press('act'); D.run(5); return D.game.mid === 'nhay'; }));

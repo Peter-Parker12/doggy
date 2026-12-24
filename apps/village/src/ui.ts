@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const $ = <T extends HTMLElement>(q: string) => document.querySelector(q) as T;
-export const el = { hud: $('#hud'), title: $('#title'), go: $<HTMLButtonElement>('#go'), how: $('#how'), rank: $('#rank'), pts: $('#pts b'), combo: $('#combo'), job: $('#job'), act: $('#act'), pee: $('#pee'), poop: $('#poop'), bark: $('#bark'), jump: $('#jump'), lick: $('#lick'), dash: $('#dash'), beat: $('#beat'), beatNow: $('#beat .now'), mute: $('#mute'), pause: $('#pause'), sheet: $('#sheet'), edge: $('#edge'), fade: $('#fade'), talk: $('#talk'), stick: $('#stick'), map: $('#map'), view: $('#view'), lids: $('#lids'), pick: $('#pick'), knob: $('#stick i') };
+export const el = { hud: $('#hud'), title: $('#title'), go: $<HTMLButtonElement>('#go'), how: $('#how'), rank: $('#rank'), pts: $('#pts b'), combo: $('#combo'), job: $('#job'), act: $('#act'), pee: $('#pee'), poop: $('#poop'), bark: $('#bark'), jump: $('#jump'), lick: $('#lick'), dash: $('#dash'), beat: $('#beat'), beatNow: $('#beat .now'), mute: $('#mute'), pause: $('#pause'), sheet: $('#sheet'), edge: $('#edge'), fade: $('#fade'), talk: $('#talk'), stick: $('#stick'), map: $('#map'), view: $('#view'), lids: $('#lids'), pick: $('#pick'), turn: $('#turn'), stay: $('#stay'), knob: $('#stick i') };
 
 const svg = (p: string) => `<svg viewBox="0 0 40 40" aria-hidden="true">${p}</svg>`;
 export const ICON: Record<string, string> = {

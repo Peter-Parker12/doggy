@@ -6,6 +6,11 @@
     <meta name="claude:search" content="Game web 3D tiếng Việt, nhập vai chú chó Mực trong một xóm quê Bắc Bộ. Người chơi ăn vụng, ngủ giữa đường, tè đánh dấu lãnh thổ, đặt bẫy và sủa đúng nhịp để thành đại ca của xóm. Chơi được trên điện thoại và máy tính. Vietnamese dog simulator, village sandbox, comedy." />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#c8321f" />
+    <!-- Added to the Home Screen (the only way to get rid of the browser bars on an iPhone) -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Doggy" />
   </head>
   <body>
     <canvas id="c"></canvas>
@@ -48,6 +53,7 @@
       </div>
     </main>
 
+    <div id="turn" class="sheet" role="dialog" aria-labelledby="turn-h" hidden><div><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="12" y="4" width="16" height="32" rx="3" /><path d="M18 31h4" /></svg><h2 id="turn-h">Xoay ngang máy</h2><p class="lead">Nằm ngang nhìn xóm rộng hơn. Máy không tự xoay thì tắt khoá xoay màn hình rồi thử lại.</p><div class="row"><button id="stay">Cứ chơi dọc</button></div></div></div>
     <div id="sheet" class="sheet" hidden><div><h2></h2><p class="lead"></p><ul></ul><div class="row"></div></div></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

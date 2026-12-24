@@ -191,7 +191,7 @@ export class Game {
   private load() {
     try { const s = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (!s) return; this.mi = Math.max(0, this.missions.findIndex((m) => m.id === (s.id ?? ['an', 'dat', 'sua', 'gio', 'min', 'duong', 'hen', 'tudo'][s.mi | 0]))); this.score = s.score | 0; this.best = s.best | 0; this.oai = +s.oai || 6; this.belly = +s.belly || 30; this.bladder = +s.bladder || 40; this.ammo = s.ammo | 0; Object.assign(this.n, s.n, { met: 0 }); (s.pals ?? []).forEach((v: number, i: number) => { if (this.men[i]) this.men[i].friend = !!v; }); (s.marks ?? []).forEach((v: number, i: number) => { if (marks[i]) marks[i].mine = !!v; }); } catch { /* damaged save: start fresh */ }
   }
-  reset() { try { const b = Math.max(this.best, this.score); localStorage.setItem(KEY, JSON.stringify({ id: 'an', best: b })); } catch { /* ignore */ } location.reload(); }
+  reset() { try { const b = Math.max(this.best, this.score); localStorage.setItem(KEY, JSON.stringify({ id: 'an', best: b })); } catch { /* ignore */ } this.save = () => {}; location.reload(); } // leaving the page saves too: that must not bring the old game back
   rank() { let r = RANKS[0][1]; for (const [o, n] of RANKS) if (this.oai >= o) r = n; return r; }
   summary(): [string, string][] { return [['Điểm', this.score.toLocaleString('vi-VN')], ['Danh hiệu', this.rank()], ['Đất đã chiếm', `${marks.filter((m) => m.mine).length}/${marks.length} chỗ`], ['Bạn thân', `${this.men.filter((m) => m.friend).length}/${this.men.length} người`], ['Người trượt chân', `${this.n.slip}`], ['Xe phải né', `${this.n.dodge}`], ['Người giật mình', `${this.n.scare}`]]; }
 
