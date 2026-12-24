@@ -10,6 +10,7 @@ import { isMuted, pauseAudio, setMuted, sfx, startAudio } from './audio';
 import { fakeStick, initInput, input, readInput } from './input';
 import { muteIcon, banner, clearFloats, el, sheet, tickFloats } from './ui';
 import { Game } from './game';
+import { Minimap } from './minimap';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#c')!;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' });
@@ -19,6 +20,7 @@ let ratio = Math.min(devicePixelRatio, 2);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 260);
 const game = new Game(camera, renderer);
 
+const map = new Minimap(el.map, el.map.querySelector('canvas')!);
 let W = 0, H = 0;
 function resize() {
   W = innerWidth; H = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(W, H, false);
@@ -27,16 +29,20 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 const touch = matchMedia('(hover: none), (pointer: coarse)').matches;
-el.how.textContent = touch ? 'Kéo ngón trái để chạy. Bấm Phi rồi bấm Nhảy là bay qua tường. Vuốt nửa phải màn hình để ngó quanh.' : 'Chạy: WASD hoặc mũi tên. Phi: Shift. Nhảy: phím cách. Hành động: E. Sủa J, tè K, mìn L, liếm I. Kéo chuột để ngó quanh.';
+el.how.textContent = touch ? 'Kéo ngón trái để chạy. Bấm Phi rồi bấm Nhảy là bay qua tường. Vuốt nửa phải màn hình để ngó quanh.' : 'Chạy: WASD hoặc mũi tên. Phi: Shift. Nhảy: phím cách. Hành động: E. Sủa J, tè K, mìn L, liếm I, bản đồ M. Kéo chuột để ngó quanh.';
 muteIcon(false);
 el.mute.onclick = () => { setMuted(!isMuted()); muteIcon(isMuted()); };
+/** The big map stops the clock while it is open. */
+function showMap(on: boolean) { if (!game.started || game.over || (on && game.paused)) return; map.toggle(on); game.paused = on; }
+el.map.onclick = () => { showMap(!map.big); el.map.blur(); };
 function pause(p: boolean) {
+  if (map.big) { showMap(false); if (!p) return; }
   if (!game.started || game.over) return; game.paused = p; pauseAudio(p);
   sheet(p ? { title: 'Nghỉ tí', lead: 'Chó cũng cần nghỉ. Tiến trình đã được lưu.', rows: game.summary(), buttons: [['Quậy tiếp', () => pause(false)], ['Chơi lại từ đầu', () => { pause(false); game.reset(); }]] } : null);
   if (p) game.save();
 }
 el.pause.onclick = () => pause(!game.paused);
-initInput(canvas, () => game.started && !game.paused && !game.over, () => pause(!game.paused));
+initInput(canvas, () => game.started && !game.paused && !game.over, () => (map.big ? showMap(false) : pause(!game.paused)), () => { if (map.big || !game.paused) showMap(!map.big); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
 el.go.onclick = () => { startAudio(); el.title.hidden = true; el.hud.hidden = false; game.start(); sfx.bark(1, 0.8, 0.15); sfx.bark(1.05, 0.8, 0.42); };
@@ -46,7 +52,7 @@ function frame(now: number) {
   if (auto) requestAnimationFrame(frame);
   const real = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, real); last = now;
   if (!game.paused) { readInput(); game.step(dt); }
-  renderer.render(game.scene, camera); tickFloats(game.paused ? 0 : dt, camera, W, H);
+  renderer.render(game.scene, camera); if (game.started) map.draw(game); tickFloats(game.paused ? 0 : dt, camera, W, H);
   // Drop resolution on phones that cannot keep up.
   if (game.started && !game.paused && ++frames > 40) { slow = slow * 0.97 + (real > 1 / 34 ? 1 : 0) * 0.03; if (slow > 0.6 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.78); slow = 0; frames = 0; resize(); } }
 }
@@ -56,7 +62,7 @@ requestAnimationFrame(frame);
 // Hook for the automated play-through in tools/ (step the clock by hand, no waiting).
 (window as unknown as Record<string, unknown>).__doggy = {
   game, input, fakeStick, banner, clearFloats,
-  manual() { auto = false; },
+  map, manual() { auto = false; },
   run(sec: number, each?: () => void) { for (let t = 0; t < sec; t += 1 / 30) { each?.(); if (!game.paused) { readInput(); game.step(1 / 30); } tickFloats(1 / 30, camera, W, H); } },
-  draw() { renderer.render(game.scene, camera); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
+  draw() { renderer.render(game.scene, camera); if (game.started) { map.draw(game); map.draw(game); } return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
 };

@@ -16,6 +16,7 @@ pnpm --filter @dog/village build    # ra apps/village/dist/index.html
 | `src/game.ts` | Luật chơi, nhiệm vụ, người, xe, cốt truyện, camera |
 | `src/lines.ts` | Toàn bộ lời thoại |
 | `src/ads.json` | Bốn vị trí biển quảng cáo: đổi chữ và màu ở đây |
+| `src/minimap.ts` | Bản đồ nhỏ và bản đồ cả xóm |
 | `src/input.ts`, `src/ui.ts`, `src/style.css` | Cảm ứng, bàn phím, giao diện |
 
 **Giới hạn mỗi khung hình:** dưới 150.000 tam giác và 100 lệnh vẽ. Hiện tối đa khoảng 113.000 và 55.

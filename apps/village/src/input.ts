@@ -6,7 +6,7 @@ const keys = new Set<string>();
 let stickId = -1, ox = 0, oy = 0, lookId = -1, lx = 0, ly = 0, sx = 0, sy = 0;
 const R = 52;
 
-export function initInput(canvas: HTMLElement, active: () => boolean, onPause: () => void) {
+export function initInput(canvas: HTMLElement, active: () => boolean, onPause: () => void, onMap: () => void) {
   canvas.addEventListener('pointerdown', (e) => {
     if (!active()) return;
     if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.5 && stickId < 0) {
@@ -29,7 +29,7 @@ export function initInput(canvas: HTMLElement, active: () => boolean, onPause: (
     b.addEventListener('click', (e) => { if (e.detail === 0 && active()) input.press[k] = true; });
   }
   addEventListener('keydown', (e) => {
-    if (e.code === 'Escape') return onPause();
+    if (e.code === 'Escape') return onPause(); if (e.code === 'KeyM' && !e.repeat) return onMap();
     if (!active() || e.repeat) return;
     if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
     keys.add(e.code);

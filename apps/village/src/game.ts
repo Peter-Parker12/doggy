@@ -49,7 +49,7 @@ export class Game {
   belly = 22; bladder = 45; power = 100; oai = 6; ammo = 0;
   n = { lick: 0, hop: 0, eat: 0, mark: 0, chorus: 0, gio: 0, slip: 0, dodge: 0, bark: 0, sleep: 0, scare: 0, met: 0, leg: 0 };
   mi = 0; private jobDone = 0; private b0 = { lick: 0, hop: 0, chorus: 0, gio: 0, slip: 0, dodge: 0 };
-  private vy = 0; private air = false; private jumpBuf = 0; private dash = false; private idleT = 0; private overWall = false; private hopCd = 0; private feastT = 0; private fov = 0; private dirty = 0; private groomAt = -99; private vangPal = 0;
+  private vy = 0; private air = false; private jumpBuf = 0; private dash = false; private idleT = 0; private overWall = false; private hopCd = 0; private feastT = 0; private fov = 0; private goal: P2 | null = null; private dirty = 0; private groomAt = -99; private vangPal = 0;
   /** Id of the current mission. */
   get mid() { return this.missions[this.mi].id; }
   dog: Dog; ven: Dog; vang: Dog; lu: Dog; private dogs: Dog[];
@@ -199,6 +199,12 @@ export class Game {
     if (!this.started) { this.titleCam(dt); this.stepNpc(dt); this.syncAll(dt); return; }
     if (this.cut) { this.stepCut(dt); this.stepNpc(dt); this.syncAll(dt); this.clearPress(); return; }
     if (!this.over) this.stepDog(dt); this.stepNpc(dt); this.stepJob(dt); this.syncAll(dt); this.stepCam(dt); this.stepHud(dt);
+  }
+  /** Everything the minimap needs. */
+  mapData() {
+    const d = this.dog, near = (p: P2) => dist(p, d) < 40;
+    return { x: d.x, z: d.z, yaw: d.yaw, cam: this.camYaw, goal: this.goal, flags: marks.filter((m) => m.mine), food: this.foods.filter((f) => f.back <= 0 && near(f)), bikes: this.bikes.filter((b) => b.mesh.visible && b.z < 58),
+      men: this.men.map((m) => ({ x: m.x, z: m.z, angry: m.chase > 0, friend: m.friend })), dogs: [this.ven, this.vang, this.lu].filter((o) => !o.hidden).map((o) => ({ x: o.x, z: o.z, color: o === this.ven ? '#3f8fd0' : o === this.vang ? '#f0b02c' : '#b9b3aa' })) };
   }
   private clearPress() { const p = input.press; p.act = p.bark = p.pee = p.poop = p.lick = p.jump = p.dash = false; }
   private titleCam(dt: number) {
@@ -510,7 +516,7 @@ export class Game {
     // Beat ring: white shrinks onto gold
     const g = this.time - this.barkAt; el.beat.style.opacity = g < 0.95 ? '1' : '0'; if (g < 0.95) el.beatNow.style.setProperty('r', `${Math.max(20, 60 - (g / 0.62) * 22)}px`); if (g > 1.1) this.chain = 0;
     // Goal marker, or an arrow at the screen edge
-    const at = this.jobDone > 0 ? null : this.missions[this.mi].at?.() ?? null; this.arrow.visible = !!at; if (!at) { el.edge.style.display = 'none'; return; }
+    const at = this.jobDone > 0 ? null : this.missions[this.mi].at?.() ?? null; this.goal = at; this.arrow.visible = !!at; if (!at) { el.edge.style.display = 'none'; return; }
     const y = 1.7 + Math.sin(this.time * 4) * 0.16; this.arrow.position.set(at.x, y + 0.3, at.z); this.arrow.rotation.y = this.time * 2; const far = dist(at, this.dog), q = this.arrow.position.clone().project(this.camera), W = innerWidth, H = innerHeight, off = q.z > 1 || Math.abs(q.x) > 0.92 || Math.abs(q.y) > 0.9; this.arrow.scale.setScalar(Math.max(1, Math.min(2.4, far / 11)));
     const edge = off && far > 3.5; el.edge.style.display = edge ? 'block' : 'none'; if (edge) { let dx = q.x, dy = -q.y; if (q.z > 1) { dx = -dx; dy = 1; } const a = Math.atan2(dy * H, dx * W), rx = W / 2 - 40, ry = H / 2 - (W < H ? 230 : 110), k = Math.min(rx / Math.abs(Math.cos(a) || 1e-6), ry / Math.abs(Math.sin(a) || 1e-6)); el.edge.style.transform = `translate(${W / 2 + Math.cos(a) * k}px,${H / 2 + Math.sin(a) * k}px)`; (el.edge.firstElementChild as HTMLElement).style.transform = `rotate(${a + Math.PI / 2}rad)`; el.edge.querySelector('span')!.textContent = `${Math.round(far)} m`; }
   }

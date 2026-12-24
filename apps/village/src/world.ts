@@ -11,7 +11,8 @@ export interface Round { x: number; z: number; r: number; h?: number }
 export interface Mark { x: number; z: number; r: number; name: string; pts: number; mine: boolean; say?: string }
 export const boxes: Box[] = [];
 /** Roof overhangs: the camera must stay out, characters may walk under. */
-const eaves: Box[] = [];
+export const eaves: Box[] = [];
+export const yards: { x0: number; z0: number; x1: number; z1: number }[] = [];
 export const rounds: Round[] = [];
 export const marks: Mark[] = [];
 export const pond = { x: -17, z: 41, r: 7.5 };
@@ -151,7 +152,7 @@ function gateOpening(b: Batch, x: number, z: number, alongZ: boolean) {
 
 /** Walled yard with one gate opening (2.4 m clear). */
 function compound(b: Batch, x0: number, z0: number, x1: number, z1: number, side: 'E' | 'W' | 'N' | 'S', g: number) {
-  const gap = 1.2;
+  const gap = 1.2; yards.push({ x0, z0, x1, z1 });
   const run = (a: number, c: number, fixed: number, vertical: boolean, open: boolean) => {
     const seg = (p: number, q: number) => (vertical ? wall(b, fixed, p, fixed, q) : wall(b, p, fixed, q, fixed));
     if (!open) return seg(a, c);
