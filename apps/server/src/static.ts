@@ -32,6 +32,9 @@ export function createStaticHandler(root: string) {
     const urlPath = decodeURIComponent((req.url ?? '/').split('?')[0]);
     let file = path.join(dir, path.normalize(urlPath));
     if (!file.startsWith(dir)) return false; // path traversal guard
+    // A built sub-app (such as /village/) is a folder with its own index.html.
+    if (fs.existsSync(file) && fs.statSync(file).isDirectory() && fs.existsSync(path.join(file, 'index.html'))) file = path.join(file, 'index.html');
+    else if (!path.extname(urlPath) && fs.existsSync(path.join(file, 'index.html'))) file = path.join(file, 'index.html');
     if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       file = path.extname(urlPath) ? '' : path.join(dir, 'index.html');
     }

@@ -6,7 +6,7 @@ export interface DogView {
   model: THREE.Group;
   legs: THREE.Mesh[];
   tail: THREE.Mesh;
-  mats: THREE.MeshStandardMaterial[];
+  mats: THREE.MeshLambertMaterial[];
   label: THREE.Sprite;
   hpBg: THREE.Sprite;
   hpFg: THREE.Sprite;
@@ -74,8 +74,8 @@ function barSprite(color: number): THREE.Sprite {
  */
 export function createDogMesh(breed: Breed, look: DogLook): DogView {
   const scale = SIZE_CLASSES[breed.sizeClass].modelScale;
-  const coat = new THREE.MeshStandardMaterial({ color: colorFor(breed.id), roughness: 0.9 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.9 });
+  const coat = new THREE.MeshLambertMaterial({ color: colorFor(breed.id) });
+  const dark = new THREE.MeshLambertMaterial({ color: 0x2b2b2b });
   const group = new THREE.Group();
   const model = new THREE.Group();
   group.add(model);
@@ -94,8 +94,8 @@ export function createDogMesh(breed: Breed, look: DogLook): DogView {
   box(0.06, 0.12, 0.08, dark, 0.1, 0.72, 0.42); // ears
   box(0.06, 0.12, 0.08, dark, -0.1, 0.72, 0.42);
   // Face details so the front of the dog reads clearly from the front camera.
-  const white = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.6 });
-  const black = new THREE.MeshStandardMaterial({ color: 0x0d0d0d, roughness: 0.4 });
+  const white = new THREE.MeshLambertMaterial({ color: 0xf4f1ea });
+  const black = new THREE.MeshLambertMaterial({ color: 0x0d0d0d });
   box(0.075, 0.075, 0.03, white, 0.07, 0.6, 0.585);
   box(0.075, 0.075, 0.03, white, -0.07, 0.6, 0.585);
   box(0.04, 0.05, 0.035, black, 0.07, 0.6, 0.6);
@@ -185,11 +185,11 @@ const ROLE_STYLE: Record<string, { shirt: number; pants: number; hat?: number; l
 const SKIN = [0xf1c8a0, 0xd9a273, 0xa8744a, 0x7a4e2d];
 
 /** A simple box-built person (~1.75 m). Reuses DogView: legs = [legL, legR, armL, armR]. */
-const humanMats = new Map<string, THREE.MeshStandardMaterial>();
+const humanMats = new Map<string, THREE.MeshLambertMaterial>();
 const stdMat = (color: number, rough = 0.9) => {
   const k = `${color}|${rough}`;
   let m = humanMats.get(k);
-  if (!m) humanMats.set(k, (m = new THREE.MeshStandardMaterial({ color, roughness: rough })));
+  if (!m) humanMats.set(k, (m = new THREE.MeshLambertMaterial({ color })));
   return m;
 };
 const humanGeos = new Map<string, THREE.BufferGeometry>();

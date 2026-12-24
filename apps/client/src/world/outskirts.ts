@@ -9,7 +9,7 @@ export interface OutskirtsCtx {
   world: THREE.Group;
   scene: THREE.Scene;
   flat: (parent: THREE.Object3D, w: number, d: number, x: number, z: number, y: number, mat: THREE.Material, rotY?: number) => THREE.Mesh;
-  flatMat: (map: THREE.Texture, order: number, color?: number) => THREE.MeshStandardMaterial;
+  flatMat: (map: THREE.Texture, order: number, color?: number) => THREE.MeshLambertMaterial;
   repeated: (base: THREE.Texture, rx: number, ry: number) => THREE.Texture;
 }
 

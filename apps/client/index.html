@@ -64,6 +64,15 @@
       #settings button { font: 600 14px system-ui, sans-serif; padding: 8px 14px; border-radius: 9px; border: 1px solid rgba(0,0,0,.25); background: #fff; cursor: pointer; }
       #settings button.primary { background: #2f7fd6; color: #fff; border-color: #2f7fd6; }
       #help { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); color: #1b2733; font-size: 13px; background: rgba(255,255,255,.65); padding: 6px 12px; border-radius: 8px; }
+      #maps { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 20px; background: linear-gradient(#274a73, #9ccaf0); color: #fff; font-family: system-ui, sans-serif; }
+      #maps h1 { margin: 0; font-size: 34px; letter-spacing: 0.04em; text-shadow: 0 2px 8px rgba(0,0,0,.4); }
+      #maps .row { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
+      #maps a { display: block; width: 260px; padding: 20px 18px; border-radius: 16px; background: rgba(255,255,255,.92); color: #1b2733; text-decoration: none; box-shadow: 0 6px 22px rgba(0,0,0,.28); transition: transform .12s; }
+      #maps a:hover, #maps a:focus-visible { transform: translateY(-4px); outline: 3px solid #ffc72e; }
+      #maps a b { display: block; font-size: 22px; margin-bottom: 6px; }
+      #maps a span { font-size: 13px; line-height: 1.4; opacity: .8; }
+      #maps a small { display: block; margin-top: 10px; font-size: 11px; opacity: .6; }
+      #mapsback { position: fixed; right: 16px; top: 8px; z-index: 5; font: 600 12px system-ui, sans-serif; padding: 4px 10px; border-radius: 8px; border: 1px solid rgba(0,0,0,.25); background: rgba(255,255,255,.75); color: #1b2733; text-decoration: none; }
       #loading { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: linear-gradient(#274a73, #9ccaf0); color: #fff; font-family: system-ui, sans-serif; transition: opacity 0.5s; }
       #loading.done { opacity: 0; pointer-events: none; }
       #osm { position: fixed; right: 6px; bottom: 4px; z-index: 5; font: 10px system-ui, sans-serif; color: rgba(255,255,255,.75); text-shadow: 0 1px 2px rgba(0,0,0,.6); pointer-events: none; }
@@ -74,6 +83,14 @@
     </style>
   </head>
   <body>
+    <div id="maps">
+      <h1>Doggy</h1>
+      <div class="row">
+        <a id="pick-sg" href="?map=saigon"><b>Sài Gòn</b><span>Cả thành phố trên bản đồ thật: phố, cầu, chợ, nhiệm vụ, nhiều chó và người. Chơi online.</span><small>Multiplayer · bàn phím</small></a>
+        <a id="pick-village" href="/village/"><b>Xóm quê</b><span>Một ngày làm chó ở xóm quê Bắc Bộ: ăn vụng, ngủ giữa đường, đánh dấu lãnh thổ. Chơi một mình.</span><small>Một người · điện thoại và máy tính</small></a>
+      </div>
+    </div>
+    <a id="mapsback" href="/" hidden>⇦ Maps</a>
     <div id="loading"><h1>Doggy · Sài Gòn</h1><div class="spin"></div><p id="loadmsg">Building the city…</p></div>
     <div id="hud">
       <div class="name" id="who">Connecting...</div>
@@ -93,8 +110,15 @@
     <div id="fps"></div>
     <div id="help"><b>↑</b> walk · <b>← →</b> turn · <b>↓</b> back up · Shift sprint · Space jump · <b>J</b> bite · <b>K</b> talk to people · <b>E</b> mark hydrant · <b>Q</b> bark · <b>M</b> missions · <b>C</b> camera · <b>Esc</b> settings · Walk over food to eat it</div>
     <script type="module">
-      // Let the loading screen paint before the heavy world build starts.
-      requestAnimationFrame(() => setTimeout(() => import('/src/main.ts'), 30));
+      // Map picker: ?map=saigon starts the city straight away, otherwise the player chooses first.
+      const start = () => {
+        document.getElementById('maps').remove();
+        document.getElementById('mapsback').hidden = false;
+        // Let the loading screen paint before the heavy world build starts.
+        requestAnimationFrame(() => setTimeout(() => import('/src/main.ts'), 30));
+      };
+      if (new URLSearchParams(location.search).get('map') === 'saigon') start();
+      else document.getElementById('pick-sg').addEventListener('click', (e) => { e.preventDefault(); history.replaceState(null, '', '?map=saigon'); start(); });
     </script>
   </body>
 </html>
