@@ -1,0 +1,24 @@
+# Doggy: Xóm quê (map 1, bản chơi thử)
+
+Game web 3D, chơi một mình, thiết kế cho điện thoại trước. Không cần server: build ra đúng một file `dist/index.html`.
+
+```bash
+pnpm install
+pnpm --filter @dog/village dev      # mở bằng điện thoại cùng Wi-Fi qua địa chỉ Network
+pnpm --filter @dog/village build    # ra apps/village/dist/index.html
+```
+
+| File | Việc |
+|---|---|
+| `src/world.ts` | Dựng xóm (mẫu Đường Lâm), va chạm, các chỗ tè được (`marks`) |
+| `src/build.ts` | Gộp mọi khối tĩnh thành vài lệnh vẽ, ảnh đá ong / ngói / gạch vẽ bằng code |
+| `src/rig.ts`, `src/anim.ts` | Chó và người: mỗi nhân vật là một lưới có xương, một lệnh vẽ |
+| `src/game.ts` | Luật chơi, nhiệm vụ, người, xe, cốt truyện, camera |
+| `src/lines.ts` | Toàn bộ lời thoại |
+| `src/ads.json` | Bốn vị trí biển quảng cáo: đổi chữ và màu ở đây |
+| `src/input.ts`, `src/ui.ts`, `src/style.css` | Cảm ứng, bàn phím, giao diện |
+
+**Giới hạn mỗi khung hình:** dưới 150.000 tam giác và 100 lệnh vẽ. Hiện tối đa khoảng 113.000 và 52.
+Xem số thật trong console: `__doggy.draw()`.
+
+**Chưa nối với phần online.** `apps/server`, `apps/client` và `packages/shared` giữ nguyên, để dành cho giai đoạn 3.

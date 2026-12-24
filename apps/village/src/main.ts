@@ -1,0 +1,62 @@
+import '@fontsource/lalezar/vietnamese-400.css';
+import '@fontsource/lalezar/latin-400.css';
+import '@fontsource/be-vietnam-pro/vietnamese-600.css';
+import '@fontsource/be-vietnam-pro/latin-600.css';
+import '@fontsource/be-vietnam-pro/vietnamese-800.css';
+import '@fontsource/be-vietnam-pro/latin-800.css';
+import './style.css';
+import * as THREE from 'three';
+import { isMuted, pauseAudio, setMuted, sfx, startAudio } from './audio';
+import { fakeStick, initInput, input, readInput } from './input';
+import { muteIcon, banner, clearFloats, el, sheet, tickFloats } from './ui';
+import { Game } from './game';
+
+const canvas = document.querySelector<HTMLCanvasElement>('#c')!;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+renderer.toneMapping = THREE.NoToneMapping;
+let ratio = Math.min(devicePixelRatio, 2);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 260);
+const game = new Game(camera, renderer);
+
+let W = 0, H = 0;
+function resize() {
+  W = innerWidth; H = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(W, H, false);
+  camera.aspect = W / H; camera.fov = W < H ? 74 : 52; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+const touch = matchMedia('(hover: none), (pointer: coarse)').matches;
+el.how.textContent = touch ? 'Kéo ngón trái để chạy, bấm nút bên phải để quậy. Vuốt nửa phải màn hình để ngó quanh.' : 'Chạy: WASD hoặc mũi tên. Hành động: phím cách. Sủa J, tè K, ị L. Kéo chuột để ngó quanh.';
+muteIcon(false);
+el.mute.onclick = () => { setMuted(!isMuted()); muteIcon(isMuted()); };
+function pause(p: boolean) {
+  if (!game.started || game.over) return; game.paused = p; pauseAudio(p);
+  sheet(p ? { title: 'Nghỉ tí', lead: 'Chó cũng cần nghỉ. Tiến trình đã được lưu.', rows: game.summary(), buttons: [['Quậy tiếp', () => pause(false)], ['Chơi lại từ đầu', () => { pause(false); game.reset(); }]] } : null);
+  if (p) game.save();
+}
+el.pause.onclick = () => pause(!game.paused);
+initInput(canvas, () => game.started && !game.paused && !game.over, () => pause(!game.paused));
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+
+el.go.onclick = () => { startAudio(); el.title.hidden = true; el.hud.hidden = false; game.start(); sfx.bark(1, 0.8, 0.15); sfx.bark(1.05, 0.8, 0.42); };
+
+let last = 0, slow = 0, frames = 0, auto = true;
+function frame(now: number) {
+  if (auto) requestAnimationFrame(frame);
+  const real = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, real); last = now;
+  if (!game.paused) { readInput(); game.step(dt); }
+  renderer.render(game.scene, camera); tickFloats(game.paused ? 0 : dt, camera, W, H);
+  // Drop resolution on phones that cannot keep up.
+  if (game.started && !game.paused && ++frames > 40) { slow = slow * 0.97 + (real > 1 / 34 ? 1 : 0) * 0.03; if (slow > 0.6 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.78); slow = 0; frames = 0; resize(); } }
+}
+document.fonts.ready.then(() => { el.go.disabled = false; el.go.textContent = game.hasSave() ? 'Quậy tiếp' : 'Vào xóm'; });
+requestAnimationFrame(frame);
+
+// Hook for the automated play-through in tools/ (step the clock by hand, no waiting).
+(window as unknown as Record<string, unknown>).__doggy = {
+  game, input, fakeStick, banner, clearFloats,
+  manual() { auto = false; },
+  run(sec: number, each?: () => void) { for (let t = 0; t < sec; t += 1 / 30) { each?.(); if (!game.paused) { readInput(); game.step(1 / 30); } tickFloats(1 / 30, camera, W, H); } },
+  draw() { renderer.render(game.scene, camera); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
+};

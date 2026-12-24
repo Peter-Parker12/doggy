@@ -55,6 +55,31 @@ importers:
         specifier: ^5.6.0
         version: 5.9.3
 
+  apps/village:
+    dependencies:
+      '@fontsource/be-vietnam-pro':
+        specifier: ^5.0.0
+        version: 5.3.1
+      '@fontsource/lalezar':
+        specifier: ^5.0.0
+        version: 5.3.1
+      three:
+        specifier: ^0.170.0
+        version: 0.170.0
+    devDependencies:
+      '@types/three':
+        specifier: ^0.170.0
+        version: 0.170.0
+      typescript:
+        specifier: ^5.6.0
+        version: 5.9.3
+      vite:
+        specifier: ^6.0.0
+        version: 6.4.6(@types/node@22.20.8)(tsx@4.23.16)
+      vite-plugin-singlefile:
+        specifier: ^2.0.3
+        version: 2.3.4(rollup@4.71.1)(vite@6.4.6(@types/node@22.20.8)(tsx@4.23.16))
+
   packages/shared:
     dependencies:
       '@colyseus/schema':
@@ -432,6 +457,12 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource/be-vietnam-pro@5.3.1':
+    resolution: {integrity: sha512-IRgg84p2LEwImHh9JfPUdBPouFkanusHC5ADv9wabs3jhjwkOmCQuihK1SIksvgTcuP31fttcKV6ghbICE5uvw==}
+
+  '@fontsource/lalezar@5.3.1':
+    resolution: {integrity: sha512-Tlu6oqTWyOfZV4FmSZ28yxSDCv8hHR79liWRIP636Ev95MLHRMiAOXuheL2cN8UAgJfJv2qH8WBVVVPjoXwisA==}
 
   '@jridgewell/sourcemap-codec@1.6.0':
     resolution: {integrity: sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==}
@@ -932,6 +963,16 @@ packages:
     engines: {node: ^18.0.0 || ^20.0.0 || >=22.0.0}
     hasBin: true
 
+  vite-plugin-singlefile@2.3.4:
+    resolution: {integrity: sha512-1FAhlTCL6KJDpSUudrVU+gspapvS+tmKCg70vwNaAU6tyXn3E/C6+NnwQIze06byhBRv7VggZ78K0h+J/Rsdrg==}
+    engines: {node: '>18.0.0'}
+    peerDependencies:
+      rollup: ^4.59.0
+      vite: ^5.4.21 || ^6.0.0 || ^7.0.0 || ^8.0.0
+    peerDependenciesMeta:
+      rollup:
+        optional: true
+
   vite@6.4.6:
     resolution: {integrity: sha512-RtsraAwEG68idOA6iUOoIpOlcSKROnf815aIq9qHTSrDNpLoBrBa12suyfcEd8qn0xwOVQI1Yhm1GbmTjF600A==}
     engines: {node: ^18.0.0 || ^20.0.0 || >=22.0.0}
@@ -1214,6 +1255,10 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource/be-vietnam-pro@5.3.1': {}
+
+  '@fontsource/lalezar@5.3.1': {}
 
   '@jridgewell/sourcemap-codec@1.6.0': {}
 
@@ -1710,6 +1755,13 @@ snapshots:
       - terser
       - tsx
       - yaml
+
+  vite-plugin-singlefile@2.3.4(rollup@4.71.1)(vite@6.4.6(@types/node@22.20.8)(tsx@4.23.16)):
+    dependencies:
+      picomatch: 4.0.7
+      vite: 6.4.6(@types/node@22.20.8)(tsx@4.23.16)
+    optionalDependencies:
+      rollup: 4.71.1
 
   vite@6.4.6(@types/node@22.20.8)(tsx@4.23.16):
     dependencies:

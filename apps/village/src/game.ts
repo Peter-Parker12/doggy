@@ -1,0 +1,467 @@
+import * as THREE from 'three';
+import { newPose, poseDog, poseMan, type ManMode } from './anim';
+import { sfx } from './audio';
+import { Batch } from './build';
+import { input } from './input';
+import { L, RANKS, VEN, pick } from './lines';
+import { makeDog, makeMan, type DogLook, type ManLook, type Rig } from './rig';
+import { banner, bar, clearFloats, el, job, pop, say, setAct, sheet, talk } from './ui';
+import { BED, BOWL, FEAST, HAY, LIMIT, blocked, camBlocked, buildWorld, collide, groundY, marks, motorbike, onLane, pond, type Mark } from './world';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const ease = (k: number, dt: number) => 1 - Math.exp(-k * dt);
+const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const KEY = 'doggy.xomque.v1';
+type P2 = { x: number; z: number };
+
+class Dog {
+  pose = newPose(); x = 0; z = 0; y = 0; yaw = 0; v = 0; dog = true; name: string; rig: Rig; hidden = false;
+  constructor(name: string, look: DogLook, mat: THREE.Material, x: number, z: number, yaw = 0) { this.name = name; this.rig = makeDog(mat, look); this.x = x; this.z = z; this.yaw = yaw; }
+  pos = () => V(this.x, this.y + 1.12, this.z);
+  sync(dt: number) { const g = this.rig.group; g.visible = !this.hidden; if (this.hidden) return; poseDog(this.rig, this.pose, dt); g.position.set(this.x, this.y, this.z); g.rotation.y = this.yaw; }
+  turn(yaw: number, dt: number, k = 11) { this.yaw += wrap(yaw - this.yaw) * ease(k, dt); }
+}
+interface ManDef { name: string; look: ManLook; x: number; z: number; yaw?: number; rest: ManMode; route?: number[][]; gives?: number; angry?: boolean; lines?: string[] }
+class Man {
+  mode: ManMode; t = 0; phase = 0; speed = 0; hold?: string; rig: Rig; x: number; z: number; yaw: number; home: P2; wp = 0; wait = 0; scare = 0; chase = 0; trail = 0; toss = 0; stuck = 0; back = false; after = 0; gives: number; hidden = false; path: P2[] = [];
+  constructor(public d: ManDef, mat: THREE.Material) { this.rig = makeMan(mat, d.look); this.x = d.x; this.z = d.z; this.home = { x: d.x, z: d.z }; this.yaw = d.yaw ?? 0; this.mode = d.rest; this.hold = d.look.hold; this.gives = d.gives ?? 0; }
+  pos = () => V(this.x, (this.d.look.scale ?? 1) * (this.mode === 'sit' ? 1.5 : this.mode === 'slip' ? 1 : 1.88), this.z);
+  go(mode: ManMode) { if (this.mode !== mode) { this.mode = mode; this.t = 0; } }
+}
+interface Food { x: number; z: number; y: number; kind: string; val: number; back: number; steal?: boolean; drop?: boolean }
+interface Poop { x: number; z: number; t: number }
+interface Bike { mesh: THREE.Mesh; s: number; v: number; wait: number; off: number; offT: number; delay: number; asleep: boolean; honked: number; x: number; z: number; yaw: number }
+interface Mission { title: string; text: () => string; prog: () => string; done: () => boolean; at?: () => P2 | null; start?: () => void; sky: number }
+
+const SKY = [
+  { top: '#4aa3dd', low: '#ffeec4', fog: '#e6e6cf', sun: '#ffe2ad', si: 2.9, hemi: '#f4f6ff', gnd: '#b59a70', hi: 2.15, dir: [38, 34, 26] }, // morning
+  { top: '#3f97d3', low: '#d3ecf2', fog: '#cfe4e4', sun: '#fff2d6', si: 3.1, hemi: '#ffffff', gnd: '#b8a274', hi: 2.1, dir: [18, 52, 16] }, // noon
+  { top: '#5a86c4', low: '#ffbb74', fog: '#f0c696', sun: '#ffab5c', si: 3.1, hemi: '#ffe6d2', gnd: '#a07c58', hi: 1.85, dir: [-46, 24, 18] }, // afternoon
+  { top: '#101b3e', low: '#3c4a7c', fog: '#26325c', sun: '#a9bdff', si: 1.5, hemi: '#9fb0f0', gnd: '#3c3c5a', hi: 1.6, dir: [26, 40, 22] }, // night
+];
+
+export class Game {
+  scene = new THREE.Scene();
+  started = false; paused = false; over = false;
+  score = 0; best = 0; combo = 0; comboT = 0; time = 0;
+  belly = 22; bladder = 45; power = 100; oai = 6; ammo = 0;
+  n = { eat: 0, mark: 0, chorus: 0, gio: 0, slip: 0, dodge: 0, bark: 0, sleep: 0, scare: 0, met: 0, leg: 0 };
+  mi = 0; private jobDone = 0; private b0 = { chorus: 0, gio: 0, slip: 0, dodge: 0 };
+  dog: Dog; ven: Dog; vang: Dog; lu: Dog; private dogs: Dog[];
+  private act: { type: string; t: number; dur: number; to?: Food | Man; mark?: Mark; fired?: boolean } | null = null;
+  private men: Man[] = []; private foods: Food[] = []; private poops: Poop[] = []; private bikes: Bike[] = []; private hens: { x: number; z: number; yaw: number; v: number; t: number; y: number; vy: number; home: P2; duck?: boolean }[] = [];
+  private shoes: { m: THREE.Mesh; v: THREE.Vector3; on: boolean; from?: Man }[] = [];
+  private carry = false; private gioMesh: THREE.Mesh; private winded = false;
+  private chain = 0; private barkAt = -9; private chorusAt = -99; private trail: P2[] = [];
+  private inst: Record<string, THREE.InstancedMesh> = {}; private bits: { p: THREE.Vector3; v: THREE.Vector3; t: number; life: number; s: number; g: number; c: THREE.Color }[] = []; private bitI = 0;
+  camYaw = 0; private pitch = 0.32; private camP = 0.32; private camD = 4.4; private camPos = V(); private aim = V(); private shake = 0;
+  private sun = new THREE.DirectionalLight(); private hemi = new THREE.HemisphereLight(); private dome!: THREE.Mesh; private skyI = -1; private skyTo = 0; private skyK = 1; private skyFrom: Record<string, THREE.Color> = {};
+  private arrow!: THREE.Mesh; private cut: { t: number; i: number } | null = null; private thief!: THREE.Mesh; private venTalk = 0; private hintT = 0; private snore = 0; private focus: (() => P2) | null = null; private focusT = 0;
+  private missions: Mission[];
+
+  constructor(private camera: THREE.PerspectiveCamera, private renderer: THREE.WebGLRenderer) {
+    const { mats } = buildWorld(this.scene); const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.scene.fog = new THREE.Fog('#ffffff', 45, 175); this.scene.add(this.sun, this.sun.target, this.hemi);
+    this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); const sc = this.sun.shadow.camera; sc.left = sc.bottom = -68; sc.right = sc.top = 68; sc.near = 1; sc.far = 240; this.sun.shadow.bias = -0.0012; this.sun.shadow.normalBias = 0.05;
+    this.buildDome();
+
+    // Dogs
+    const brindle = (x: number, _y: number, z: number) => (Math.sin(z * 9 + x * 2) > 0.25 ? '#5a3a24' : '#b07b45');
+    this.dog = new Dog('Mực', { fur: '#38333c', belly: '#efe0c4', accent: '#c98a4b', collar: '#d5402b' }, mat, -8.2, 20.4, 0.5);
+    this.ven = new Dog('Vện', { fur: brindle, belly: '#e8d2ae', accent: '#d6a566', collar: '#1f7fb0', floppy: true }, mat, -0.9, 14.6, -2.2);
+    this.vang = new Dog('Vàng', { fur: '#dca445', belly: '#f7e6bf', accent: '#f1d79c', collar: '#3b3b3f', scale: 1.12, thin: 1.12 }, mat, 20, 3.2);
+    this.lu = new Dog('Lu', { fur: '#a9a39a', belly: '#e6e2da', accent: '#d6d1c7', collar: '#7a5a3a', floppy: true, scale: 1.05, thin: 1.25 }, mat, 11.6, -14.6, 0.9);
+    this.dogs = [this.dog, this.ven, this.vang, this.lu]; for (const d of this.dogs) this.scene.add(d.rig.group);
+    this.lu.pose.mode = 'sleep'; this.ven.pose.mode = 'sit';
+
+    // People
+    const men: ManDef[] = [
+      { name: 'Bà Nụ', look: { shirt: '#8a4f7d', pants: '#22201f', hair: '#8d8580', hat: 'bun', hold: 'broom' }, x: -12, z: 20.5, rest: 'sweep', yaw: 0.6, route: [[-12, 20.5], [-17, 23.5], [-10, 22.5]], gives: 2, lines: ['Mực ơi, cơm ở bát kia kìa.', 'Quét mãi không hết lá.', 'Trông nhà cẩn thận nhé con.'] },
+      { name: 'Ông trưởng thôn', look: { shirt: '#f1ece0', pants: '#39424f', hat: 'cap', belly: 1.35 }, x: -17.4, z: -6.2, rest: 'idle', yaw: 2.2, angry: true, lines: ['Hôm nay nhà có cỗ, vui quá!', 'Ai trông mâm giò hộ cái!', 'Đừng để chó vào sân nhé!'] },
+      { name: 'Bà Lụa', look: { shirt: '#2f7d6a', pants: '#2a2523', hat: 'non' }, x: 7, z: 20, rest: 'idle', yaw: -1.5, angry: true, route: [[7, 20], [9.5, 24], [6, 15.5]], lines: ['Đứa nào ị trước cổng nhà bà?', 'Vại cà của bà đấy, tránh ra!', 'Xóm này lắm chó quá.'] },
+      { name: 'Cô Thắm bánh rán', look: { shirt: '#e58a2e', pants: '#3b2b52', hat: 'non', hold: 'tray' }, x: -1.3, z: 27, rest: 'idle', gives: 3, route: [[-1.3, 27], [-1.3, 8], [6, 2.9], [18, 2.9], [6, 2.9], [-1.3, 8], [-1.3, 33], [-1.2, 48], [-1.3, 33]], lines: ['Bánh rán nóng đây!', 'Ai bánh rán nào!'] },
+      { name: 'Ông Tư', look: { shirt: '#6d8fb3', pants: '#4b4540', hair: '#e9e6e0', hold: 'fan' }, x: 6.9, z: 44.5, rest: 'sit', yaw: Math.PI, gives: 1, lines: ['Làm chén trà đã.', 'Hồi ông còn trẻ, chó khôn lắm.', 'Nóng thế không biết.'] },
+      { name: 'Anh Tuấn', look: { shirt: '#3c78c2', pants: '#2d333d', hold: 'phone' }, x: -1.0, z: -20, rest: 'idle', route: [[-1.0, -26], [-1.0, 30]], lines: ['Alo? Sóng yếu quá.', 'Để anh chuyển khoản.', 'Ờ ờ, anh đang nhìn đường mà.'] },
+      { name: 'Thằng Tí', look: { shirt: '#d5402b', pants: '#2f6fae', scale: 0.72 }, x: 8, z: -4.5, rest: 'idle', gives: 1, route: [[8, -4.5], [14, -7], [12, -12.5], [5.5, -15], [4.5, -7]], lines: ['Mực ơi, ra đây!', 'Chó ơi là chó!', 'Đuổi bắt không?'] },
+      { name: 'Cô Ba tạp hoá', look: { shirt: '#c04a78', pants: '#3a3040', hat: 'bun' }, x: 16, z: -17.45, rest: 'idle', yaw: 0, gives: 1, lines: ['Mua gì em ơi?', 'Con Mực còn nợ cô cái bánh.', 'Có pate mới về nè!'] },
+    ];
+    this.men = men.map((d) => new Man(d, mat)); for (const m of this.men) this.scene.add(m.rig.group);
+
+    // Food
+    const F = (kind: string, x: number, z: number, val: number, y = 0, steal = false) => this.foods.push({ kind, x, z, y, val, back: 0, steal });
+    F('bowl', BOWL.x, BOWL.z, 40, 0.13);
+    for (const [x, z] of [[18.5, -12.6], [-36, 4.6], [4.4, 42.3], [33, 3.2], [-6.5, 35.8], [10, -28], [-16, 31.5], [21.5, 23.5], [-41, -12], [38, 18]]) F('bone', x, z, 16);
+    for (const [x, z] of [[1.4, 25], [-1.7, -22], [13, -13.6], [-20, 3], [44, 4], [-33, 18]]) F('banhmi', x, z, 20);
+    F('gio', FEAST.x, FEAST.z, 0, 0.72, true);
+    for (const [x, z] of [[-14.1, -8.6], [-11.9, -9.5], [-12.2, -8.4]]) F('ga', x, z, 28, 0.54, true);
+    for (let i = 0; i < 6; i++) this.foods.push({ kind: 'ran', x: 0, z: 0, y: -9, val: 10, back: 1e9, drop: true });
+
+    const g = (f: (b: Batch) => void) => { const b = new Batch(); f(b); return b.single(); };
+    const inst = (k: string, geo: THREE.BufferGeometry, n: number, m: THREE.Material = mats.plain) => { const q = new THREE.InstancedMesh(geo, m, n); q.frustumCulled = false; q.count = n; this.inst[k] = q; this.scene.add(q); return q; };
+    inst('bowl', g((b) => { for (let i = 0; i < 9; i++) b.ball(Math.cos(i * 2.4) * 0.11 * (i % 3), 0, Math.sin(i * 2.4) * 0.11 * (i % 3) * 0.8, 0.09, 0.06, 0.09, i % 4 ? '#fff8e6' : '#d98a32', { det: 0 }); }), 1);
+    inst('bone', g((b) => { b.bar([-0.16, 0.08, 0], [0.16, 0.08, 0], 0.035, '#fff6de', 6); for (const s of [-1, 1]) for (const q of [-1, 1]) b.ball(s * 0.18, 0.08, q * 0.04, 0.055, 0.05, 0.05, '#fff6de'); }), 10);
+    inst('banhmi', g((b) => { b.ball(0, 0.09, 0, 0.24, 0.085, 0.09, '#dc9440'); for (let i = -1; i <= 1; i++) b.box(i * 0.1, 0.16, 0, 0.02, 0.02, 0.11, '#f8dca0', { ry: 0.5 }); b.box(0, 0.06, 0.085, 0.36, 0.03, 0.02, '#6fae3a'); }), 6);
+    const gio = g((b) => { b.cyl(0, -0.17, 0, 0.09, 0.09, 0.34, 9, '#4f8a35').cyl(0, 0.17, 0, 0.082, 0.082, 0.015, 9, '#f2c3a6').cyl(0, -0.08, 0, 0.095, 0.095, 0.015, 9, '#e8d8a0').cyl(0, 0.06, 0, 0.095, 0.095, 0.015, 9, '#e8d8a0'); });
+    inst('gio', gio, 1); inst('ga', g((b) => { b.ball(0, 0.07, 0, 0.12, 0.09, 0.09, '#c9762a').bar([0.08, 0.07, 0], [0.24, 0.09, 0], 0.025, '#fff1d6', 5).ball(0.25, 0.09, 0, 0.035, 0.035, 0.035, '#fff1d6', { det: 0 }); }), 3);
+    inst('ran', g((b) => { b.ball(0, 0.08, 0, 0.1, 0.085, 0.1, '#cf8226'); }), 6);
+    const ring = new THREE.RingGeometry(0.34, 0.44, 22); ring.rotateX(-Math.PI / 2); inst('ring', ring, 34, new THREE.MeshBasicMaterial({ color: '#ffe14d', transparent: true, opacity: 0.85, depthWrite: false }));
+    const disc = new THREE.CircleGeometry(1, 16); disc.rotateX(-Math.PI / 2);
+    inst('blob', disc, 28, new THREE.MeshBasicMaterial({ color: '#1a0e08', transparent: true, opacity: 0.32, depthWrite: false })).renderOrder = 1;
+    inst('puddle', disc, marks.length + 8, new THREE.MeshBasicMaterial({ color: '#f5d21f', transparent: true, opacity: 0.72, depthWrite: false })).renderOrder = 1;
+    inst('flag', g((b) => { b.bar([0, 0, 0], [0, 0.85, 0], 0.02, '#4a2a1c', 4).quad(V(0.02, 0.85, 0), V(0.02, 0.5, 0), V(0.46, 0.6, 0), V(0.46, 0.76, 0), '#ffc72e'); b.ball(0.2, 0.665, 0, 0.055, 0.045, 0.02, '#2a1510', { det: 0 }); for (let i = -1; i <= 1; i++) b.ball(0.2 + i * 0.055, 0.735 - Math.abs(i) * 0.012, 0, 0.02, 0.025, 0.018, '#2a1510', { det: 0 }); }), marks.length);
+    inst('poop', g((b) => { b.cyl(0, 0, 0, 0.13, 0.1, 0.07, 9, '#6b3f1f').cyl(0.01, 0.06, 0, 0.1, 0.065, 0.06, 9, '#7a4a26').cyl(0, 0.11, 0.01, 0.065, 0.01, 0.09, 8, '#895630'); }), 24);
+    inst('hen', g((b) => { b.ball(0, 0.2, 0, 0.12, 0.12, 0.17, '#c9702c').ball(0, 0.27, -0.17, 0.05, 0.12, 0.07, '#3a2a30').ball(0, 0.35, 0.14, 0.065, 0.08, 0.065, '#d98a3c').cyl(0, 0.41, 0.14, 0.03, 0.03, 0.06, 5, '#d5281e').cyl(0, 0.32, 0.2, 0.025, 0.004, 0.07, 4, '#f0b92c', { rx: 1.57 }); for (const s of [1, -1]) b.bar([s * 0.05, 0, 0.02], [s * 0.05, 0.12, 0], 0.012, '#e0a52c', 4); }), 9);
+    inst('duck', g((b) => { b.ball(0, 0.1, 0, 0.15, 0.12, 0.24, '#fbf7ea').ball(0, 0.32, 0.17, 0.075, 0.08, 0.08, '#fbf7ea').cyl(0, 0.12, 0.15, 0.05, 0.045, 0.18, 6, '#fbf7ea').box(0, 0.29, 0.26, 0.07, 0.025, 0.1, '#f0a52c'); }), 4);
+    inst('bit', new THREE.IcosahedronGeometry(1, 0), 150, new THREE.MeshBasicMaterial());
+    for (let i = 0; i < 150; i++) this.bits.push({ p: V(), v: V(), t: 1, life: 1, s: 0, g: 0, c: new THREE.Color('#fff') });
+    for (const [x, z] of [[-16, 22], [-9, 25], [-18, 18], [12, 22], [15, 18], [30, 18], [-32, 16], [-20, -15], [5, -20]]) this.hens.push({ x, z, yaw: rand(0, 6), v: 0, t: rand(0, 2), y: 0, vy: 0, home: { x, z } });
+    for (let i = 0; i < 4; i++) this.hens.push({ x: pond.x + rand(-3, 3), z: pond.z + rand(-3, 3), yaw: rand(0, 6), v: 0.3, t: 0, y: 0, vy: 0, home: { x: pond.x, z: pond.z }, duck: true });
+
+    const bikeMat = mats.plain;
+    for (const [body, shirt, hat, delay] of [['#2f6fae', '#e8b23a', '#d5402b', 4], ['#c8321f', '#4d6b3a', '#f1ece0', 15]] as const) {
+      const m = new THREE.Mesh(g((b) => motorbike(b, body, { shirt, hat })), bikeMat); m.scale.setScalar(1.12); this.scene.add(m);
+      this.bikes.push({ mesh: m, s: 0, v: 6, wait: 0, off: 0, offT: 0, delay, asleep: false, honked: 0, x: 0, z: 99, yaw: Math.PI });
+    }
+    this.thief = new THREE.Mesh(g((b) => { motorbike(b, '#1d1d22', { shirt: '#26262c', hat: '#131316' }); b.box(0, 0.74, -0.95, 0.62, 0.05, 0.85, '#5a5f66'); for (let i = 0; i <= 5; i++) for (const s of [-1, 1]) b.bar([s * 0.31, 0.76, -1.36 + i * 0.165], [s * 0.31, 1.5, -1.36 + i * 0.165], 0.014, '#9aa1a8', 4); for (let i = 0; i <= 4; i++) b.bar([-0.31 + i * 0.155, 0.76, -1.37], [-0.31 + i * 0.155, 1.5, -1.37], 0.014, '#9aa1a8', 4); b.box(0, 1.5, -0.95, 0.66, 0.04, 0.88, '#5a5f66'); }), bikeMat);
+    this.thief.scale.setScalar(1.12); this.thief.visible = false; this.scene.add(this.thief);
+    const shoe = g((b) => { b.ball(0, 0, 0, 0.08, 0.025, 0.18, '#2f6fae').box(0, 0.02, 0.05, 0.14, 0.04, 0.04, '#f2b92c'); });
+    for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(shoe, bikeMat); m.visible = false; this.scene.add(m); this.shoes.push({ m, v: V(), on: false }); }
+    this.gioMesh = new THREE.Mesh(gio, bikeMat); this.gioMesh.rotation.z = Math.PI / 2; this.gioMesh.position.set(0, -0.055, 0.27); this.gioMesh.visible = false; this.dog.rig.bones.head.add(this.gioMesh);
+    const ar = new THREE.ConeGeometry(0.34, 0.7, 4); ar.rotateX(Math.PI); this.arrow = new THREE.Mesh(ar, new THREE.MeshBasicMaterial({ color: '#ffc72e', fog: false })); this.arrow.visible = false; this.scene.add(this.arrow);
+
+    const near = (k: () => P2[]) => () => { let b: P2 | null = null, d = 1e9; for (const q of k()) { const e = dist(q, this.dog); if (e < d) { d = e; b = q; } } return b; };
+    this.missions = [
+      { sky: 0, title: 'Dậy ăn sáng', text: () => 'Bát cơm bà Nụ để ngay sân. Lại gần rồi bấm nút vàng để ăn.', prog: () => '', done: () => this.n.eat > 0, at: () => BOWL },
+      { sky: 0, title: 'Sổ đỏ của chó', text: () => 'Tè vào cột điện, gốc cây hay bánh xe để nhận đất. Hết nước thì ra ao uống.', prog: () => `${Math.min(3, this.n.mark)}/3 chỗ`, done: () => this.n.mark >= 3, at: near(() => marks.filter((m) => !m.mine)) },
+      { sky: 0, title: 'Gọi cả xóm dậy', text: () => 'Sủa theo nhịp: vòng trắng chạm vòng vàng thì bấm tiếp. Bốn nhịp liền là cả xóm sủa theo.', prog: () => `Nhịp ${Math.min(4, this.chain)}/4`, done: () => this.n.chorus > this.b0.chorus },
+      { sky: 1, title: 'Trộm giò nhà trưởng thôn', text: () => (this.carry ? 'Chạy! Tha giò về đống rơm nhà mình.' : 'Nhà trưởng thôn đang có cỗ. Cây giò nằm giữa mâm.'), prog: () => (this.carry ? 'Né dép!' : ''), start: () => { for (const f of this.foods) if (f.kind === 'gio' && !this.carry) f.back = 0; }, done: () => this.n.gio > this.b0.gio, at: () => (this.carry ? HAY : FEAST) },
+      { sky: 2, title: 'Mìn giữa ngõ', text: () => 'Ị một bãi giữa đường làng rồi chờ người trượt chân. Chưa có đạn thì đi ăn đã.', prog: () => (this.ammo ? `Đạn: ${this.ammo}` : this.poops.length ? 'Chờ con mồi...' : 'Hết đạn, đi ăn!'), done: () => this.n.slip > this.b0.slip, at: () => (this.ammo ? { x: -1, z: Math.max(-22, Math.min(28, this.dog.z)) } : this.poops.length ? null : near(() => this.foods.filter((f) => f.back <= 0 && f.kind !== 'gio'))()) },
+      { sky: 2, title: 'Vua mặt đường', text: () => 'Nằm ngủ giữa đường làng cho xe phải né. Đại ca là phải thế.', prog: () => `${Math.min(2, this.n.dodge - this.b0.dodge)}/2 xe né`, done: () => this.n.dodge - this.b0.dodge >= 2, at: () => (onLane(this.dog.x, this.dog.z) ? null : { x: 0.8, z: 14 }) },
+      { sky: 3, title: 'Hẹn ở sân đình', text: () => 'Tối rồi. Vện hẹn ở sân đình, bảo có chuyện quan trọng.', prog: () => '', done: () => this.n.met > 0, at: () => ({ x: this.ven.x, z: this.ven.z }), start: () => { this.ven.x = 0; this.ven.z = -32.6; this.ven.yaw = 0; } },
+      { sky: 0, title: 'Tự do quậy', text: () => 'Cắm cờ hết xóm để thành đại ca.', prog: () => `${marks.filter((m) => m.mine).length}/${marks.length} chỗ`, done: () => false, at: near(() => marks.filter((m) => !m.mine)) },
+    ];
+    this.setSky(0, true); this.load();
+    this.camYaw = 2.5; this.titleCam(0);
+  }
+
+  // ------------------------------------------------------------------ sky
+  private buildDome() {
+    const g = new THREE.SphereGeometry(200, 20, 12); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
+    this.dome = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); this.dome.renderOrder = -1; this.scene.add(this.dome);
+    for (const k of ['top', 'low', 'fog', 'sun', 'hemi', 'gnd']) this.skyFrom[k] = new THREE.Color();
+  }
+  setSky(i: number, now = false) {
+    if (i === this.skyI) return; for (const [k, c] of [['top', 0], ['low', 0], ['fog', 0], ['sun', 0], ['hemi', 0], ['gnd', 0]] as const) { void c; if (this.skyI >= 0) this.skyFrom[k].set(SKY[this.skyI][k]); }
+    this.skyTo = i; this.skyI = i; this.skyK = now ? 1 : 0; const s = SKY[i]; this.sun.position.set(s.dir[0], s.dir[1], s.dir[2]).multiplyScalar(1.6); this.renderer.shadowMap.needsUpdate = true; this.paintSky();
+  }
+  private paintSky() {
+    const s = SKY[this.skyTo], k = this.skyK, m = (n: 'top' | 'low' | 'fog' | 'sun' | 'hemi' | 'gnd') => new THREE.Color(s[n]).lerp(this.skyFrom[n], 1 - k);
+    const top = m('top'), low = m('low'), pos = this.dome.geometry.attributes.position, col = this.dome.geometry.attributes.color, c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) { const h = Math.max(0, pos.getY(i) / 200); c.copy(low).lerp(top, Math.pow(h, 0.55)); col.setXYZ(i, c.r, c.g, c.b); } col.needsUpdate = true;
+    (this.scene.fog as THREE.Fog).color.copy(m('fog')); this.sun.color.copy(m('sun')); this.sun.intensity = s.si; this.hemi.color.copy(m('hemi')); this.hemi.groundColor.copy(m('gnd')); this.hemi.intensity = s.hi;
+  }
+
+  // ------------------------------------------------------------------ save
+  hasSave() { return this.mi > 0; }
+  save() { try { localStorage.setItem(KEY, JSON.stringify({ mi: this.mi, score: this.score, best: Math.max(this.best, this.score), oai: this.oai, belly: this.belly, bladder: this.bladder, ammo: this.ammo, n: this.n, marks: marks.map((m) => (m.mine ? 1 : 0)) })); } catch { /* private mode */ } }
+  private load() {
+    try { const s = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (!s) return; this.mi = Math.min(this.missions.length - 1, s.mi | 0); this.score = s.score | 0; this.best = s.best | 0; this.oai = +s.oai || 6; this.belly = +s.belly || 30; this.bladder = +s.bladder || 40; this.ammo = s.ammo | 0; Object.assign(this.n, s.n, { met: 0 }); (s.marks ?? []).forEach((v: number, i: number) => { if (marks[i]) marks[i].mine = !!v; }); } catch { /* damaged save: start fresh */ }
+  }
+  reset() { try { const b = Math.max(this.best, this.score); localStorage.setItem(KEY, JSON.stringify({ mi: 0, best: b })); } catch { /* ignore */ } location.reload(); }
+  rank() { let r = RANKS[0][1]; for (const [o, n] of RANKS) if (this.oai >= o) r = n; return r; }
+  summary(): [string, string][] { return [['Điểm', this.score.toLocaleString('vi-VN')], ['Danh hiệu', this.rank()], ['Đất đã chiếm', `${marks.filter((m) => m.mine).length}/${marks.length} chỗ`], ['Người trượt chân', `${this.n.slip}`], ['Xe phải né', `${this.n.dodge}`], ['Người giật mình', `${this.n.scare}`]]; }
+
+  start() {
+    this.started = true; const m = this.missions[this.mi]; this.b0 = { ...this.n }; this.setSky(m.sky); m.start?.(); if (this.mi >= 7) this.ven.hidden = true;
+    this.camYaw = this.dog.yaw; banner(m.title, this.mi ? 'Tiếp tục quậy' : 'Bà Nụ gọi dậy rồi kìa');
+  }
+
+  // ------------------------------------------------------------------ scoring
+  add(n: number, label: string, at: THREE.Vector3, cls = '') {
+    this.combo = this.comboT > 0 ? Math.min(6, this.combo + 1) : 1; this.comboT = 7; const v = n * this.combo; this.score += v; sfx.coin(this.combo * 2);
+    pop(label ? `${label}\n+${v}` : `+${v}`, at, cls); el.pts.animate([{ transform: 'scale(1.3)' }, { transform: 'none' }], 180);
+  }
+  private gainOai(n: number) { const a = this.rank(); this.oai = Math.max(0, Math.min(100, this.oai + n)); const b = this.rank(); if (n > 0 && a !== b) { banner(b, 'Cả xóm bắt đầu nể'); sfx.win(); } }
+  burst(p: THREE.Vector3, color: string, n: number, sp = 2, size = 0.06, g = 9, life = 0.7, up = 1) { for (let i = 0; i < n; i++) { const b = this.bits[this.bitI++ % this.bits.length]; b.p.copy(p); b.v.set(rand(-1, 1) * sp, rand(0.3, 1) * sp * up, rand(-1, 1) * sp); b.t = 0; b.life = life * rand(0.7, 1.2); b.s = size * rand(0.6, 1.3); b.g = g; b.c.set(color); } }
+  private fwd(d = 1) { return V(this.dog.x + Math.sin(this.dog.yaw) * d, 0, this.dog.z + Math.cos(this.dog.yaw) * d); }
+
+  // ------------------------------------------------------------------ main step
+  step(dt: number) {
+    this.time += dt;
+    if (this.skyK < 1) { this.skyK = Math.min(1, this.skyK + dt / 2.5); this.paintSky(); }
+    if (!this.started) { this.titleCam(dt); this.stepNpc(dt); this.syncAll(dt); return; }
+    if (this.cut) { this.stepCut(dt); this.stepNpc(dt); this.syncAll(dt); this.clearPress(); return; }
+    if (!this.over) this.stepDog(dt); this.stepNpc(dt); this.stepJob(dt); this.syncAll(dt); this.stepCam(dt); this.stepHud(dt);
+  }
+  private clearPress() { const p = input.press; p.act = p.bark = p.pee = p.poop = false; }
+  private titleCam(dt: number) {
+    this.dog.pose.mode = 'sit'; const a = 0.5 + Math.sin(this.time * 0.18) * 0.28, r = 3.1, port = this.camera.aspect < 1; void dt;
+    const c = V(this.dog.x + Math.sin(a) * r, 0.95, this.dog.z + Math.cos(a) * r); this.camera.position.copy(c); this.camera.lookAt(this.dog.x + (port ? 0 : -0.5), port ? 0.95 : 0.75, this.dog.z); this.camPos.copy(c); this.aim.set(this.dog.x, 0.7, this.dog.z);
+    this.dog.pose.look = Math.sin(this.time * 0.18) * 0.28;
+  }
+
+  private stepDog(dt: number) {
+    const d = this.dog, p = d.pose, pr = input.press; this.comboT -= dt; p.look = 0; p.happy = this.oai > 30 ? 1 : 0.7;
+    // Needs
+    const awake = this.act?.type !== 'sleep';
+    if (this.belly > 5) { const q = Math.min(dt * 1.5, 100 - this.bladder); this.bladder += Math.max(0, q); this.belly -= dt * 0.42; } else this.belly = Math.max(0, this.belly - dt * 0.15);
+    // Movement
+    const wants = input.mag > 0; let speed = 0, sprint = false;
+    if (this.act && wants && input.mag > 0.5 && (this.act.type === 'sleep' || (this.act.type === 'drink' && this.act.t > 0.4))) { this.endAct(); }
+    if (!this.act && wants) {
+      const run = (sprint = input.mag > 0.72 && !this.winded); speed = (run ? 5.9 : this.winded ? 3.5 : 2.7) * (this.belly < 3 ? 0.85 : 1) * (this.carry ? 0.94 : 1); if (d.y < -0.2) speed *= 0.6;
+      if (run) this.power -= dt * (this.carry ? 3.6 : 5.5); if (this.power <= 0 && !this.winded) { this.power = 0; this.winded = true; pop('Hụt hơi!', d.pos(), 'bad'); }
+      d.turn(this.camYaw - Math.atan2(input.x, input.y), dt, 12);
+    }
+    if (!sprint) this.power = Math.min(100, this.power + dt * (this.act?.type === 'sleep' ? 26 : 8)); if (this.winded && this.power > 30) this.winded = false;
+    d.v += (speed - d.v) * ease(speed ? 9 : 14, dt);
+    if (d.v > 0.05) { d.x += Math.sin(d.yaw) * d.v * dt; d.z += Math.cos(d.yaw) * d.v * dt; collide(d, 0.3); d.x = Math.max(LIMIT.x0, Math.min(LIMIT.x1, d.x)); d.z = Math.max(LIMIT.z0, Math.min(LIMIT.z1, d.z)); }
+    const gy = groundY(d.x, d.z); if (gy < -0.25 && d.y > -0.2) { sfx.splash(); this.burst(d.pos().setY(0), '#cfe8ee', 16, 2.4); } d.y += (gy - d.y) * ease(12, dt);
+    const lt = this.trail[this.trail.length - 1]; if (!lt || dist(lt, d) > 0.6) { this.trail.push({ x: d.x, z: d.z }); if (this.trail.length > 400) { this.trail.splice(0, 200); for (const m of this.men) m.trail = Math.max(0, m.trail - 200); } }
+    p.speed = d.v; if (!this.act) p.mode = d.v > 0.35 ? 'move' : 'idle';
+    if (d.v > 4.5 && Math.random() < dt * 9) this.burst(V(d.x, 0.05, d.z), '#d9b98c', 1, 0.7, 0.07, 1, 0.5);
+
+    // Buttons
+    const ctx = this.context(); if (!this.act || this.act.type === 'sleep') setAct(ctx.label, ctx.icon, ctx.hot);
+    if (pr.bark) this.bark(); if (pr.act && (!this.act || this.act.type === 'sleep')) ctx.run(); else if (pr.pee && !this.act) this.pee(); else if (pr.poop && !this.act) this.poopNow();
+    this.clearPress(); if (this.act) this.stepAct(dt, awake);
+    if (this.carry && dist(d, HAY) < 3.5) { this.carry = false; this.gioMesh.visible = false; this.n.gio++; this.belly = Math.min(100, this.belly + 45); this.ammo = Math.min(3, this.ammo + 2); this.add(250, 'Giò về tổ!', d.pos(), 'big'); this.gainOai(10); sfx.munch(); this.act = { type: 'eat', t: 0, dur: 1.4, fired: true }; for (const m of this.men) if (m.chase > 0) this.quit(m); }
+    // Chickens under your feet
+    if (d.v > 4) for (const h of this.hens) if (!h.duck && h.y < 0.05 && dist(h, d) < 1.6) { this.spook(h, d); this.add(8, 'Gà bay!', V(h.x, 0.8, h.z)); }
+  }
+  private endAct() { this.act = null; this.dog.pose.mode = 'idle'; }
+
+  private context(): { label: string; icon: string; hot: boolean; run: () => void } {
+    const d = this.dog;
+    if (this.act?.type === 'sleep') return { label: 'Dậy', icon: 'wake', hot: false, run: () => this.endAct() };
+    if (this.mi === 6 && dist(d, this.ven) < 2.4) return { label: 'Chào', icon: 'talk', hot: true, run: () => this.beginCut() };
+    let f: Food | null = null, fd = 1e9; for (const q of this.foods) { if (q.back > 0 || (q.kind === 'gio' && this.carry)) continue; const e = dist(q, d), r = q.kind === 'gio' ? 2.9 : q.steal ? 2.25 : 1.25; if (e < r && (q.kind === 'gio' ? -1 : e) < fd) { fd = q.kind === 'gio' ? -1 : e; f = q; } }
+    if (f && !this.carry) { const q = f; return { label: q.steal ? 'Trộm' : 'Ăn', icon: 'eat', hot: true, run: () => { this.act = { type: 'eat', t: 0, dur: q.kind === 'gio' ? 0.45 : 0.95, to: q }; d.yaw = Math.atan2(q.x - d.x, q.z - d.z); } }; }
+    const m = this.men.find((q) => q.d.gives !== undefined && q.chase <= 0 && q.mode !== 'slip' && dist(q, d) < 2.3);
+    if (m && !this.carry) return { label: 'Xin', icon: 'beg', hot: true, run: () => { this.act = { type: 'beg', t: 0, dur: 1.7, to: m }; m.wait = 2.6; d.yaw = Math.atan2(m.x - d.x, m.z - d.z); sfx.whine(); } };
+    if (Math.hypot(d.x - pond.x, d.z - pond.z) < pond.r + 1.1 || Math.hypot(d.x - 10.6, d.z + 10.6) < 1.3) return { label: 'Uống', icon: 'drink', hot: this.bladder < 35, run: () => { this.act = { type: 'drink', t: 0, dur: 1.6 }; } };
+    return { label: 'Ngủ', icon: 'sleep', hot: this.mi === 5 && onLane(d.x, d.z), run: () => { if (this.carry) return; this.act = { type: 'sleep', t: 0, dur: 1e9 }; say(d, pick(L.sleep)); this.snore = 0.4; } };
+  }
+
+  private bark() {
+    const d = this.dog; if (this.act && !['sleep'].includes(this.act.type)) return; if (this.act) this.endAct();
+    if (this.carry) { pop('Mồm đang ngậm giò!', d.pos(), 'bad'); return; }
+    const gap = this.time - this.barkAt; if (gap < 0.2) return; this.chain = gap > 0.4 && gap < 0.86 ? Math.min(5, this.chain + 1) : 1; this.barkAt = this.time; this.n.bark++;
+    const c = this.chain, R = 3.5 + c * 2.3; d.pose.bark = 0.22; sfx.bark(1.05 - c * 0.05, 0.6 + c * 0.1); this.shake = 0.02 * c; pop(['Gâu!', 'Gâu gâu!', 'GÂU!', 'GÂU GÂU!', 'GẤUUU!'][c - 1], d.pos().add(this.fwd(0.4).sub(V(d.x, 0, d.z))), c > 2 ? 'big' : '');
+    let hit = 0; for (const m of this.men) if (dist(m, d) < R && m.scare <= 0 && m.mode !== 'slip' && m.mode !== 'sit') { m.scare = 5; if (m.chase <= 0) { m.go('startle'); m.after = 0.9; say(m, pick(L.startle)); hit++; if (m.hold === 'tray') this.dropCakes(m); } }
+    if (hit) { this.n.scare += hit; this.add(15 * hit, 'Giật mình!', d.pos().add(V(0, 0.5, 0))); this.gainOai(1); }
+    for (const h of this.hens) if (dist(h, d) < R) this.spook(h, d);
+    if (dist(this.vang, d) < R && c >= 2 && this.vangRun <= 0) { this.vangRun = 5; say(this.vang, pick(L.rivalRun)); sfx.yelp(); this.add(60, 'Vàng chạy mất dép!', this.vang.pos()); this.gainOai(4); }
+    if (c >= 4 && this.time - this.chorusAt > 9) {
+      this.chorusAt = this.time; this.n.chorus++; this.add(120, 'Cả xóm sủa theo!', d.pos().add(V(0, 0.9, 0)), 'big'); this.gainOai(6);
+      for (let i = 0; i < 9; i++) sfx.bark(rand(0.7, 1.6), rand(0.12, 0.35), 0.3 + i * 0.17 + rand(0, 0.1)); for (const o of [this.ven, this.vang, this.lu]) { o.pose.bark = 0.22; if (dist(o, d) < 26) say(o, 'Gâu gâu!'); }
+      const m = pick(this.men.filter((q) => q.mode !== 'slip')); setTimeout(() => say(m, pick(L.chorus), 2.6), 900);
+    }
+  }
+  private dropCakes(m: Man) { let n = 0; for (const f of this.foods) if (f.drop && f.back > 1e6 && n < 3) { n++; const a = rand(0, 6.28); f.x = m.x + Math.cos(a) * rand(0.6, 1.3); f.z = m.z + Math.sin(a) * rand(0.6, 1.3); f.y = 0; f.back = 0; } if (n) setTimeout(() => say(m, 'Bánh của tôi!'), 700); }
+  private spook(h: { x: number; z: number; yaw: number; v: number; t: number; vy: number }, from: P2) { h.yaw = Math.atan2(h.x - from.x, h.z - from.z) + rand(-0.5, 0.5); h.v = 4.2; h.vy = 3; h.t = rand(1, 1.8); sfx.cluck(0.6); this.burst(V(h.x, 0.4, h.z), '#e8a860', 4, 1.4, 0.05, 2, 1); }
+
+  private pee() {
+    const d = this.dog; if (this.bladder < 9) { pop('Hết nước, đi uống đã!', d.pos(), 'bad'); return; }
+    const m = this.men.find((q) => q.chase <= 0 && q.mode !== 'slip' && dist(q, d) < 1.15);
+    let k: Mark | undefined, best = 1e9; for (const q of marks) { const e = dist(q, d) - q.r; if (e < 0.45 && e < best) { best = e; k = q; } }
+    const to = m ?? k; if (to) { const l = Math.hypot(to.x - d.x, to.z - d.z) || 1; d.yaw = Math.atan2(-(to.z - d.z) / l, (to.x - d.x) / l); }
+    this.act = { type: 'pee', t: 0, dur: 1.15, to: m, mark: m ? undefined : k };
+  }
+  private poopNow() {
+    const d = this.dog; if (this.ammo < 1) { pop('Bụng rỗng, ăn đã!', d.pos(), 'bad'); return; } if (this.carry) return;
+    this.act = { type: 'poop', t: 0, dur: 1.5 }; say(d, pick(L.poop), 1.6);
+  }
+
+  private stepAct(dt: number, _awake: boolean) {
+    const a = this.act!, d = this.dog, p = d.pose; a.t += dt; const at = (t: number) => a.t >= t && !a.fired && (a.fired = true);
+    p.mode = (a.type === 'eat' ? 'eat' : a.type) as typeof p.mode;
+    if (a.type === 'eat' && a.to) {
+      const f = a.to as Food;
+      if (at(a.dur * 0.6)) {
+        if (f.kind === 'gio') { this.carry = true; this.gioMesh.visible = true; f.back = 25; this.power = Math.max(this.power, 85); this.winded = false; // adrenaline
+          this.add(80, 'Trộm được giò!', d.pos(), 'big'); this.anger(this.men[1], 'Bớ người ta, chó tha giò!'); }
+        else { this.n.eat++; this.belly = Math.min(100, this.belly + f.val); this.bladder = Math.min(100, this.bladder + 14); this.ammo = Math.min(3, this.ammo + 1); this.power = Math.min(100, this.power + 15); f.back = f.drop ? 1e9 : f.kind === 'bowl' ? 40 : 35; sfx.munch(); this.burst(V(f.x, f.y + 0.2, f.z), '#ffe9b8', 7, 1.2, 0.04); this.add(f.steal ? 45 : 10, f.steal ? 'Ăn vụng!' : 'Ngon!', d.pos()); if (f.steal) this.anger(this.men[1]); }
+      } else if (Math.random() < dt * 6) sfx.munch();
+    }
+    if (a.type === 'drink') { if (Math.floor(a.t / 0.4) !== Math.floor((a.t - dt) / 0.4)) sfx.plop(); this.bladder = Math.min(100, this.bladder + dt * 36); }
+    if (a.type === 'beg') {
+      const m = a.to as Man; m.yaw += wrap(Math.atan2(d.x - m.x, d.z - m.z) - m.yaw) * ease(8, dt);
+      if (at(1.2)) { if (m.gives > 0) { m.gives--; say(m, pick(L.beg)); this.belly = Math.min(100, this.belly + 18); this.bladder = Math.min(100, this.bladder + 12); this.ammo = Math.min(3, this.ammo + 1); this.n.eat++; this.add(30, 'Mắt long lanh!', d.pos()); sfx.munch(); this.burst(d.pos(), '#ff8fa3', 8, 1.2, 0.07, -1.5, 1); } else { say(m, pick(L.begNo)); sfx.whine(); } }
+    }
+    if (a.type === 'pee') {
+      if (a.t > 0.22 && a.t < 0.95) { this.bladder = Math.max(0, this.bladder - dt * 19); const s = V(d.x + Math.cos(d.yaw) * 0.16, 0.34, d.z - Math.sin(d.yaw) * 0.16); for (let i = 0; i < 2; i++) { const b = this.bits[this.bitI++ % this.bits.length]; b.p.copy(s); b.v.set(Math.cos(d.yaw) * rand(1.7, 2.3), rand(0.7, 1.1), -Math.sin(d.yaw) * rand(1.7, 2.3)); b.t = 0; b.life = 0.42; b.s = 0.035; b.g = 9; b.c.set('#ffe23d'); } if (Math.floor(a.t / 0.13) !== Math.floor((a.t - dt) / 0.13)) sfx.pee(); }
+      if (at(0.95)) {
+        const m = a.to as Man | undefined, k = a.mark;
+        if (m) { this.n.leg++; this.add(120, `Trúng chân ${m.d.name}!`, d.pos(), 'big'); say(m, pick(L.leg)); if (m.mode !== 'sit') this.anger(m); this.gainOai(3); }
+        else if (k && !k.mine) { k.mine = true; this.n.mark++; this.add(k.pts, `Chiếm ${k.name}!`, d.pos(), 'mark'); if (k.say) say(d, k.say, 2.4); this.gainOai(5); this.burst(V(k.x, 1, k.z), '#ffc72e', 12, 2.2, 0.07, 5, 0.9); if (k.name.includes('bà Lụa')) this.anger(this.men[2], 'Vại cà của tôi!'); if (k.name.includes('SH')) this.anger(this.men[1], 'Xe con rể tôi!'); }
+        else if (k) pop('Chỗ này của mình rồi', d.pos()); else this.add(3, 'Tưới cây', d.pos());
+      }
+    }
+    if (a.type === 'poop') {
+      const c = this.camPos; p.look = Math.max(-1.1, Math.min(1.1, wrap(Math.atan2(c.x - d.x, c.z - d.z) - d.yaw)));
+      if (a.t > 0.3 && a.t - dt <= 0.3) sfx.poop();
+      if (at(1.05)) { const q = this.fwd(-0.42); this.poops.push({ x: q.x, z: q.z, t: 0 }); if (this.poops.length > 24) this.poops.shift(); this.ammo--; sfx.plop(); const gate = Math.hypot(q.x - 3, q.z - 20) < 2.6; this.add(gate ? 90 : 20, gate ? 'Ngay cổng bà Lụa!' : 'Đặt mìn!', d.pos()); if (gate) this.anger(this.men[2], 'Lại ị cổng nhà bà!'); }
+    }
+    if (a.type === 'sleep') { this.snore -= dt; if (this.snore < 0) { this.snore = 1.9; sfx.snore(); pop('Z', d.pos().add(V(rand(-0.2, 0.3), -0.3, 0))); } if (a.t > 2.2 && a.t - dt <= 2.2) { this.n.sleep++; this.save(); if (dist(d, BED) < 1.4) this.add(15, 'Ổ rơm êm quá', d.pos()); } }
+    if (a.t >= a.dur) this.endAct();
+  }
+
+  // ------------------------------------------------------------------ people
+  private anger(m: Man, line?: string) { if (m.mode === 'slip' || m.chase > 0) return; m.chase = 16; m.toss = 1.8; m.go('startle'); m.after = 1.15; m.path = []; m.back = false; let b = this.trail.length - 1, bd = 1e9; this.trail.forEach((q, i) => { const e = dist(q, m); if (e < bd) { bd = e; b = i; } }); m.trail = b; say(m, line ?? pick(L.chase), 2.4); }
+  private quit(m: Man) { m.chase = 0; m.go('idle'); m.wait = 1.6; m.back = true; m.stuck = 0; m.path = this.trail.slice(Math.max(0, m.trail - 60), m.trail).filter((_, i) => i % 2 === 0).reverse(); }
+  private see(a: P2, b: P2) { const n = Math.ceil(dist(a, b) / 0.5); for (let i = 1; i < n; i++) if (blocked(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n, 1.2)) return false; return true; }
+  /** Nobody walks through the player. */
+  private apart(q: P2, r: number) { const d = this.dog, dx = q.x - d.x, dz = q.z - d.z, e = Math.hypot(dx, dz); if (e < r && e > 1e-4) { q.x = d.x + (dx / e) * r; q.z = d.z + (dz / e) * r; collide(q, 0.28); } }
+  private walk(m: Man, to: P2, sp: number, dt: number) {
+    const dx = to.x - m.x, dz = to.z - m.z, e = Math.hypot(dx, dz); if (e < 0.25) return true; m.yaw += wrap(Math.atan2(dx, dz) - m.yaw) * ease(9, dt); m.speed = sp; const ox = m.x, oz = m.z; m.x += (dx / e) * sp * dt; m.z += (dz / e) * sp * dt; collide(m, 0.28); if (m.chase <= 0) this.apart(m, 0.62);
+    m.stuck = Math.hypot(m.x - ox, m.z - oz) < sp * dt * 0.3 ? m.stuck + dt : Math.max(0, m.stuck - dt); return false;
+  }
+
+  private stepMan(m: Man, dt: number) {
+    const d = this.dog, dd = dist(m, d); m.scare -= dt; m.wait -= dt;
+    if (m.mode === 'startle' || m.mode === 'throw') { m.after -= dt; if (m.after <= 0) m.go(m.chase > 0 ? 'chase' : 'idle'); return; }
+    if (m.mode === 'slip') { if (m.t > 2.5) { m.go('idle'); m.wait = 1.4; say(m, pick(L.giveUp)); m.back = true; m.path = []; } return; }
+    if (m.mode === 'walk' || m.mode === 'chase') {
+      const i = this.poops.findIndex((q) => q.t > 0.8 && dist(q, m) < 0.46);
+      if (i >= 0) { const q = this.poops.splice(i, 1)[0]; const was = m.chase > 0; m.chase = 0; m.go('slip'); sfx.slip(); say(m, pick(L.slip), 2.2); this.burst(V(q.x, 0.15, q.z), '#7a4a26', 14, 2.4, 0.06); this.n.slip++; this.shake = 0.12; this.focus = () => m; this.focusT = 2.2; this.add(was ? 220 : 160, was ? 'Hạ gục truy binh!' : 'Vồ ếch!', m.pos(), 'big'); this.gainOai(7); if (m.hold === 'tray') this.dropCakes(m); return; }
+    }
+    if (m.chase > 0) {
+      m.chase -= dt; m.toss -= dt; const clear = this.see(m, d);
+      if (clear) m.trail = this.trail.length - 1; else while (m.trail < this.trail.length - 1 && dist(this.trail[m.trail], m) < 0.8) m.trail++;
+      this.walk(m, clear ? d : this.trail[m.trail] ?? d, m.d.look.scale ? 4 : 4.95, dt);
+      if (dd < 0.75) { sfx.slap(); sfx.yelp(); say(m, pick(L.caught)); this.hurt(m, 7); this.quit(m); return; }
+      if (clear && dd < 12 && dd > 1.6 && m.toss <= 0) { const s = this.shoes.find((q) => !q.on); if (s) { m.toss = rand(2, 3); m.go('throw'); m.after = 0.5; const T = Math.max(0.45, dd / 9), lead = 0.75; s.on = true; s.from = m; s.m.visible = true; s.m.position.set(m.x, 1.5, m.z); const tx = d.x + Math.sin(d.yaw) * d.v * T * lead + rand(-0.4, 0.4), tz = d.z + Math.cos(d.yaw) * d.v * T * lead + rand(-0.4, 0.4); s.v.set((tx - m.x) / T, (0.3 - 1.5 + 4.9 * T * T) / T, (tz - m.z) / T); sfx.whoosh(); } }
+      if (dd > 17 || m.chase <= 0 || m.stuck > 2.5) { say(m, pick(L.giveUp)); if (dd > 6) this.add(40, 'Cắt đuôi!', d.pos()); this.quit(m); }
+      return;
+    }
+    if (m.back) { // walk home the way we came
+      const to = m.path[0] ?? m.home; if (m.wait > 0) { m.go('idle'); return; } m.go('walk'); if (this.walk(m, to, 1.7, dt)) { if (m.path.length) m.path.shift(); else m.back = false; }
+      if (m.stuck > 1.5) { m.stuck = 0; if (m.path.length) m.path = []; else if (dd > 12) { m.x = m.home.x; m.z = m.home.z; m.back = false; } else m.wait = 2; } return;
+    }
+    if (dd < 5 && Math.random() < dt * 0.13 && this.started) say(m, pick(m.d.lines ?? ['...']));
+    if (m.d.rest === 'sit') { m.go('sit'); return; }
+    if (!m.d.route || m.wait > 0) { m.go(m.d.rest); if (!m.d.route) m.yaw += wrap((dd < 4 ? Math.atan2(d.x - m.x, d.z - m.z) : m.d.yaw ?? 0) - m.yaw) * ease(4, dt); return; }
+    // Curiosity: walkers drift towards a fresh "mine" on their way.
+    const lure = this.mi === 4 && onLane(m.x, m.z) ? this.poops.find((q) => q.t > 1.2 && onLane(q.x, q.z) && dist(q, m) < 9) : undefined;
+    const r = m.d.route[m.wp % m.d.route.length]; m.go('walk'); if (this.walk(m, lure ?? { x: r[0], z: r[1] }, m.d.look.scale ? 2.2 : 1.45, dt)) { m.wp++; m.wait = Math.random() < 0.5 ? rand(1, 3) : 0; }
+    if (m.stuck > 2) { m.stuck = 0; m.wp++; }
+  }
+  private hurt(m: Man | undefined, n: number) {
+    const d = this.dog; if (this.act?.type === 'hit') return; const shoe = n < 5; this.act = { type: 'hit', t: 0, dur: shoe ? 0.35 : 0.7 }; this.gainOai(-n); this.combo = 0; this.comboT = 0; this.shake = 0.18; this.burst(d.pos(), '#ffe14d', 9, 2, 0.06, 4); pop('Ẳng!', d.pos(), 'bad');
+    if (this.carry && !shoe) { this.carry = false; this.gioMesh.visible = false; for (const f of this.foods) if (f.kind === 'gio') f.back = 3; if (m) say(m, 'Giò của ông!', 2); }
+  }
+
+  private vangRun = 0; private vangTo: Mark | null = null; private vangT = 9;
+  private stepNpc(dt: number) {
+    const d = this.dog; for (const m of this.men) this.stepMan(m, dt);
+    for (const f of this.foods) if (f.back > 0 && f.back < 1e6) f.back -= dt;
+    for (const p of this.poops) p.t += dt;
+    // Slippers in the air
+    for (const s of this.shoes) if (s.on) { s.v.y -= 9.8 * dt; s.m.position.addScaledVector(s.v, dt); s.m.rotation.x += dt * 14; s.m.rotation.y += dt * 5; const q = s.m.position; if (Math.hypot(q.x - d.x, q.z - d.z) < 0.42 && q.y < 0.95) { s.on = false; s.m.visible = false; sfx.slap(); sfx.yelp(); this.hurt(s.from, 3); } else if (q.y < 0.05) { s.on = false; s.m.visible = false; if (Math.hypot(q.x - d.x, q.z - d.z) < 3.5) this.add(25, 'Né dép!', d.pos()); this.burst(q.clone().setY(0.1), '#d9b98c', 5, 1); } }
+    // Chickens and ducks
+    for (const h of this.hens) {
+      h.t -= dt; if (h.duck) { if (h.t < 0) { h.t = rand(1, 3); h.yaw += rand(-1, 1); } if (Math.hypot(h.x - pond.x, h.z - pond.z) > pond.r - 1.3) h.yaw = Math.atan2(pond.x - h.x, pond.z - h.z); h.x += Math.sin(h.yaw) * 0.35 * dt; h.z += Math.cos(h.yaw) * 0.35 * dt; h.y = -0.17 + Math.sin(this.time * 2 + h.home.x + h.yaw) * 0.015; continue; }
+      if (h.t < 0) { h.t = rand(0.6, 2.4); h.v = Math.random() < 0.5 ? 0 : 0.7; h.yaw = dist(h, h.home) > 4 ? Math.atan2(h.home.x - h.x, h.home.z - h.z) : h.yaw + rand(-1.5, 1.5); }
+      h.vy -= 9 * dt; h.y = Math.max(0, h.y + h.vy * dt); if (h.v > 0) { h.x += Math.sin(h.yaw) * h.v * dt; h.z += Math.cos(h.yaw) * h.v * dt; if (collide(h, 0.15)) h.yaw += 1.3; }
+    }
+    for (const b of this.bikes) this.stepBike(b, dt);
+    // Vện: company and hints
+    const v = this.ven; v.pose.look = 0; if (!v.hidden && !this.cut) { v.pose.mode = 'sit'; const e = dist(v, d); if (e < 6) { v.turn(Math.atan2(d.x - v.x, d.z - v.z), dt, 3); this.venTalk -= dt; if (this.venTalk < 0 && this.started) { this.venTalk = 15; say(v, VEN[Math.min(VEN.length - 1, this.mi + 1)], 3); } } }
+    // Vàng: re-marks your posts unless barked away
+    const g = this.vang; this.vangRun -= dt; this.vangT -= dt; let to: P2 | null = null, sp = 1.9;
+    if (this.vangRun > 0) { to = { x: g.x + (g.x - d.x) * 3, z: g.z + (g.z - d.z) * 0.6 }; sp = 5.2; g.pose.happy = 0; this.vangTo = null; this.vangT = 14; }
+    else { g.pose.happy = 1; if (this.vangTo) { to = this.vangTo; if (dist(g, to) < this.vangTo.r + 0.35) { to = null; g.pose.mode = 'pee'; if (this.vangT < 0) { if (this.vangTo.mine) { this.vangTo.mine = false; this.gainOai(-2); say(g, pick(L.rival)); if (dist(g, d) < 20) pop(`Mất ${this.vangTo.name}!`, g.pos().add(V(0, 0.5, 0)), 'bad'); } this.vangTo = null; this.vangT = 16; } } else if (this.vangT < -14) { this.vangTo = null; this.vangT = 8; } else if (this.vangT < 0 && dist(g, to) >= this.vangTo.r + 0.4) this.vangT = Math.max(this.vangT, -13.9); } else if (this.vangT < 0 && this.mi >= 2) { const c = marks.filter((m) => m.mine && onLaneish(m)); if (c.length) { this.vangTo = pick(c); this.vangT = 1.6; } else this.vangT = 5; } else to = [{ x: 20, z: 3 }, { x: 3.2, z: 5 }, { x: 4, z: -6 }, { x: 8, z: -5 }][Math.floor(this.time / 9) % 4]; }
+    if (to && dist(g, to) > 0.5) { g.turn(Math.atan2(to.x - g.x, to.z - g.z), dt, 7); const ox = g.x, oz = g.z; g.x += Math.sin(g.yaw) * sp * dt; g.z += Math.cos(g.yaw) * sp * dt; collide(g, 0.32); this.apart(g, 0.75); if (Math.hypot(g.x - ox, g.z - oz) < sp * dt * 0.3) { this.vangStuck += dt; if (this.vangStuck > 2) { this.vangStuck = 0; if (dist(g, d) > 14) { g.x = 20; g.z = 3; } this.vangTo = null; this.vangT = 6; } } else this.vangStuck = 0; g.pose.mode = 'move'; g.pose.speed = sp; } else if (g.pose.mode !== 'pee' || !this.vangTo) g.pose.mode = 'idle';
+    if (dist(this.lu, d) < 4 && this.started && Math.random() < dt * 0.12) say(this.lu, pick(L.lu));
+    for (const b of this.bits) if (b.t < b.life) { b.t += dt; b.v.y -= b.g * dt; b.p.addScaledVector(b.v, dt); if (b.p.y < 0.03 && b.g > 0) { b.p.y = 0.03; b.v.multiplyScalar(0.3); } }
+  }
+  private vangStuck = 0;
+
+  private stepBike(b: Bike, dt: number) {
+    const A = 58, B = A + 46; // in from the south road, right turn at the junction, out to the east
+    if (b.delay > 0) { b.delay -= dt * (this.act?.type === 'sleep' && onLane(this.dog.x, this.dog.z) ? 3 : 1); b.mesh.visible = false; if (b.delay <= 0) { b.s = 0; b.v = 6; b.off = b.offT = 0; b.wait = 0; b.asleep = false; } b.x = 0; b.z = 99; return; }
+    const at = (s: number) => { const R = 3.2, a = A - R; if (s < a) return { x: 0.9, z: 62 - s, y: Math.PI }; if (s < a + R * 1.57) { const t = (s - a) / R; return { x: 0.9 + R * (1 - Math.cos(t)), z: 62 - a - R * Math.sin(t), y: Math.PI - t }; } return { x: 0.9 + R + (s - a - R * 1.57), z: 62 - A, y: Math.PI / 2 }; };
+    const d = this.dog, p = at(b.s), fx = Math.sin(p.y), fz = Math.cos(p.y), rx = d.x - (p.x + fz * -b.off), rz = d.z - (p.z + fx * b.off), ahead = rx * fx + rz * fz, side = -rx * fz + rz * fx;
+    let want = 6.2; const block = ahead > -0.4 && ahead < 5.2 && Math.abs(side) < 1.0 && b.offT === 0;
+    if (block && !this.cut) {
+      want = ahead < 3 ? 0 : 2.5; if (b.v < 0.8) { b.wait += dt; b.asleep ||= this.act?.type === 'sleep'; if (this.time - b.honked > 1.4) { b.honked = this.time; sfx.honk(); this.focus = () => b; this.focusT = 2.2; say({ pos: () => V(b.x, 2.25, b.z) }, pick(L.driver), 1.6); } if (b.wait > 2.4) { const lat = -(d.x - p.x) * fz + (d.z - p.z) * fx; b.offT = lat > -0.55 ? lat - 1.45 : lat + 1.45; b.offT = Math.max(-2.7, Math.min(0.75, b.offT)); say({ pos: () => V(b.x, 2.25, b.z) }, pick(L.driverPass), 2); } }
+    } else if (b.offT !== 0) { want = 2.6; if (ahead < -1.6) { b.offT = 0; b.wait = 0; if (b.asleep) { this.n.dodge++; this.add(140, 'Xe phải né!', d.pos(), 'big'); this.gainOai(5); } else this.add(30, 'Chặn xe!', d.pos()); b.asleep = false; } }
+    b.v += (want - b.v) * ease(want < b.v ? 6 : 1.8, dt); b.s += b.v * dt; b.off += (b.offT - b.off) * ease(3, dt);
+    if (b.s > B) { b.delay = rand(7, 12); return; }
+    const q = at(b.s); b.x = q.x - Math.cos(q.y) * b.off; b.z = q.z + Math.sin(q.y) * b.off; b.yaw = q.y; b.mesh.visible = true; b.mesh.position.set(b.x, Math.abs(Math.sin(this.time * 17)) * 0.012 * b.v * 0.3, b.z); b.mesh.rotation.set(0, q.y - (b.offT - b.off) * 0.22, 0);
+  }
+
+  // ------------------------------------------------------------------ missions and story
+  private stepJob(dt: number) {
+    const m = this.missions[this.mi];
+    if (this.jobDone > 0) { this.jobDone -= dt; if (this.jobDone <= 0 && this.mi < this.missions.length - 1) { this.mi++; const q = this.missions[this.mi]; this.b0 = { ...this.n }; q.start?.(); this.setSky(q.sky); banner(q.title, ['', '', '', 'Buổi trưa', 'Buổi chiều', '', 'Trời tối', ''][this.mi]); this.save(); this.venTalk = 0; } return; }
+    if (this.mi !== 6 && m.done()) { this.jobDone = 2.3; sfx.win(); banner('Xong việc!', '+200 điểm'); this.score += 200; }
+  }
+  private beginCut() { this.cut = { t: 0, i: -1 }; clearFloats(); el.hud.hidden = true; this.act = null; this.n.met = 1; for (const m of this.men) m.rig.group.visible = false; }
+  private stepCut(dt: number) {
+    const c = this.cut!, d = this.dog, v = this.ven, t0 = c.t; c.t += dt; const hit = (t: number) => t0 < t && c.t >= t;
+    const S: [number, string, string][] = [[0.1, 'Vện', 'Mực! Mai tao với mày lên phố chơi đi.'], [3, 'Mực', 'Phố có gì ăn?'], [5.2, 'Vện', 'Nghe bảo rác ở phố toàn đùi gà.'], [7.8, 'Vện', 'Ơ... xe ai kia? Có mùi xúc xích...'], [10.2, '', '']];
+    for (const [t, who, tx] of S) if (hit(t)) talk(who, tx);
+    if (c.t < 10.8) {
+      const a = Math.atan2(v.x - d.x, v.z - d.z); d.turn(a, dt, 5); v.turn(a + Math.PI, dt, 5); d.v = 0; d.pose.mode = 'idle'; v.pose.mode = c.t > 7.8 ? 'idle' : 'sit'; const mx = (d.x + v.x) / 2, mz = (d.z + v.z) / 2, sx = Math.cos(a), sz = -Math.sin(a);
+      this.camPos.lerp(V(mx + sx * 3.3, 1.25, mz + sz * 3.3), ease(4, dt)); this.aim.lerp(V(mx, 0.55, mz), ease(6, dt)); if (hit(8.2)) sfx.honk(0.3); if (hit(10.2)) el.fade.style.opacity = '1';
+    } else {
+      if (hit(10.8)) { el.fade.style.opacity = '0'; d.x = -0.6; d.z = -19; d.yaw = 0; v.x = 0; for (const b of this.bikes) { b.delay = 99; b.mesh.visible = false; } this.thief.visible = true; this.thief.position.set(-0.5, 0, -11); sfx.yelp(); this.camPos.set(1.2, 1.5, -23); }
+      const s = c.t - 10.8, run = s < 6.2; this.thief.position.z += dt * (5.6 + s * 0.55); this.thief.position.x = -0.5 + Math.sin(s * 1.3) * 0.5; v.x = this.thief.position.x; v.z = this.thief.position.z - 1.02; v.y = 0.88; v.yaw = Math.PI; v.pose.mode = 'idle'; v.rig.group.scale.setScalar(0.78);
+      if (hit(11.6)) say(v, 'MỰC ƠIII!', 2.6); if (hit(12.6)) { d.pose.bark = 0.22; sfx.bark(1, 1); sfx.bark(1.1, 1, 0.3); say(d, 'VỆN!!!', 2.2); }
+      if (run) { d.z += dt * 5.9; d.pose.mode = 'move'; d.pose.speed = 5.9; } else d.pose.mode = 'howl'; if (hit(17.2)) { sfx.howl(); } if (hit(18.4)) talk('Mực', 'Chờ tao, Vện. Tao lên phố tìm mày.');
+      const back = run ? 3.6 : 3.0, side = run ? 0.9 : 1.9; this.camPos.lerp(V(d.x + side, run ? 1.35 : 0.75, d.z - (run ? back : -1.6)), ease(run ? 5 : 1.6, dt)); this.aim.lerp(run ? V(d.x * 0.5, 0.8, d.z + 5) : V(d.x, 0.75, d.z), ease(4, dt));
+      if (hit(21.6)) { talk('', ''); this.thief.visible = false; v.hidden = true; this.finish(); }
+    }
+    this.camera.position.copy(this.camPos); this.camera.lookAt(this.aim); this.arrow.visible = false; el.edge.style.display = 'none';
+  }
+  private finish() {
+    this.cut = null; this.over = true; for (const m of this.men) m.rig.group.visible = true; this.score += 1000; this.best = Math.max(this.best, this.score); sfx.gong(); this.mi = 7; this.save();
+    sheet({ title: 'Hết ngày ở xóm', lead: 'Vện bị bọn trộm chó chở lên phố. Hẹn gặp ở map 2: Hẻm Sài Gòn.', rows: this.summary(), buttons: [['Quậy tiếp trong xóm', () => { sheet(null); this.over = false; el.hud.hidden = false; this.setSky(0); this.camYaw = this.dog.yaw; for (const b of this.bikes) b.delay = 5; banner('Tự do quậy', 'Cắm cờ hết xóm'); }], ['Chơi lại từ đầu', () => this.reset()]] });
+  }
+
+  // ------------------------------------------------------------------ camera, HUD, meshes
+  private stepCam(dt: number) {
+    const d = this.dog; this.camYaw += input.look; this.pitch = Math.max(0.06, Math.min(1.05, this.pitch + input.lookY)); input.look = input.lookY = 0;
+    const free = performance.now() - input.lookAt > 1300; if (free && d.v > 0.8) this.camYaw += Math.sin(wrap(d.yaw - this.camYaw)) * dt * 1.5 * Math.min(1, d.v / 4); if (free && d.v > 1) this.pitch += (0.32 - this.pitch) * ease(0.8, dt);
+    this.focusT -= dt; if (this.focusT > 0 && this.focus && free && input.mag === 0) { const q = this.focus(); if (dist(q, d) < 15) this.camYaw += wrap(Math.atan2(q.x - d.x, q.z - d.z) + 0.1 - this.camYaw) * ease(5, dt); }
+    const port = this.camera.aspect < 1, sleep = this.act?.type === 'sleep', want = (port ? 4 : 4.6) - (sleep ? 1 : 0), fx = Math.sin(this.camYaw), fz = Math.cos(this.camYaw), hy = 0.75;
+    // Look over walls instead of squeezing against them.
+    const room = (pt: number) => { const c = Math.cos(pt), q = Math.sin(pt); for (let k = 0.6; k <= want; k += 0.25) if (camBlocked(d.x - fx * k * c, d.z - fz * k * c, hy + q * k + 0.1, d.x, d.z)) return Math.max(0.9, k - 0.3); return want; };
+    let D = 0, P = this.pitch; for (const pt of [this.pitch, 0.6, 0.85, 1.08]) { if (pt < this.pitch) continue; const r = room(pt); if (r > D + 0.4) { D = r; P = pt; } if (r > want * 0.8) break; }
+    this.camP += (P - this.camP) * ease(5, dt); D = Math.min(D, Math.max(room(this.camP), 0.9)); const cp = Math.cos(this.camP), sp = Math.sin(this.camP);
+    this.camD += (D - this.camD) * ease(D < this.camD ? 16 : 3, dt); const lift = (want - this.camD) * 0.28;
+    this.aim.lerp(V(d.x + fx * 0.6, d.y + hy + lift * 0.2, d.z + fz * 0.6), ease(14, dt)); const p = V(d.x - fx * this.camD * cp, Math.max(0.35, d.y + hy + sp * this.camD + lift), d.z - fz * this.camD * cp); this.camPos.lerp(p, ease(14, dt));
+    this.camera.position.copy(this.camPos); if (this.shake > 0.003) { this.camera.position.x += rand(-1, 1) * this.shake; this.camera.position.y += rand(-1, 1) * this.shake; this.shake *= Math.exp(-9 * dt); } this.camera.lookAt(this.aim);
+  }
+  private stepHud(dt: number) {
+    if ((this.hintT -= dt) < 0) {
+      this.hintT = 0.12; bar('belly', this.belly, this.belly < 12); bar('bladder', this.bladder, this.bladder < 9); bar('power', this.power, this.winded); bar('oai', this.oai); if (el.rank.textContent !== this.rank()) el.rank.textContent = this.rank();
+      const s = this.score.toLocaleString('vi-VN'); if (el.pts.textContent !== s) el.pts.textContent = s; el.combo.textContent = this.comboT > 0 && this.combo > 1 ? `Quậy x${this.combo}` : ''; el.pee.classList.toggle('dim', this.bladder < 9); el.poop.classList.toggle('dim', this.ammo < 1); el.poop.querySelector('q')!.textContent = String(this.ammo);
+      const m = this.missions[this.mi]; if (this.jobDone <= 0) job(m.title, m.text(), m.prog());
+    }
+    // Beat ring: white shrinks onto gold
+    const g = this.time - this.barkAt; el.beat.style.opacity = g < 0.95 ? '1' : '0'; if (g < 0.95) el.beatNow.style.setProperty('r', `${Math.max(20, 60 - (g / 0.62) * 22)}px`); if (g > 1.1) this.chain = 0;
+    // Goal marker, or an arrow at the screen edge
+    const at = this.jobDone > 0 ? null : this.missions[this.mi].at?.() ?? null; this.arrow.visible = !!at; if (!at) { el.edge.style.display = 'none'; return; }
+    const y = 1.7 + Math.sin(this.time * 4) * 0.16; this.arrow.position.set(at.x, y + 0.3, at.z); this.arrow.rotation.y = this.time * 2; const far = dist(at, this.dog), q = this.arrow.position.clone().project(this.camera), W = innerWidth, H = innerHeight, off = q.z > 1 || Math.abs(q.x) > 0.92 || Math.abs(q.y) > 0.9; this.arrow.scale.setScalar(Math.max(1, Math.min(2.4, far / 11)));
+    const edge = off && far > 3.5; el.edge.style.display = edge ? 'block' : 'none'; if (edge) { let dx = q.x, dy = -q.y; if (q.z > 1) { dx = -dx; dy = 1; } const a = Math.atan2(dy * H, dx * W), rx = W / 2 - 40, ry = H / 2 - (W < H ? 230 : 110), k = Math.min(rx / Math.abs(Math.cos(a) || 1e-6), ry / Math.abs(Math.sin(a) || 1e-6)); el.edge.style.transform = `translate(${W / 2 + Math.cos(a) * k}px,${H / 2 + Math.sin(a) * k}px)`; (el.edge.firstElementChild as HTMLElement).style.transform = `rotate(${a + Math.PI / 2}rad)`; el.edge.querySelector('span')!.textContent = `${Math.round(far)} m`; }
+  }
+  private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(); private ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+  private put(k: string, i: number, x: number, y: number, z: number, ry = 0, s = 1, sy = s, rx = 0) { this.M.compose(V(x, y, z), this.Q.setFromEuler(this.E.set(rx, ry, 0)), V(s, sy, s)); this.inst[k].setMatrixAt(i, this.M); }
+  private syncAll(dt: number) {
+    for (const d of this.dogs) d.sync(dt); for (const m of this.men) { poseMan(m.rig, m, dt); m.rig.group.position.set(m.x, 0, m.z); m.rig.group.rotation.y = m.yaw; }
+    const c: Record<string, number> = {}; let ring = 0; for (const f of this.foods) { const i = (c[f.kind] = (c[f.kind] ?? -1) + 1); if (f.back > 0) { this.inst[f.kind].setMatrixAt(i, this.ZERO); continue; } this.put(f.kind, i, f.x, f.y, f.z, f.x * 3); if (dist(f, this.dog) < 16) this.put('ring', ring++, f.x, f.y > 0.3 ? f.y + 0.01 : 0.04, f.z, 0, (f.steal ? 0.55 : 1) * (1 + Math.sin(this.time * 5) * 0.12)); } this.inst.ring.count = ring;
+    let k = 0; for (const d of this.dogs) if (!d.hidden && d.y > -0.1 && d.y < 0.5) this.put('blob', k++, d.x, 0.045, d.z, d.yaw, 0.36); for (const m of this.men) this.put('blob', k++, m.x, 0.045, m.z, 0, 0.38); for (const b of this.bikes) if (b.mesh.visible) this.put('blob', k++, b.x, 0.045, b.z, 0, 0.6); if (this.thief.visible) this.put('blob', k++, this.thief.position.x, 0.045, this.thief.position.z, 0, 0.7); this.inst.blob.count = k;
+    let q = 0; for (const m of marks) if (m.mine) { const a = Math.atan2(-m.x * 0.3 + 1, 1), r = m.r * 0.8; this.put('puddle', q, m.x + Math.sin(a) * r, 0.05, m.z + Math.cos(a) * r, 0, 0.5); this.put('flag', q, m.x + Math.sin(a) * (r + 0.1), 0, m.z + Math.cos(a) * (r + 0.1), Math.sin(this.time * 1.5 + m.x) * 0.5, 1.15); q++; } this.inst.puddle.count = this.inst.flag.count = q;
+    this.poops.forEach((p, i) => { const s = Math.min(1, p.t * 6); this.put('poop', i, p.x, 0.03, p.z, p.x * 5, s * 1.25); }); this.inst.poop.count = this.poops.length;
+    let h = 0, u = 0; for (const n of this.hens) if (n.duck) this.put('duck', u++, n.x, n.y, n.z, n.yaw); else { const bob = n.v > 0.1 ? Math.abs(Math.sin(this.time * 12 + n.home.x)) * 0.03 : 0; this.put('hen', h++, n.x, n.y + bob, n.z, n.yaw, 1.15, 1.15, n.v < 0.1 && Math.sin(this.time * 3 + n.home.x) > 0.4 ? 0.7 : 0); }
+    this.bits.forEach((b, i) => { if (b.t >= b.life) this.inst.bit.setMatrixAt(i, this.ZERO); else { this.put('bit', i, b.p.x, b.p.y, b.p.z, 0, b.s * (1 - (b.t / b.life) * 0.6)); this.inst.bit.setColorAt(i, b.c); } });
+    for (const n in this.inst) this.inst[n].instanceMatrix.needsUpdate = true; if (this.inst.bit.instanceColor) this.inst.bit.instanceColor.needsUpdate = true;
+  }
+}
+/** Places Vàng can walk to: along the lanes and the open square. */
+const onLaneish = (m: Mark) => Math.abs(m.x) < 4 || (Math.abs(m.z - 4) < 5) || (m.x > 2 && m.x < 24 && m.z < 2 && m.z > -25);

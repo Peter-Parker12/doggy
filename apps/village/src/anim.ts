@@ -1,0 +1,55 @@
+import type { Rig } from './rig';
+
+export type DogMode = 'idle' | 'move' | 'eat' | 'pee' | 'poop' | 'sleep' | 'beg' | 'sit' | 'hit' | 'howl' | 'drink';
+export interface DogPose { mode: DogMode; t: number; phase: number; speed: number; bark: number; look: number; happy: number }
+export const newPose = (): DogPose => ({ mode: 'idle', t: 0, phase: 0, speed: 0, bark: 0, look: 0, happy: 1 });
+
+export function poseDog(r: Rig, p: DogPose, dt: number) {
+  p.t += dt; const t = p.t, s = Math.sin; let y = 0, k = 16;
+  const wag = s(t * (6 + p.happy * 7)) * 0.28 * p.happy;
+  r.set('body'); r.set('neck'); r.set('head', 0, p.look); r.set('jaw'); r.set('tail', -0.2, wag, wag); r.set('tail2', 0, wag);
+  r.set('earL', 0, 0, 0); r.set('earR', 0, 0, 0);
+  for (const n of ['FL', 'FR', 'BL', 'BR']) { r.set(n); r.set(n + '2'); }
+  if (p.mode === 'idle') { r.set('body', s(t * 2) * 0.012); r.set('neck', s(t * 2) * 0.03); }
+  if (p.mode === 'move') {
+    k = 45; const run = Math.min(1, Math.max(0, (p.speed - 2.8) / 2)); p.phase += dt * (5.5 + p.speed * 2.15); const a = p.phase, A = 0.5 + run * 0.5;
+    const g = run > 0.5 ? { FL: 0, FR: 0.5, BL: Math.PI, BR: Math.PI + 0.5 } : { FL: 0, BR: 0, FR: Math.PI, BL: Math.PI };
+    for (const [n, o] of Object.entries(g)) { r.set(n, s(a + o) * A); r.set(n + '2', (n[0] === 'F' ? -1 : 1) * Math.max(0, Math.cos(a + o)) * -0.7 * (n[0] === 'F' ? -1 : 1)); }
+    r.set('body', run * s(a) * 0.13); y = Math.abs(s(a)) * (0.02 + run * 0.06); r.set('neck', 0.12 * run - run * s(a) * 0.1); r.set('jaw', run * 0.45);
+    r.set('earL', -0.5 * run + s(a) * 0.15, 0, 0); r.set('earR', -0.7 * run + s(a) * 0.2, 0, 0); r.set('tail', -0.4 * run, wag, wag);
+  }
+  if (p.mode === 'eat' || p.mode === 'drink') { r.set('body', 0.2); y = -0.04; r.set('neck', 1.05 + s(t * 14) * 0.07); r.set('head', 0.1); r.set('jaw', 0.25 + s(t * 14) * 0.3); r.set('FL', -0.35); r.set('FR', -0.35); }
+  if (p.mode === 'pee') { r.set('BL', 0.25, 0, 1.25); r.set('BL2', -0.7); r.set('body', -0.04, 0, -0.14); r.set('neck', -0.25); r.set('head', -0.15, -0.5, 0.12); r.set('BR', 0, 0, 0.14); r.set('tail', -0.9); }
+  if (p.mode === 'poop') { const q = s(t * 38) * 0.02; y = -0.12 + q * 0.3; r.set('body', -0.5, q); r.set('neck', 0.25); r.set('head', 0.12, p.look, q * 3); for (const n of ['BL', 'BR']) { r.set(n, -0.55); r.set(n + '2', 1.25); } r.set('FL', 0.45); r.set('FR', 0.45); r.set('tail', -1.3); r.set('earL', -0.6, 0, 0.3); r.set('earR', -0.6, 0, -0.3); }
+  if (p.mode === 'sleep') { y = -0.3 + s(t * 1.8) * 0.012; r.set('body', 0.04, 0, 0.1); for (const n of ['FL', 'FR']) r.set(n, -1.45); for (const n of ['BL', 'BR']) { r.set(n, -1.25); r.set(n + '2', 0.3); } r.set('neck', 0.85); r.set('head', -0.6, 0.35, 0.15); r.set('tail', 0.7, 0.9); r.set('jaw', Math.max(0, s(t * 1.8)) * 0.2); }
+  if (p.mode === 'beg' || p.mode === 'sit' || p.mode === 'howl') {
+    y = -0.13; r.set('body', -0.72); r.set('BL', -0.8, 0, 0.15); r.set('BR', -0.8, 0, -0.15); r.set('BL2', 1.5); r.set('BR2', 1.5); r.set('FL', 0.66); r.set('FR', 0.66); r.set('neck', 0.35); r.set('head', 0.3 + s(t * 2) * 0.03, p.look, s(t * 0.9) * 0.12);
+    if (p.mode === 'beg') { r.set('FL', -0.9 + s(t * 12) * 0.35); r.set('FR', -0.9 + s(t * 12 + 1) * 0.35); r.set('FL2', -0.9); r.set('FR2', -0.9); r.set('head', 0.1, p.look, 0.3); }
+    if (p.mode === 'howl') { r.set('neck', -0.35); r.set('head', -0.55); r.set('jaw', 0.55); }
+  }
+  if (p.mode === 'hit') { r.set('body', 0, 0, s(t * 30) * 0.18); r.set('head', 0, s(t * 26) * 0.5, 0); r.set('tail', 1.1); y = -0.1; for (const n of ['FL', 'FR', 'BL', 'BR']) r.set(n, 0, 0, n[1] === 'L' ? 0.25 : -0.25); }
+  if (p.bark > 0) { p.bark -= dt; const b = Math.max(0, p.bark) / 0.22; r.set('neck', -0.45 * b); r.set('head', -0.15); r.set('jaw', 0.85 * b); y += 0.05 * b; k = 40; }
+  r.ease(dt, k);
+  const b = r.bones.body.position; r.offset('body', b.y - 0.42 + (y - (b.y - 0.42)) * (1 - Math.exp(-k * dt)));
+  r.bones.lid.scale.setScalar(p.mode === 'sleep' || t % 3.7 < 0.11 ? 1 : 0.01);
+}
+
+export type ManMode = 'idle' | 'walk' | 'chase' | 'startle' | 'slip' | 'sit' | 'sweep' | 'phone' | 'throw' | 'tray';
+export function poseMan(r: Rig, m: { mode: ManMode; t: number; phase: number; speed: number; hold?: string }, dt: number) {
+  m.t += dt; const t = m.t, s = Math.sin; let y = 0, k = 14, rx = 0;
+  r.set('body', 0, 0, s(t * 1.7) * 0.015); r.set('head', 0, s(t * 0.6) * 0.25); r.set('armL', 0, 0, 0.12); r.set('armR', 0, 0, -0.12); r.set('foreL', -0.2); r.set('foreR', -0.2); r.set('legL'); r.set('legR');
+  if (m.mode === 'walk' || m.mode === 'chase') {
+    k = 30; m.phase += dt * (3.2 + m.speed * 1.9); const a = s(m.phase), A = m.mode === 'chase' ? 0.95 : 0.55; r.set('legL', a * A); r.set('legR', -a * A); y = Math.abs(Math.cos(m.phase)) * 0.05;
+    r.set('armL', -a * A, 0, 0.12); r.set('armR', a * A, 0, -0.12); r.set('head');
+    if (m.mode === 'chase') { r.set('body', 0.22); r.set('armR', -2.5 + s(t * 14) * 0.25, 0, -0.2); r.set('foreR', -0.4); }
+  }
+  if (m.hold === 'tray' && m.mode !== 'startle' && m.mode !== 'slip') { r.set('armL', -0.75, 0, 0.1); r.set('armR', -0.75, 0, -0.1); r.set('foreL', -0.75); r.set('foreR', -0.75); }
+  if (m.hold === 'phone' && (m.mode === 'walk' || m.mode === 'idle')) { r.set('armR', -0.85, 0.3, 0.1); r.set('foreR', -1.0); r.set('head', 0.45); }
+  if (m.mode === 'sweep') { r.set('body', 0.25, s(t * 2.4) * 0.3); r.set('armL', -0.9, 0, -0.2); r.set('armR', -0.8, 0, 0.2); r.set('foreL', -0.4); r.set('foreR', 0.1); r.set('head', 0.15); }
+  if (m.mode === 'startle') { k = 24; y = Math.max(0, s(Math.min(1, m.t * 3.4) * Math.PI)) * 0.4; r.set('armL', 0, 0, 2.5); r.set('armR', 0, 0, -2.5); r.set('body', -0.2); r.set('head', -0.1); r.set('legL', 0, 0, 0.3); r.set('legR', 0, 0, -0.3); }
+  if (m.mode === 'throw') { k = 26; r.set('armR', m.t < 0.22 ? -3 : -0.8, 0, -0.1); r.set('body', m.t < 0.22 ? -0.2 : 0.35); }
+  if (m.mode === 'slip') { k = 22; const u = m.t; rx = u < 1.9 ? -1.45 : 0; y = u < 0.5 ? s((u / 0.5) * Math.PI) * 0.75 : u < 1.9 ? 0.12 : 0; r.set('armL', s(u * 22) * 0.5, 0, 2); r.set('armR', -s(u * 22) * 0.5, 0, -2); r.set('legL', -0.9 + s(u * 16) * 0.3); r.set('legR', -0.5 - s(u * 16) * 0.3); }
+  if (m.mode === 'sit') { y = -0.4; r.set('legL', -1.45, 0, 0.1); r.set('legR', -1.45, 0, -0.1); r.set('armR', -0.9 + s(t * 5) * 0.2); r.set('foreR', -0.9); r.set('armL', -0.5); r.set('foreL', -0.7); }
+  r.set('root', rx); r.ease(dt, k);
+  const p = r.bones.root.position; r.offset('root', p.y + (y - p.y) * (1 - Math.exp(-k * dt)));
+}

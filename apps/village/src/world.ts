@@ -1,0 +1,351 @@
+import * as THREE from 'three';
+import ads from './ads.json';
+import { Batch, makeMaterials, rnd, rr } from './build';
+
+/**
+ * Xóm quê Bắc Bộ, modelled after Đường Lâm: laterite walls, a house-shaped village gate, banyan + pond,
+ * communal house, well, brick lanes, soy-sauce jars. x = east, z = south, metres.
+ */
+export interface Box { x0: number; z0: number; x1: number; z1: number; h: number }
+export interface Round { x: number; z: number; r: number }
+export interface Mark { x: number; z: number; r: number; name: string; pts: number; mine: boolean; say?: string }
+export const boxes: Box[] = [];
+/** Roof overhangs: the camera must stay out, characters may walk under. */
+const eaves: Box[] = [];
+export const rounds: Round[] = [];
+export const marks: Mark[] = [];
+export const pond = { x: -17, z: 41, r: 7.5 };
+export const HAY = { x: -20.5, z: 25 };
+export const BOWL = { x: -9, z: 16.2 };
+export const BED = { x: -13.5, z: 16.4 };
+export const FEAST = { x: -13, z: -9 };
+export const LIMIT = { x0: -49, x1: 49, z0: -50, z1: 56 };
+
+const LAT = '#dd9d62', LAT2 = '#d08c55', ROOF = '#bd6844', WOOD = '#7d4a2e', DARK = '#553221', BRICK = '#d69a78', LANE = '#d2b092', LEAF = '#5f8f3a', GOLD = '#dfb24e';
+const solid = (x: number, z: number, w: number, d: number, h = 2) => boxes.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h });
+const mark = (x: number, z: number, r: number, name: string, pts: number, say?: string) => marks.push({ x, z, r, name, pts, mine: false, say });
+
+export const onLane = (x: number, z: number) => (Math.abs(x) < 2.4 && z > -30 && z < 54) || (Math.abs(z - 4) < 2.2 && Math.abs(x) < 48);
+export function groundY(x: number, z: number) {
+  const d = Math.hypot(x - pond.x, z - pond.z);
+  if (d < pond.r) return -0.42 * Math.min(1, (pond.r - d) / 1.2);
+  return 0;
+}
+
+export function motorbike(b: Batch, body: string, rider?: { shirt: string; hat: string }) {
+  for (const z of [-0.62, 0.62]) {
+    b.cyl(0, 0.29 - 0.05, z, 0.29, 0.29, 0.1, 14, '#1c1c1f', { rz: Math.PI / 2 });
+    b.cyl(0, 0.29 - 0.06, z, 0.17, 0.17, 0.12, 10, '#b9bec4', { rz: Math.PI / 2 });
+  }
+  b.box(0, 0.36, 0, 0.2, 0.26, 0.7, body).box(0, 0.62, -0.28, 0.26, 0.12, 0.72, '#26201e').box(0, 0.35, 0.36, 0.3, 0.5, 0.08, body, { rx: -0.35 });
+  b.bar([0, 0.3, 0.62], [0, 1.0, 0.38], 0.04, '#c9ced4').bar([-0.32, 1.02, 0.34], [0.32, 1.02, 0.34], 0.025, '#22252b').box(0, 0.82, 0.42, 0.2, 0.18, 0.14, body).ball(0, 0.88, 0.51, 0.08, 0.08, 0.04, '#fff3c4');
+  b.bar([0.16, 0.3, -0.1], [0.18, 0.4, -0.85], 0.05, '#a9adb3');
+  if (rider) {
+    b.ball(0, 0.98, -0.2, 0.2, 0.32, 0.17, rider.shirt).ball(0, 1.42, -0.12, 0.16, 0.17, 0.16, '#d99a6c').ball(0, 1.5, -0.14, 0.2, 0.17, 0.21, rider.hat).box(0, 1.42, 0.05, 0.24, 0.03, 0.1, rider.hat);
+    for (const s of [1, -1]) {
+      b.bar([s * 0.17, 1.15, -0.15], [s * 0.3, 1.02, 0.3], 0.05, rider.shirt).bar([s * 0.1, 0.74, -0.15], [s * 0.16, 0.62, 0.22], 0.08, '#2c3444').bar([s * 0.16, 0.62, 0.22], [s * 0.15, 0.32, 0.12], 0.06, '#2c3444');
+      b.ball(s * 0.055, 1.44, 0.03, 0.026, 0.032, 0.02, '#ffffff').ball(s * 0.055, 1.44, 0.047, 0.013, 0.017, 0.01, '#111111');
+    }
+  }
+  return b;
+}
+
+function wall(b: Batch, x0: number, z0: number, x1: number, z1: number, h = 1.9) {
+  const w = Math.max(0.42, x1 - x0), d = Math.max(0.42, z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, long = w > d;
+  // Pieces short enough to stay in their own chunk, with slightly uneven tops like old walls.
+  const n = Math.max(1, Math.round((long ? w : d) / 7)), s = (long ? w : d) / n;
+  for (let i = 0; i < n; i++) {
+    const o = -((n - 1) / 2) * s + i * s, H = h + rr(-0.08, 0.1);
+    b.box(cx + (long ? o : 0), 0, cz + (long ? 0 : o), long ? s : 0.42, H, long ? 0.42 : s, i % 2 ? LAT : LAT2, { tex: 'stone', jit: 0.02 });
+    b.box(cx + (long ? o : 0), H, cz + (long ? 0 : o), long ? s : 0.58, 0.12, long ? 0.58 : s, '#a85f3f', { tex: 'tile' });
+  }
+  solid(cx, cz, long ? w : 0.42, long ? 0.42 : d, h);
+}
+
+function house(b: Batch, cx: number, cz: number, w: number, d: number, front: 1 | -1) {
+  const H = 2.35;
+  b.box(cx, 0, cz, w + 0.8, 0.16, d + 0.9, '#a98a70', { tex: 'brick' });
+  const back = cz - front * (d / 2 - 0.15), face = cz + front * (d / 2 - 1.3);
+  b.box(cx, 0.1, back, w, H, 0.3, LAT, { tex: 'stone' });
+  for (const s of [-1, 1]) b.box(cx + s * (w / 2 - 0.15), 0.1, cz, 0.3, H, d, LAT2, { tex: 'stone' });
+  b.box(cx, 0.1, face, w - 0.3, H, 0.12, WOOD);
+  const bays = Math.max(3, Math.round(w / 2.6)), bw = (w - 0.4) / bays;
+  for (let i = 0; i < bays; i++) {
+    const x = cx - (w - 0.4) / 2 + bw * (i + 0.5);
+    for (let k = -1; k <= 1; k++) b.box(x + k * bw * 0.27, 0.2, face + front * 0.08, bw * 0.24, 1.75, 0.06, k ? '#7c4a2f' : '#8a5535');
+    b.box(x, 2.0, face + front * 0.08, bw * 0.8, 0.22, 0.05, GOLD);
+  }
+  for (let i = 0; i <= bays; i++) b.cyl(cx - (w - 0.4) / 2 + bw * i, 0.16, cz + front * (d / 2 - 0.15), 0.12, 0.1, H - 0.1, 7, DARK);
+  b.gable(cx, H + 0.05, cz, w, d, d * 0.42, ROOF, LAT);
+  solid(cx, cz - front * 0.65, w, d - 1.3, 5);
+  eaves.push({ x0: cx - w / 2 - 0.6, x1: cx + w / 2 + 0.6, z0: cz - d / 2 - 0.8, z1: cz + d / 2 + 0.8, h: 5 });
+}
+
+const jar = (b: Batch, x: number, z: number, s = 1) => {
+  b.cyl(x, 0, z, 0.24 * s, 0.4 * s, 0.4 * s, 9, '#7a4a33').cyl(x, 0.4 * s, z, 0.4 * s, 0.26 * s, 0.32 * s, 9, '#8b5539').cyl(x, 0.72 * s, z, 0.34 * s, 0.05, 0.22 * s, 9, '#5c4335');
+  rounds.push({ x, z, r: 0.4 * s });
+};
+const palm = (b: Batch, x: number, z: number, h = 7) => {
+  b.cyl(x, 0, z, 0.15, 0.1, h, 6, '#a79c84').cyl(x, h, z, 0.12, 0.1, 0.7, 6, '#7da04a');
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * 6.283 + h, c = Math.cos(a), s = Math.sin(a), up = 0.7 + (i % 2) * 0.35;
+    const P = (r: number, y: number, o: number) => new THREE.Vector3(x + c * r - s * o, h + 0.6 + y, z + s * r + c * o);
+    b.quad(P(0, 0, 0.05), P(1.0, up, 0.32), P(1.0, up, -0.32), P(0, 0, -0.05), LEAF, { jit: 0.04 }).quad(P(1.0, up, 0.32), P(2.1, up - 0.75, 0.05), P(2.1, up - 0.75, -0.05), P(1.0, up, -0.32), '#6ea044', { jit: 0.04 });
+  }
+  rounds.push({ x, z, r: 0.2 });
+};
+const banana = (b: Batch, x: number, z: number) => {
+  for (let k = 0; k < 3; k++) {
+    const X = x + rr(-0.7, 0.7), Z = z + rr(-0.7, 0.7), h = rr(1.4, 2.2);
+    b.cyl(X, 0, Z, 0.14, 0.09, h, 6, '#8fa35a');
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.05 + k, c = Math.cos(a), s = Math.sin(a), P = (r: number, y: number, o: number) => new THREE.Vector3(X + c * r - s * o, h + y, Z + s * r + c * o);
+      b.quad(P(0.05, 0, 0.04), P(0.8, 0.8, 0.27), P(0.8, 0.8, -0.27), P(0.05, 0, -0.04), '#78ad3f', { jit: 0.05 }).quad(P(0.8, 0.8, 0.27), P(1.7, 0.25, 0.08), P(1.7, 0.25, -0.08), P(0.8, 0.8, -0.27), '#8bbd4b', { jit: 0.05 });
+    }
+  }
+  rounds.push({ x, z, r: 0.5 });
+};
+const hay = (b: Batch, x: number, z: number) => {
+  b.cyl(x, 0, z, 1.5, 1.65, 1.2, 12, '#d9b04a').cyl(x, 1.2, z, 1.65, 0.12, 1.9, 12, '#e6c25c').cyl(x, 3, z, 0.05, 0.05, 0.7, 5, '#8c6a3a');
+  for (let i = 0; i < 12; i++) { const a = rnd() * 6.28, r = rr(1.6, 2.3); b.box(x + Math.cos(a) * r, 0, z + Math.sin(a) * r, 0.6, 0.05, 0.06, '#e6c25c', { ry: rnd() * 3 }); }
+  rounds.push({ x, z, r: 1.6 });
+};
+const bamboo = (b: Batch, x: number, z: number) => {
+  for (let i = 0; i < 6; i++) {
+    const X = x + rr(-1.3, 1.3), Z = z + rr(-1.1, 1.1), h = rr(5, 8), lx = rr(-1.1, 1.1), lz = rr(-0.9, 0.9);
+    b.bar([X, 0, Z], [X + lx * 0.4, h * 0.6, Z + lz * 0.4], 0.07, '#86a04a', 5).bar([X + lx * 0.4, h * 0.6, Z + lz * 0.4], [X + lx * 1.6, h, Z + lz * 1.6], 0.055, '#9ab35a', 5, 0.02);
+    b.ball(X + lx * 1.3, h * 0.92, Z + lz * 1.3, rr(0.9, 1.5), rr(0.6, 1), rr(0.9, 1.4), i % 2 ? '#6c973c' : '#7fab48', { det: 0, ry: rnd() * 3, jit: 0.03 });
+    b.ball(X + lx * 0.5, h * 0.62, Z + lz * 0.5, rr(0.8, 1.2), 0.6, rr(0.8, 1.2), '#5d8736', { det: 0, ry: rnd() * 3, jit: 0.03 });
+  }
+};
+const pole = (b: Batch, x: number, z: number) => {
+  b.box(x, 0, z, 0.26, 6.6, 0.26, '#a9a49a').box(x, 5.9, z, 1.2, 0.12, 0.12, '#6b665e').box(x + 0.2, 4.4, z, 0.36, 0.5, 0.26, '#7f8b8c');
+  rounds.push({ x, z, r: 0.22 });
+  mark(x, z, 1.5, 'cột điện', 20);
+};
+const wire = (b: Batch, a: number[], c: number[]) => {
+  for (const [o, sag] of [[-0.5, 0.7], [0, 1.05], [0.5, 0.8]]) {
+    let p = [a[0] + o, 6, a[1]];
+    for (let i = 1; i <= 5; i++) { const t = i / 5, q = [a[0] + (c[0] - a[0]) * t + o, 6 - sag * 4 * t * (1 - t), a[1] + (c[1] - a[1]) * t]; b.bar(p, q, 0.018, '#2a2523', 3); p = q; }
+  }
+};
+
+const tree = (b: Batch, x: number, z: number, h = 2.6, fruit = '') => {
+  b.cyl(x, 0, z, 0.2, 0.13, h, 6, '#7d6248');
+  for (let i = 0; i < 5; i++) { const a = i * 1.26, r = i ? 0.95 : 0; b.ball(x + Math.cos(a) * r, h + 0.6 + (i ? 0 : 0.65), z + Math.sin(a) * r, 1.15, 0.85, 1.15, i % 2 ? '#5b8f39' : '#6ea345', { ry: a, jit: 0.03 }); }
+  if (fruit) for (let i = 0; i < 7; i++) { const a = i * 0.9; b.ball(x + Math.cos(a) * 1.7, h + rr(0, 0.7), z + Math.sin(a) * 1.7, 0.16, 0.18, 0.16, fruit, { det: 0 }); }
+  rounds.push({ x, z, r: 0.28 });
+};
+/** Bougainvillea spilling over a wall. */
+const flowers = (b: Batch, x: number, z: number, len: number, along: 'x' | 'z') => {
+  for (let i = 0; i < len * 3; i++) { const o = rr(-len / 2, len / 2), q = rr(-0.45, 0.45), X = x + (along === 'x' ? o : q), Z = z + (along === 'x' ? q : o); b.ball(X, rr(1.55, 2.35), Z, rr(0.2, 0.42), rr(0.16, 0.3), rr(0.2, 0.42), i % 3 ? ['#e0487f', '#ec6a9a'][i % 2] : '#5f9340', { det: 0, ry: rnd() * 3, jit: 0.03 }); }
+};
+
+function gateOpening(b: Batch, x: number, z: number, alongZ: boolean) {
+  for (const s of [-1, 1]) {
+    const X = x + (alongZ ? 0 : s * 1.45), Z = z + (alongZ ? s * 1.45 : 0);
+    b.box(X, 0, Z, 0.6, 2.35, 0.6, LAT2, { tex: 'stone' }).box(X, 2.35, Z, 0.78, 0.16, 0.78, '#a85f3f').ball(X, 2.68, Z, 0.17, 0.2, 0.17, '#d8c3a0');
+    solid(X, Z, 0.6, 0.6, 2.4);
+  }
+}
+
+/** Walled yard with one gate opening (2.4 m clear). */
+function compound(b: Batch, x0: number, z0: number, x1: number, z1: number, side: 'E' | 'W' | 'N' | 'S', g: number) {
+  const gap = 1.2;
+  const run = (a: number, c: number, fixed: number, vertical: boolean, open: boolean) => {
+    const seg = (p: number, q: number) => (vertical ? wall(b, fixed, p, fixed, q) : wall(b, p, fixed, q, fixed));
+    if (!open) return seg(a, c);
+    seg(a, g - gap - 0.5); seg(g + gap + 0.5, c); gateOpening(b, vertical ? fixed : g, vertical ? g : fixed, vertical);
+  };
+  run(z0, z1, x0, true, side === 'W'); run(z0, z1, x1, true, side === 'E');
+  run(x0, x1, z0, false, side === 'N'); run(x0, x1, z1, false, side === 'S');
+  b.floor(x0 + 0.2, z0 + 0.2, x1 - 0.2, z1 - 0.2, 0.012, BRICK, 'brick');
+}
+
+export function buildWorld(scene: THREE.Scene) {
+  const mats = makeMaterials();
+  const b = new Batch(65);
+
+  // Ground and lanes
+  b.floor(-130, -130, 130, 130, -0.45, '#8fae4e');
+  // Land, cut around the pond
+  const P = pond, seg = 28;
+  b.floor(-52, -52, 52, P.z - P.r, 0, '#b59a62').floor(P.x + P.r, P.z - P.r, 52, 58, 0, '#b59a62').floor(-52, P.z - P.r, P.x - P.r, 58, 0, '#b59a62').floor(P.x - P.r, P.z + P.r, P.x + P.r, 58, 0, '#b59a62');
+  for (let i = 0; i < seg; i++) {
+    const a0 = (i / seg) * 6.2832, a1 = ((i + 1) / seg) * 6.2832;
+    const at = (a: number, r: number, y: number) => new THREE.Vector3(P.x + Math.cos(a) * r, y, P.z + Math.sin(a) * r);
+    const edge = (a: number) => { const c = Math.cos(a), s = Math.sin(a), k = P.r / Math.max(Math.abs(c), Math.abs(s)); return new THREE.Vector3(P.x + c * k, 0, P.z + s * k); };
+    b.quad(at(a0, P.r, 0), edge(a0), edge(a1), at(a1, P.r, 0), '#a8955c');
+    b.quad(at(a1, P.r, 0.06), at(a1, P.r, -0.6), at(a0, P.r, -0.6), at(a0, P.r, 0.06), LAT2, { tex: 'stone' });
+    b.quad(new THREE.Vector3(P.x, -0.16, P.z), at(a1, P.r, -0.16), at(a0, P.r, -0.16), new THREE.Vector3(P.x, -0.16, P.z), i % 2 ? '#5f8d74' : '#64947a');
+  }
+  for (let i = 0; i < 22; i++) { const a = rnd() * 6.28, r = rr(2.5, 6.6), x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r; b.cyl(x, -0.15, z, rr(0.3, 0.55), 0.35, 0.03, 8, '#4d8b4a', { jit: 0.05 }); if (i % 4 === 0) b.cyl(x, -0.1, z, 0.05, 0.2, 0.28, 6, '#ee8fae').ball(x, 0.16, z, 0.07, 0.07, 0.07, '#f7d65a', { det: 0 }); }
+
+  b.floor(-2.2, -30, 2.2, 38, 0.02, LANE, 'brick').floor(-48, 2, -2.2, 6, 0.02, LANE, 'brick').floor(2.2, 2, 48, 6, 0.02, LANE, 'brick');
+  for (const x of [-2.3, 2.3]) b.floor(x - 0.12, -28, x + 0.12, 1.9, 0.05, '#8f6b52').floor(x - 0.12, 6.1, x + 0.12, 36, 0.05, '#8f6b52');
+  for (let i = 0; i < 90; i++) { const x = rr(-46, 46), z = rr(33.5, 55); if (Math.abs(x) < 3 || Math.hypot(x - P.x, z - P.z) < P.r + 0.6) continue; b.ball(x, 0.02, z, rr(0.3, 0.9), 0.05, rr(0.3, 0.8), '#87a048', { det: 0, jit: 0.05 }); }
+
+  // Village gate, house on top and gate below
+  for (const s of [-1, 1]) { b.box(s * 3.1, 0, 38, 2.2, 3.1, 4.2, LAT, { tex: 'stone' }); solid(s * 3.1, 38, 2.2, 4.2, 6); wall(b, s > 0 ? 4.2 : -8.6, 38, s > 0 ? 25 : -4.2, 38, 1.7); }
+  b.box(0, 2.95, 36.6, 4.2, 0.28, 0.3, DARK).box(0, 2.95, 39.4, 4.2, 0.28, 0.3, DARK).box(0, 2.95, 38, 4.2, 0.28, 0.3, DARK);
+  b.gable(0, 3.1, 38, 8.6, 5, 2.3, ROOF, LAT, 0.7);
+  mark(-2.1, 39.6, 1.6, 'cổng làng', 40, 'Cổng làng năm trăm năm, giờ của anh'); mark(3.1, 35.6, 1.7, 'chân cổng', 30);
+
+  // Banyan and tea stall
+  const bx = 11, bz = 45;
+  for (let i = 0; i < 9; i++) { const a = i * 0.7; b.bar([bx + Math.cos(a) * 1.3, 0, bz + Math.sin(a) * 1.3], [bx + Math.cos(a) * 0.35, 4.2, bz + Math.sin(a) * 0.35], 0.42, i % 2 ? '#7d6a52' : '#8a7659', 6, 0.3); }
+  for (let i = 0; i < 12; i++) { const a = i * 0.52, r = rr(2.2, 4); b.bar([bx + Math.cos(a) * r, 0, bz + Math.sin(a) * r], [bx + Math.cos(a) * r * 0.9, 5.2, bz + Math.sin(a) * r * 0.9], 0.06, '#94815f', 4); }
+  for (let i = 0; i < 13; i++) { const a = i * 2.4, r = i ? rr(2, 4.6) : 0; b.ball(bx + Math.cos(a) * r, rr(5.6, 7.6), bz + Math.sin(a) * r, rr(2.2, 3), rr(1.4, 2), rr(2.2, 3), i % 3 ? '#4f7d34' : '#679344', { jit: 0.03, ry: a }); }
+  rounds.push({ x: bx, z: bz, r: 1.75 }); mark(bx, bz, 3, 'gốc đa', 50, 'Cụ đa mấy trăm tuổi rung rinh');
+  b.box(5.9, 0, 43.4, 1.5, 0.62, 0.7, '#8f5b36').box(5.9, 0.62, 43.4, 1.7, 0.06, 0.9, '#a76d42').cyl(5.6, 0.68, 43.3, 0.12, 0.1, 0.24, 8, '#e9e2cf').cyl(6.15, 0.68, 43.5, 0.05, 0.05, 0.1, 6, '#cfe6b0').cyl(6.35, 0.68, 43.3, 0.05, 0.05, 0.1, 6, '#cfe6b0');
+  solid(5.9, 43.4, 1.7, 0.9, 1); for (const x of [4.9, 6.9]) b.box(x, 0, 44.4, 0.42, 0.3, 0.42, '#d5402b');
+
+  // Mực's home (SW, gate on the lane)
+  compound(b, -25, 9, -3, 28, 'E', 18); house(b, -14, 12.4, 15, 5.4, 1); hay(b, HAY.x, HAY.z);
+  for (let i = 0; i < 5; i++) jar(b, -7.4 + (i % 3) * 1, 24 + Math.floor(i / 3) * 1.1, i % 2 ? 0.85 : 1); mark(-6.4, 24.4, 1.9, 'chum tương', 45, 'Mẻ tương này đậm đà lắm đây');
+  palm(b, -5, 11, 7.5); palm(b, -23, 15, 6.4); banana(b, -23, 20.5);
+  b.cyl(BOWL.x, 0.02, BOWL.z, 0.16, 0.26, 0.14, 10, '#4b84b8'); b.cyl(BED.x, 0.01, BED.z, 0.75, 0.6, 0.12, 12, '#e6c25c').cyl(BED.x, 0.08, BED.z, 0.5, 0.5, 0.05, 12, '#c99f3f');
+  // Clothes line
+  b.bar([-18.4, 0, 19], [-18.4, 1.9, 19], 0.04, '#8c6a3a').bar([-12.6, 0, 22.5], [-12.6, 1.9, 22.5], 0.04, '#8c6a3a').bar([-18.4, 1.85, 19], [-12.6, 1.85, 22.5], 0.012, '#dddddd', 3);
+  ['#d5402b', '#f3efe2', '#3d6fa5', '#efb63a'].forEach((c, i) => { const t = 0.18 + i * 0.2; b.box(-18.4 + 5.8 * t, 1.15, 19 + 3.5 * t, 0.75, 0.68, 0.04, c, { ry: -0.54 }); });
+
+  // West neighbour
+  compound(b, -48, 9, -26.5, 32, 'N', -37); house(b, -37, 28, 14, 5.4, -1); banana(b, -29, 12); palm(b, -45, 13, 8); hay(b, -44, 20);
+  // Bà Lụa (SE, gate on the lane)
+  compound(b, 3, 9, 24, 28, 'W', 20); house(b, 14, 12.4, 14, 5.4, 1); palm(b, 21.5, 25.5, 7); banana(b, 6, 26); for (let i = 0; i < 4; i++) jar(b, 19 + (i % 2), 18 + Math.floor(i / 2) * 1.1, 0.9);
+  mark(19.5, 18.5, 1.9, 'vại cà bà Lụa', 45, 'Cà muối thêm vị');
+  // East yard
+  compound(b, 25.5, 9, 48, 32, 'N', 37); house(b, 37, 28, 14, 5.4, -1); hay(b, 29, 14); palm(b, 45, 12, 7.5); palm(b, 28, 29, 6);
+  // Headman: today is the feast (NW)
+  compound(b, -25, -25, -3, -1, 'E', -12); house(b, -14, -20.6, 16, 5.6, 1); palm(b, -5, -4, 7); palm(b, -23, -4, 8); palm(b, -20.5, -4.5, 6.6);
+  b.box(FEAST.x, 0, FEAST.z, 3.2, 0.42, 1.8, '#8f5b36').box(FEAST.x, 0.42, FEAST.z, 3.4, 0.05, 2, '#c43a26'); solid(FEAST.x, FEAST.z, 3.2, 1.8, 1);
+  b.cyl(FEAST.x, 0.47, FEAST.z, 0.66, 0.7, 0.05, 16, '#d8b15a');
+  [['#e8e0d0', '#5f9a3e'], ['#e8e0d0', '#d97b2d'], ['#e8e0d0', '#f3efe2'], ['#e8e0d0', '#b9402c'], ['#e8e0d0', '#e8c04a']].forEach(([a, c], i) => { const q = i * 1.257; b.cyl(FEAST.x + Math.cos(q) * 0.42, 0.52, FEAST.z + Math.sin(q) * 0.42, 0.1, 0.17, 0.08, 9, a).ball(FEAST.x + Math.cos(q) * 0.42, 0.61, FEAST.z + Math.sin(q) * 0.42, 0.13, 0.07, 0.13, c, { det: 0 }); });
+  // Red tarpaulin over the yard, the sign of any country party
+  for (const [x, z] of [[-18, -14], [-8, -14], [-18, -4.5], [-8, -4.5]]) b.bar([x, 0, z], [x, 3.1, z], 0.05, '#cfd3d6');
+  for (let i = 0; i < 10; i++) { const x = -18 + i, V3 = (X: number, Y: number, Z: number) => new THREE.Vector3(X, Y, Z), c = i % 2 ? '#d5402b' : '#f2c23c'; b.quad(V3(x, 3.1, -14), V3(x, 3.6, -9.2), V3(x + 1, 3.6, -9.2), V3(x + 1, 3.1, -14), c).quad(V3(x, 3.6, -9.2), V3(x, 3.1, -4.5), V3(x + 1, 3.1, -4.5), V3(x + 1, 3.6, -9.2), c); }
+  for (const [x, z] of [[-10.4, -9], [-15.6, -9], [-13, -6.9], [-13, -11.2]]) b.box(x, 0, z, 0.44, 0.34, 0.44, '#2f6fae');
+  b.at(-6.2, 0, -8.6, 0.5); motorbike(b, '#2b2e35'); b.origin(); solid(-6.2, -8.6, 0.9, 1.6, 1); mark(-6.2, -8.6, 1.5, 'xe SH con rể trưởng thôn', 150, 'Xe trăm triệu chứ ít gì!');
+  // North-west yard
+  compound(b, -48, -25, -26.5, -1, 'S', -37); house(b, -37, -20.6, 14, 5.4, 1); banana(b, -30, -5); hay(b, -44, -8); palm(b, -28.5, -22, 7);
+
+  // Well square and shop (NE, open to the lane)
+  b.floor(2.6, -25, 24, 1.8, 0.012, '#c08a64', 'brick'); wall(b, 24, -25, 24, 1.6); wall(b, 3, -25.2, 24, -25.2);
+  b.cyl(9, 0, -9, 1.25, 1.2, 0.72, 14, LAT, { tex: 'stone' }).cyl(9, 0.72, -9, 1.32, 1.32, 0.1, 14, '#d5b08c').cyl(9, 0.825, -9, 1, 1, 0.01, 14, '#2f5560'); b.cyl(9, 0.004, -9, 2.6, 2.6, 0.03, 18, '#a97a58');
+  rounds.push({ x: 9, z: -9, r: 1.3 }); mark(9, -9, 2.2, 'giếng làng', 40, 'Từ nay nước giếng có vị mới');
+  b.bar([10.9, 0, -8], [10.9, 0.0, -8], 0.1, WOOD).cyl(10.6, 0, -10.6, 0.17, 0.21, 0.3, 9, '#9da7ad');
+  house(b, 16, -20.8, 13, 5.4, 1);
+  b.box(16, 0, -16.6, 5.4, 0.75, 0.9, '#3d7f9e').box(16, 0.75, -16.6, 5.6, 0.07, 1.1, '#e9dfc4'); solid(16, -16.6, 5.4, 0.9, 1.1);
+  for (let i = 0; i < 14; i++) b.box(13.7 + (i % 7) * 0.76, 0.82, -16.8 + Math.floor(i / 7) * 0.4, 0.28, rr(0.2, 0.42), 0.22, ['#d5402b', '#f2b92c', '#2f7d4f', '#ee8fae', '#3d6fa5'][i % 5]);
+  for (let i = 0; i < 6; i++) { const x = 13.2 + i * 0.95; b.quad(new THREE.Vector3(x, 2.5, -17.8), new THREE.Vector3(x, 2.0, -15.6), new THREE.Vector3(x + 0.95, 2.0, -15.6), new THREE.Vector3(x + 0.95, 2.5, -17.8), i % 2 ? '#f3efe2' : '#2f7d4f'); }
+  for (const x of [13.3, 18.8]) b.bar([x, 0, -15.7], [x, 2.05, -15.7], 0.04, '#8d9296');
+  b.at(6, 0, -2.6, 1.2); motorbike(b, '#a5231c'); b.origin(); solid(6, -2.6, 1.6, 1, 1); mark(6, -2.6, 1.6, 'xe Dream', 80, 'Dream Thái, tè cho thơm');
+  // Bicycle by the well
+  for (const x of [5.2, 6.2]) { b.geo(new THREE.TorusGeometry(0.32, 0.025, 5, 14), '#25282c', new THREE.Matrix4().makeTranslation(x, 0.34, -12)); } b.bar([5.2, 0.34, -12], [5.6, 0.75, -12], 0.02, '#3d6fa5').bar([5.6, 0.75, -12], [6.1, 0.78, -12], 0.02, '#3d6fa5').bar([6.2, 0.34, -12], [6.08, 0.95, -12], 0.02, '#3d6fa5').bar([5.6, 0.34, -12], [6.1, 0.78, -12], 0.02, '#3d6fa5').box(5.55, 0.78, -12, 0.24, 0.06, 0.12, '#26201e').bar([6.05, 0.95, -12.2], [6.05, 0.95, -11.8], 0.02, '#777777');
+  solid(5.7, -12, 1.5, 0.4, 0.8); mark(5.7, -12, 1.4, 'xe đạp', 35);
+  // North-east yard
+  compound(b, 25.5, -25, 48, -1, 'S', 37); house(b, 37, -20.6, 14, 5.4, 1); banana(b, 45, -5); hay(b, 30, -8); palm(b, 46, -14, 7.4);
+
+  // Trees and flowers
+  tree(b, -20, 26.2, 2.4, '#f0b632'); tree(b, -5.2, 26, 2.2); tree(b, 21.5, 13.5, 2.6, '#f0b632'); tree(b, -30, 28.5, 2.6); tree(b, -44.5, 27, 2.4); tree(b, 45, 26, 2.8); tree(b, 29, 21, 2.4, '#e56a2c'); tree(b, -6, -22, 2.6, '#f0b632'); tree(b, -45, -16, 2.6); tree(b, 29, -21, 2.6); tree(b, 44, -10, 2.4); tree(b, 21.5, -8, 3); tree(b, 5.2, -21, 2.8); tree(b, 13, -4, 2.6, '#e56a2c');
+  tree(b, 19, 35.5, 2.6); tree(b, -26, 47, 3); tree(b, 24, 48, 3); tree(b, -20, -36, 3); tree(b, 20, -38, 3); tree(b, -33, -36, 2.8); tree(b, 34, -40, 3);
+  flowers(b, -3, 13.4, 3, 'z'); flowers(b, 3, 25.5, 3.6, 'z'); flowers(b, -3, -5, 3, 'z'); flowers(b, -30, 9, 3.4, 'x'); flowers(b, 31, -1, 3.4, 'x'); flowers(b, 14, 9, 4, 'x'); flowers(b, -14, -1, 4, 'x');
+  for (let i = 0; i < 70; i++) { const x = rr(-48, 48), z = rr(-49, -27); if (Math.abs(x) < 16.5) continue; b.ball(x, 0.02, z, rr(0.5, 1.4), 0.06, rr(0.4, 1.1), '#8fae4e', { det: 0, jit: 0.05 }); }
+
+  // Communal house
+  b.floor(-15, -49, 15, -30, 0.015, '#c4805c', 'brick');
+  wall(b, -15, -49, -15, -30); wall(b, 15, -49, 15, -30); wall(b, -15, -30, -4.4, -30, 1.3); wall(b, 4.4, -30, 15, -30, 1.3);
+  for (const s of [-1, 1]) { b.box(s * 3.6, 0, -30, 0.95, 4.2, 0.95, '#d9bd92').box(s * 3.6, 4.2, -30, 1.25, 0.2, 1.25, '#a85f3f').ball(s * 3.6, 4.85, -30, 0.35, 0.55, 0.35, '#d8b15a'); solid(s * 3.6, -30, 0.95, 0.95, 5); mark(s * 3.6, -30, 1.5, 'trụ biểu đình', 60, 'Đất thiêng có chủ mới'); }
+  b.box(0, 0, -41, 19, 0.55, 9.6, '#b98d6d', { tex: 'stone' }).box(0, 0, -35.8, 5, 0.28, 1, '#c9a384');
+  b.box(0, 0.5, -42.6, 16.6, 2.9, 5.2, '#7a3b28'); for (let i = 0; i < 9; i++) b.box(-7.2 + i * 1.8, 0.7, -39.95, 1.3, 2.3, 0.12, i % 2 ? '#8f4a30' : '#a4572f').box(-7.2 + i * 1.8, 2.55, -39.88, 1.4, 0.3, 0.08, GOLD);
+  for (let i = 0; i < 6; i++) b.cyl(-8.5 + i * 3.4, 0.55, -37.2, 0.24, 0.2, 2.9, 9, '#8f2f20');
+  b.templeRoof(0, 3.35, -41.2, 22, 12.4, 4.6, '#a94e38'); solid(0, -41, 19, 9.6, 6);
+  for (const x of [-11, 11]) { b.cyl(x, 0, -34, 0.6, 0.75, 0.5, 8, '#8b8f8d').ball(x, 1.5, -34, 1.1, 1.0, 1.1, '#4f7d34').ball(x, 2.6, -34, 0.7, 0.6, 0.7, '#5f8f3a'); rounds.push({ x, z: -34, r: 0.75 }); }
+
+  // Poles and wires
+  const poles = [[-2.9, 32], [2.9, 7.4], [-2.9, 0.6], [2.95, -18], [-28, 6.6], [28, 1.4], [44, 6.6]];
+  poles.forEach(([x, z]) => pole(b, x, z));
+  wire(b, poles[0], poles[1]); wire(b, poles[1], poles[2]); wire(b, poles[2], poles[3]); wire(b, poles[2], poles[4]); wire(b, poles[1], poles[5]); wire(b, poles[5], poles[6]);
+
+  // Bamboo hedge and rice fields around the village
+  for (let x = -50; x <= 50; x += 5) { bamboo(b, x, -53); if (Math.abs(x) > 27) bamboo(b, x, 35.5); }
+  for (let z = -48; z <= 32; z += 5) { bamboo(b, -52, z); bamboo(b, 52, z); }
+  for (let i = -3; i <= 3; i++) for (let j = 0; j < 3; j++) b.floor(i * 26 - 12, 59 + j * 22, i * 26 + 12, 79 + j * 22, -0.3, ['#9cc04a', '#b7c44c', '#8db643'][(i + j + 9) % 3]);
+  for (let i = 0; i < 520; i++) { const x = rr(-60, 60), z = rr(59.5, 88); if (Math.abs(x) < 2.6) continue; b.cyl(x, -0.32, z, 0.2, 0.02, rr(0.5, 0.75), 3, '#a9c954', { jit: 0.05 }); }
+  b.floor(-2.4, 38, 2.4, 110, 0.015, '#b99c6b');
+  for (const [x, z, a] of [[-14, 66, 0.6], [17, 70, 2.2]]) { // water buffalo
+    b.at(x, -0.3, z, a).ball(0, 0.95, 0, 0.55, 0.52, 1.0, '#4c4648').ball(0, 1.15, 1.1, 0.27, 0.27, 0.4, '#565052').bar([0.18, 1.35, 1.1], [0.75, 1.5, 0.75], 0.07, '#2e2a2b', 5, 0.02).bar([-0.18, 1.35, 1.1], [-0.75, 1.5, 0.75], 0.07, '#2e2a2b', 5, 0.02);
+    for (const [q, w] of [[0.3, 0.6], [-0.3, 0.6], [0.3, -0.6], [-0.3, -0.6]]) b.cyl(q, 0, w, 0.12, 0.15, 0.7, 6, '#433e40'); b.origin();
+  }
+  for (let i = 0; i < 9; i++) { const x = -110 + i * 27; b.geo(new THREE.ConeGeometry(rr(20, 30), rr(14, 30), 6), '#7d9fa8', new THREE.Matrix4().makeTranslation(x, 5, -122 + (i % 2) * 8), { jit: 0.02 }); }
+
+  // Ad positions (frames only; the text is one texture shared by all signs)
+  const sign = signSheet();
+  for (const x of [6.4, 10.6]) b.bar([x, 0, 35.2], [x, 3.7, 35.2], 0.09, '#6a7075'); b.box(8.5, 1.6, 35.2, 4.9, 2.2, 0.1, '#51565a'); rounds.push({ x: 6.4, z: 35.2, r: 0.15 }, { x: 10.6, z: 35.2, r: 0.15 }); mark(6.4, 35.2, 1.3, 'chân biển quảng cáo', 30);
+  sign.add(0, 8.5, 2.7, 35.13, 4.7, 2.0, Math.PI); sign.add(0, 8.5, 2.7, 35.27, 4.7, 2.0, 0);
+  b.bar([-2.9, 4.5, 0.6], [2.9, 4.5, 0.6], 0.015, '#dddddd', 3); sign.add(1, 0, 3.95, 0.6, 4.6, 0.95, 0); sign.add(1, 0, 3.95, 0.58, 4.6, 0.95, Math.PI);
+  sign.add(2, 16, 2.85, -17.75, 5.6, 1.0, 0); b.box(16, 2.3, -17.85, 5.8, 1.1, 0.1, '#4a1a10');
+  for (const z of [-1.9, 1.1]) b.bar([21.2, 0, z], [21.2, 2.5, z], 0.06, '#6a7075'); b.box(21.2, 1.0, -0.4, 0.08, 1.6, 3.4, '#51565a'); sign.add(3, 21.13, 1.8, -0.4, 3.2, 1.45, -Math.PI / 2);
+  sign.add(4, 0, 3.55, 40.55, 3.4, 0.55, 0); sign.add(4, 0, 3.55, 35.45, 3.4, 0.55, Math.PI); sign.add(5, 0, 3.05, -37.0, 4.4, 0.62, 0);
+  b.box(0, 3.2, 40.48, 3.6, 0.66, 0.08, '#7c1f14').box(0, 3.2, 35.52, 3.6, 0.66, 0.08, '#7c1f14').box(0, 2.68, -37.1, 4.6, 0.74, 0.08, '#4a1410');
+
+  boxes.push({ x0: -60, x1: 60, z0: -60, z1: LIMIT.z0, h: 9 }, { x0: -60, x1: LIMIT.x0, z0: -60, z1: 60, h: 9 }, { x0: LIMIT.x1, x1: 60, z0: -60, z1: 60, h: 9 }, { x0: -60, x1: 60, z0: LIMIT.z1, z1: 62, h: 0 }, { x0: -60, x1: -27, z0: 32.5, z1: 60, h: 6 }, { x0: 27, x1: 60, z0: 32.5, z1: 60, h: 6 });
+  for (const m of b.meshes(mats)) scene.add(m);
+  scene.add(sign.mesh());
+  return { mats };
+}
+
+/** One 1024 texture holding every written sign, including the ad slots from ads.json. */
+function signSheet() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 1536;
+  const g = c.getContext('2d')!, H = 256;
+  const fit = (t: string, y: number, max: number, size: number, font: string) => { do { g.font = `${size}px ${font}`; size -= 2; } while (g.measureText(t).width > max); g.fillText(t, 512, y); };
+  const paint = () => {
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    ads.slots.forEach((s, i) => {
+      g.fillStyle = s.bg; g.fillRect(0, i * H, 1024, H); g.strokeStyle = s.fg; g.lineWidth = 8; g.strokeRect(14, i * H + 14, 996, H - 28);
+      g.fillStyle = s.fg; fit(s.brand, i * H + 112, 900, 150, 'Lalezar'); fit(s.line, i * H + 200, 880, 54, '"Be Vietnam Pro"');
+    });
+    [['LÀNG GÂU', '#8f2416'], ['ĐÌNH LÀNG GÂU', '#5a1810']].forEach(([t, bg], k) => { const y = (4 + k) * H; g.fillStyle = bg; g.fillRect(0, y, 1024, H); g.strokeStyle = '#e8bf58'; g.lineWidth = 10; g.strokeRect(12, y + 12, 1000, H - 24); g.fillStyle = '#f5d57a'; fit(t, y + 138, 920, 200, 'Lalezar'); });
+  };
+  paint();
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  document.fonts.load('40px Lalezar', 'ƯƠỢ').then(() => document.fonts.ready).then(() => { paint(); tex.needsUpdate = true; });
+  const p: number[] = [], n: number[] = [], u: number[] = [];
+  return {
+    add(row: number, x: number, y: number, z: number, w: number, h: number, ry: number) {
+      const cs = Math.cos(ry), sn = Math.sin(ry), v1 = 1 - (row * H) / 1536, v0 = 1 - ((row + 1) * H) / 1536;
+      const q = (a: number, b: number) => { p.push(x + (cs * a * w) / 2, y + (b * h) / 2, z - (sn * a * w) / 2); n.push(sn, 0, cs); u.push(a > 0 ? 1 : 0, b > 0 ? v1 : v0); };
+      q(-1, -1); q(1, -1); q(1, 1); q(-1, -1); q(1, 1); q(-1, 1);
+    },
+    mesh() {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
+      return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex }));
+    },
+  };
+}
+
+/** Push a circle out of walls. Returns true if something was touched. */
+export function collide(p: { x: number; z: number }, r: number) {
+  let hit = false;
+  for (const b of boxes) {
+    if (p.x < b.x0 - r || p.x > b.x1 + r || p.z < b.z0 - r || p.z > b.z1 + r) continue;
+    const cx = Math.max(b.x0, Math.min(p.x, b.x1)), cz = Math.max(b.z0, Math.min(p.z, b.z1)), dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
+    if (d >= r) continue;
+    hit = true;
+    if (d > 1e-5) { p.x = cx + (dx / d) * r; p.z = cz + (dz / d) * r; continue; }
+    const L = p.x - b.x0, R = b.x1 - p.x, T = p.z - b.z0, B = b.z1 - p.z, m = Math.min(L, R, T, B);
+    if (m === L) p.x = b.x0 - r; else if (m === R) p.x = b.x1 + r; else if (m === T) p.z = b.z0 - r; else p.z = b.z1 + r;
+  }
+  for (const c of rounds) {
+    const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), R = c.r + r;
+    if (d < R && d > 1e-5) { p.x = c.x + (dx / d) * R; p.z = c.z + (dz / d) * R; hit = true; }
+  }
+  return hit;
+}
+const inside = (b: Box, x: number, z: number, m = 0.2) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
+/** Camera check from a focus point: eaves count unless the focus itself is under them. */
+export const camBlocked = (x: number, z: number, y: number, fx: number, fz: number) => blocked(x, z, y) || (y > 1.3 && eaves.some((b) => inside(b, x, z) && !inside(b, fx, fz)));
+/** True if a tall obstacle covers this spot (camera and sight checks). */
+export const blocked = (x: number, z: number, y: number) => boxes.some((b) => b.h > y && x > b.x0 - 0.2 && x < b.x1 + 0.2 && z > b.z0 - 0.2 && z < b.z1 + 0.2);

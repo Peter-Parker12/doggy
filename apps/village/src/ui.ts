@@ -1,0 +1,64 @@
+import * as THREE from 'three';
+
+const $ = <T extends HTMLElement>(q: string) => document.querySelector(q) as T;
+export const el = { hud: $('#hud'), title: $('#title'), go: $<HTMLButtonElement>('#go'), how: $('#how'), rank: $('#rank'), pts: $('#pts b'), combo: $('#combo'), job: $('#job'), act: $('#act'), pee: $('#pee'), poop: $('#poop'), bark: $('#bark'), beat: $('#beat'), beatNow: $('#beat .now'), mute: $('#mute'), pause: $('#pause'), sheet: $('#sheet'), edge: $('#edge'), fade: $('#fade'), talk: $('#talk'), stick: $('#stick'), knob: $('#stick i') };
+
+const svg = (p: string) => `<svg viewBox="0 0 40 40" aria-hidden="true">${p}</svg>`;
+export const ICON: Record<string, string> = {
+  bark: svg('<path d="M6 16h7l10-8v24l-10-8H6zM29 14c3 3 3 9 0 12M33 9c6 6 6 16 0 22"/>'),
+  pee: svg('<path d="M20 5c7 9 11 14 11 20a11 11 0 0 1-22 0c0-6 4-11 11-20z"/><path d="M15 26c0 3 2 5 5 5"/>'),
+  poop: svg('<path d="M20 5c4 3 5 6 2 9 6 0 8 6 4 9 7 1 8 11 0 11H14c-8 0-7-10 0-11-4-3-3-8 2-9 4-1 5-4 4-9z"/>'),
+  eat: svg('<path d="M13 21 21 13c-2-5 5-9 8-4 5 0 5 8-1 9l-8 8c2 5-4 9-8 5-5 0-6-8 1-10z"/>'),
+  sleep: svg('<path d="M8 9h13L8 25h13M25 19h8l-8 11h8"/>'),
+  beg: svg('<ellipse cx="20" cy="26" rx="8" ry="7"/><path d="M8 19v-3M15 12V8M25 12V8M32 19v-3"/>'),
+  drink: svg('<path d="M5 14c5-5 10 5 15 0s10 5 15 0M5 25c5-5 10 5 15 0s10 5 15 0"/>'),
+  wake: svg('<circle cx="20" cy="20" r="7"/><path d="M20 4v4M20 32v4M4 20h4M32 20h4M9 9l3 3M28 28l3 3M31 9l-3 3M12 28l-3 3"/>'),
+  talk: svg('<path d="M6 8h28v18H19l-8 7v-7H6z"/>'),
+};
+const fillIcon = { on: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9zM17 8c2 2 2 6 0 8l1.4 1.4c3-3 3-8 0-11z"/></svg>', off: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9zM16 9l5 6M21 9l-5 6" stroke="#2a1510" stroke-width="2.4"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' };
+for (const k of ['bark', 'pee', 'poop'] as const) el[k].querySelector('.ic')!.innerHTML = ICON[k];
+el.pause.innerHTML = fillIcon.pause;
+export const muteIcon = (m: boolean) => { el.mute.innerHTML = m ? fillIcon.off : fillIcon.on; el.mute.setAttribute('aria-label', m ? 'Bật tiếng' : 'Tắt tiếng'); };
+
+let actKey = '', floor = 0;
+export function setAct(label: string, icon: string, hot: boolean) {
+  const k = label + icon + hot; if (k === actKey) return; actKey = k;
+  el.act.querySelector('small')!.textContent = label; el.act.querySelector('.ic')!.innerHTML = ICON[icon]; el.act.classList.toggle('hot', hot);
+}
+
+interface Float { d: HTMLDivElement; at: () => THREE.Vector3; t: number; life: number; rise: number; key?: unknown }
+const floats: Float[] = [], box = $('#floats'), v = new THREE.Vector3();
+function add(cls: string, text: string, at: () => THREE.Vector3, life: number, rise: number, key?: unknown) {
+  if (key) { const o = floats.findIndex((f) => f.key === key); if (o >= 0) { floats[o].d.remove(); floats.splice(o, 1); } }
+  if (floats.length > 14) floats.shift()!.d.remove();
+  const d = document.createElement('div'); d.className = cls; d.textContent = text; box.append(d); floats.push({ d, at, t: 0, life, rise, key });
+}
+export const pop = (text: string, p: THREE.Vector3, cls = '') => { const q = p.clone(); add('pop ' + cls, text, () => q, 1.3, 1.1); };
+export const say = (who: { pos: () => THREE.Vector3; dog?: boolean }, text: string, life = 2.2) => add('say' + (who.dog ? ' dog' : ''), text, who.pos, life, 0, who);
+export const clearFloats = () => { for (const f of floats.splice(0)) f.d.remove(); };
+export function tickFloats(dt: number, cam: THREE.Camera, w: number, h: number) {
+  for (let i = floats.length - 1; i >= 0; i--) {
+    const f = floats[i]; f.t += dt;
+    if (f.t > f.life) { f.d.remove(); floats.splice(i, 1); continue; }
+    v.copy(f.at()); const far = v.distanceTo(cam.position); v.y += f.rise * (1 - Math.exp(-f.t * 2.5)); v.project(cam);
+    if (v.z > 1 || far > 34) { f.d.style.opacity = '0'; continue; }
+    const hw = Math.min(w / 2, f.d.offsetWidth / 2 + 6), x = Math.max(hw, Math.min(w - hw, ((v.x + 1) / 2) * w)), y = Math.max(floor + f.d.offsetHeight + 6, ((1 - v.y) / 2) * h), s = Math.min(1, f.t * 9) * (f.rise ? 1 : Math.max(0.62, Math.min(1, 9 / far)));
+    f.d.style.opacity = String(Math.min(1, (f.life - f.t) * 4)); f.d.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%) scale(${s})`;
+  }
+}
+
+let bt = 0;
+export function banner(a: string, b: string, ms = 1900) { const n = $('#banner'); n.querySelector('b')!.textContent = a; n.querySelector('span')!.textContent = b; (n.querySelector('span') as HTMLElement).hidden = !b; n.classList.add('on'); clearTimeout(bt); bt = window.setTimeout(() => n.classList.remove('on'), ms); }
+export function talk(who: string, text: string) { el.talk.classList.toggle('on', !!text); if (text) { el.talk.querySelector('b')!.textContent = who; el.talk.querySelector('p')!.textContent = text; } }
+let shownAt = 0;
+el.job.onclick = () => { shownAt = el.job.classList.contains('min') ? performance.now() : 0; };
+/** On a tall phone the explanation folds away after a while; tap the card to read it again. */
+export function job(title: string, text: string, prog: string) { floor = innerWidth < innerHeight ? el.job.getBoundingClientRect().bottom : 0; const [b, p, e] = el.job.children; if (b.textContent !== title || p.textContent !== text) shownAt = performance.now(); el.job.classList.toggle('min', innerWidth < innerHeight && performance.now() - shownAt > 11000); if (b.textContent !== title) b.textContent = title; if (p.textContent !== text) p.textContent = text; if (e.textContent !== prog) e.textContent = prog; }
+export function sheet(o: { title: string; lead: string; rows?: [string, string][]; buttons: [string, () => void][] } | null) {
+  el.sheet.hidden = !o; if (!o) return;
+  el.sheet.querySelector('h2')!.textContent = o.title; el.sheet.querySelector('.lead')!.textContent = o.lead;
+  el.sheet.querySelector('ul')!.replaceChildren(...(o.rows ?? []).map(([a, b]) => { const l = document.createElement('li'), s = document.createElement('span'), q = document.createElement('b'); s.textContent = a; q.textContent = b; l.append(s, q); return l; }));
+  el.sheet.querySelector('.row')!.replaceChildren(...o.buttons.map(([t, f]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; return b; }));
+}
+const bars = Object.fromEntries([...document.querySelectorAll<HTMLElement>('.bar')].map((b) => [b.dataset.k!, b]));
+export function bar(k: string, val: number, low = false) { const b = bars[k]; (b.querySelector('u') as HTMLElement).style.width = val.toFixed(0) + '%'; b.classList.toggle('low', low); }
