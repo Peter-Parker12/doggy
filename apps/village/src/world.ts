@@ -358,6 +358,6 @@ export function collide(p: { x: number; z: number }, r: number, y = 0) {
 }
 const inside = (b: Box, x: number, z: number, m = 0.2) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
 /** Camera check from a focus point: eaves count unless the focus itself is under them. */
-export const camBlocked = (x: number, z: number, y: number, fx: number, fz: number) => blocked(x, z, y) || (y > 1.3 && eaves.some((b) => inside(b, x, z) && !inside(b, fx, fz)));
+export const camBlocked = (x: number, z: number, y: number, fx: number, fz: number) => boxes.some((b) => b.h > y - 0.4 && inside(b, x, z, 0.35)) || (y > 1.3 && eaves.some((b) => inside(b, x, z) && !inside(b, fx, fz)));
 /** True if a tall obstacle covers this spot (camera and sight checks). */
 export const blocked = (x: number, z: number, y: number) => boxes.some((b) => b.h > y && x > b.x0 - 0.2 && x < b.x1 + 0.2 && z > b.z0 - 0.2 && z < b.z1 + 0.2);

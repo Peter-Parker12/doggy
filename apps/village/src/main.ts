@@ -27,7 +27,7 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 const touch = matchMedia('(hover: none), (pointer: coarse)').matches;
-el.how.textContent = touch ? 'Kéo ngón trái để chạy. Bấm Phi rồi bấm Nhảy là bay qua tường. Vuốt nửa phải màn hình để ngó quanh.' : 'Chạy: WASD hoặc mũi tên. Phi: Shift. Nhảy: phím cách. Hành động: E. Sủa J, tè K, mìn L. Kéo chuột để ngó quanh.';
+el.how.textContent = touch ? 'Kéo ngón trái để chạy. Bấm Phi rồi bấm Nhảy là bay qua tường. Vuốt nửa phải màn hình để ngó quanh.' : 'Chạy: WASD hoặc mũi tên. Phi: Shift. Nhảy: phím cách. Hành động: E. Sủa J, tè K, mìn L, liếm I. Kéo chuột để ngó quanh.';
 muteIcon(false);
 el.mute.onclick = () => { setMuted(!isMuted()); muteIcon(isMuted()); };
 function pause(p: boolean) {
