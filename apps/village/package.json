@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "playtest": "node playtest/play.mjs"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.0.0",
@@ -15,6 +16,7 @@
   },
   "devDependencies": {
     "@types/three": "^0.170.0",
+    "playwright-core": "^1.50.0",
     "typescript": "^5.6.0",
     "vite": "^6.0.0",
     "vite-plugin-singlefile": "^2.0.3"

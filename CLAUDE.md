@@ -1,0 +1,60 @@
+# Doggy
+
+Game web 3D hài, người chơi nhập vai một chú chó Việt đi từ xóm quê lên phố, ra đảo, lên núi. Chủ dự án: Paul. Quân viết phần online ban đầu (`apps/client`, `apps/server`, `packages/shared`). Nói chuyện với Paul bằng tiếng Việt, xưng em, gọi anh, ngắn gọn, ít thuật ngữ.
+
+Kế hoạch đầy đủ đã duyệt ngày 24/12/2026: https://claude.ai/artifact/GBQhQNtGpvq2ECj1z577DB (riêng tư, cần tài khoản của Paul).
+Bản chơi thử đang chạy: https://claude.ai/artifact/KV8XbXBvwCaov3cJyxg1Bp
+
+## Đang ở đâu
+
+Giai đoạn 1 xong, **chờ Paul chơi thử trên điện thoại thật**. Mọi việc mới nằm trong `apps/village`, trên nhánh `xom-que-giai-doan-1`.
+
+| Giai đoạn | Nội dung | Cổng duyệt |
+|---|---|---|
+| 1. Bản chơi thử | Map Xóm quê thu nhỏ, chó Mực, điều khiển cảm ứng | Paul chơi 5 phút trên điện thoại và thấy buồn cười |
+| 2. Map 1 hoàn chỉnh | Cắn nhau, trông nhà ban đêm, tán gái, trùm ngỗng đầu làng | Người lạ tự chơi hết map không cần hướng dẫn |
+| 3. Sài Gòn và online | Rút gọn map của Quân thành một khu hẻm, bật lại multiplayer | Hai điện thoại chơi chung ổn định |
+| 4. Bốn map còn lại | Làng chài miền Trung, Phú Quốc, Tây Nguyên, núi đá phía Bắc | Từng map qua cổng như giai đoạn 2 |
+| 5. Phát hành | Đo lường, bán quảng cáo tiệm thú cưng, pháp lý | Có ý kiến luật sư |
+
+Chưa qua cổng thì chưa làm giai đoạn sau.
+
+**Còn treo:** độ mượt và âm thanh trên máy thật chưa ai kiểm tra. Bên phải đã có bảy nút, hết chỗ: nút Cắn của giai đoạn 2 được đề xuất là nút vàng tự đổi khi đứng gần chó lạ, Paul chưa trả lời.
+
+## Lệnh
+
+```bash
+pnpm install
+pnpm --filter @dog/village dev        # http://localhost:5173, điện thoại cùng Wi-Fi mở địa chỉ Network
+pnpm --filter @dog/village typecheck
+pnpm --filter @dog/village build      # ra đúng một file apps/village/dist/index.html
+pnpm --filter @dog/village playtest   # build trước; tự chơi bằng Chrome, chụp ảnh vào playtest/shots
+```
+
+Sau mỗi thay đổi: typecheck, build, playtest, rồi **mở ảnh ra xem**. Lỗi ở game này chủ yếu nhìn mới thấy. Đồng hồ trong playtest chạy bằng tay qua `__doggy.run(giây)`, nên đừng dùng `setTimeout` cho luật chơi.
+
+`pnpm test` có một bài (`keeps every collider inside the map`) hay quá 5 giây trên máy chậm. Bài đó có từ trước, không liên quan `apps/village`.
+
+## Bản đồ code (`apps/village/src`)
+
+- `game.ts`: luật chơi, nhiệm vụ (`missions`, mỗi cái có `id`), người, xe, cốt truyện, camera. Mốc quan trọng: `context()` quyết định nút vàng, `stepAct()` chạy từng hành động, `stepMan()` là hành vi người.
+- `world.ts`: dựng xóm, va chạm (`boxes`, `rounds`, có chiều cao để nhảy qua hoặc đứng lên), chỗ tè được (`marks`), khoét vật chắn (`cutaway`).
+- `build.ts`: gộp khối tĩnh thành vài lệnh vẽ. `rig.ts`, `anim.ts`: chó và người, mỗi nhân vật một lệnh vẽ, dáng tạo bằng công thức.
+- `lines.ts`: toàn bộ lời thoại. `ads.json`: bốn biển quảng cáo.
+- `ui.ts`, `input.ts`, `minimap.ts`, `audio.ts` (âm thanh tổng hợp, không có file), `style.css`.
+
+## Quy tắc đã chốt với Paul
+
+- **Điện thoại trước.** Dưới 150.000 tam giác và 100 lệnh vẽ mỗi khung hình. Không tải thêm file ngoài. Nút phải bấm được ở màn hình rộng 360 px, cả dọc lẫn ngang.
+- **Hai góc nhìn:** nhìn từ sau thì camera **khoá cứng**, không tự xoay, không zoom, không rung (`CHASE`); FPS nhìn từ mắt chó (`stepEye`). Hai góc lái giống nhau.
+- **Đừng làm mất tiến trình đã lưu.** Khoá `doggy.xomque.v1` lưu theo `id` nhiệm vụ. Thêm nhiệm vụ thì đặt `id` mới, đừng đổi `id` cũ.
+- **Hài nhưng không tục:** tán gái chỉ ám chỉ (bụi rơm rung, tim bay, bà chủ xách chổi), không vẽ cảnh thật. Không máu me, không có cảnh chó bị hại, kể cả bọn trộm chó.
+- **Nhân vật riêng.** Không dùng tên, hình, lời thoại của series "8 Lạng Nửa Cân"; chỉ lấy tinh thần chó quê lên phố.
+- **Mỗi vùng một kiểu chó:** tập tính, tuyệt chiêu và nhiệm vụ viết riêng, không sinh từ khuôn mẫu. Map dựng theo địa điểm thật (map 1: làng cổ Đường Lâm). Không đùa trên giọng nói hay phong tục.
+- **Quảng cáo nằm trong cảnh** (biển hiệu, tiệm, nhiệm vụ tài trợ), không banner che màn hình. Thương hiệu hiện tại là hư cấu, đổi trong `ads.json`.
+- **Không đụng code online của Quân** cho tới giai đoạn 3, và không gộp vào `main` khi Quân chưa xem.
+- Bản online nhiều khả năng thuộc loại G1 theo Nghị định 147/2024: cần luật sư trước khi phát hành công khai.
+
+## GitHub
+
+Nhánh `xom-que-giai-doan-1` chưa đẩy lên `Peter-Parker12/doggy`. Paul nói việc này tính sau: hỏi trước khi push. Tài khoản GitHub của Paul (`nguyenhoangphu192`) cần được Quân thêm quyền ghi.

@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "xom-que", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@dog/village", "dev"], "port": 5173 }
+  ]
+}

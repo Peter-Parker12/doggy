@@ -6,6 +6,7 @@ Game web 3D, chơi một mình, thiết kế cho điện thoại trước. Khôn
 pnpm install
 pnpm --filter @dog/village dev      # mở bằng điện thoại cùng Wi-Fi qua địa chỉ Network
 pnpm --filter @dog/village build    # ra apps/village/dist/index.html
+pnpm --filter @dog/village playtest # tự chơi thử bằng Chrome, ảnh ở playtest/shots
 ```
 
 | File | Việc |
@@ -19,7 +20,7 @@ pnpm --filter @dog/village build    # ra apps/village/dist/index.html
 | `src/minimap.ts` | Bản đồ nhỏ và bản đồ cả xóm |
 | `src/input.ts`, `src/ui.ts`, `src/style.css` | Cảm ứng, bàn phím, giao diện |
 
-**Giới hạn mỗi khung hình:** dưới 150.000 tam giác và 100 lệnh vẽ. Hiện tối đa khoảng 113.000 và 55.
+**Giới hạn mỗi khung hình:** dưới 150.000 tam giác và 100 lệnh vẽ. Hiện tối đa khoảng 120.000 và 55.
 Xem số thật trong console: `__doggy.draw()`.
 
 **Hai góc nhìn** (nút con mắt hoặc phím V): `CHASE` trong `src/game.ts` là vị trí camera khoá cứng sau lưng; `stepEye` là góc nhìn thứ nhất. Vật chắn giữa camera và chó được khoét ra bằng shader (`cutaway` trong `src/world.ts`).
