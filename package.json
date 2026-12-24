@@ -6,6 +6,7 @@
   "scripts": {
     "dev:server": "pnpm --filter @dog/server dev",
     "dev:client": "pnpm --filter @dog/client dev",
+    "build": "pnpm --filter @dog/village build && pnpm --filter @dog/client build",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
     "smoke": "pnpm --filter @dog/tools smoke"

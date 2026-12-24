@@ -5,7 +5,7 @@ RUN corepack enable
 WORKDIR /app
 COPY . .
 RUN pnpm install --frozen-lockfile
-RUN pnpm --filter @dog/client build
+RUN pnpm --filter @dog/village build && pnpm --filter @dog/client build
 
 FROM node:22-slim
 ENV NODE_ENV=production PORT=4029 CLIENT_DIST=/app/apps/client/dist
