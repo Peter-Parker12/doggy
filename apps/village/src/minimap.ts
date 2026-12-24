@@ -3,7 +3,7 @@ import { BOWL, FEAST, HAY, boxes, eaves, pond, rounds, yards } from './world';
 
 /** Round minimap (turns with the camera). Tap it for the whole village, north up, with place names. */
 const S = 6, X0 = -56, Z0 = -56, W = 112, H = 118;
-const PLACES: [string, number, number][] = [['Nhà Mực', -14, 20], ['Nhà trưởng thôn', -14, -8], ['Nhà bà Lụa', 14, 20], ['Tạp hoá', 16, -13.6], ['Giếng', 9, -6], ['Đình', 0, -41], ['Cổng làng', 0, 35.5], ['Ao sen', pond.x, pond.z], ['Gốc đa', 11, 45]];
+const PLACES: [string, number, number][] = [['Nhà Mực', -14, 20], ['Nhà trưởng thôn', -16, -14], ['Nhà bà Lụa', 14, 20], ['Tạp hoá', 16, -13.6], ['Giếng', 9, -6], ['Đình', 0, -41], ['Cổng làng', 0, 35.5], ['Ao sen', pond.x, pond.z], ['Gốc đa', 11, 45]];
 const INK = '#2a1510';
 
 export class Minimap {

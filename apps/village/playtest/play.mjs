@@ -26,14 +26,35 @@ async function open({ w = 390, h = 844, touch = true, view = 3, save } = {}) {
     D.path = (a) => a.forEach((q) => D.go(...q));
     D.tp = (x, z, y = 0) => { d.x = x; d.z = z; d.y = y; d.v = 0; G.power = 100; G.winded = false; D.run(0.1); };
     D.dir = (yaw, sec, jump, stop) => { let j = false; for (let t = 0; t < sec; t += 1 / 30) { G.camYaw = yaw; D.fakeStick(0, 1); if (!j && jump?.()) { j = true; D.input.press.jump = true; } D.run(1 / 30); if (stop?.()) break; } D.fakeStick(0, 0); };
+    /** How deep two dogs are inside each other, in metres (0 = apart). `tongue` is a's tongue alone: about 0 = touching, negative = short of the fur. */
+    D.mix = (a, b) => {
+      const V = G.dog.pos().constructor, v = new V(), w = new V(), out = { body: 0, tongue: -9 };
+      for (const o of [a, b]) o.rig.group.updateMatrixWorld(true);
+      for (const [p, q] of [[a, b], [b, a]]) {
+        const m = p.rig.mesh, B = q.rig.bones, si = m.geometry.attributes.skinIndex, tg = m.skeleton.bones.indexOf(p.rig.bones.tongue), t = q === G.lu ? 1.25 : q === G.vang ? 1.12 : 1; // trunk widths as in rig.ts
+        const solid = [[B.body, 0, 0.01, -0.05, 0.175 * t, 0.18 * t, 0.33], [B.body, 0, 0.03, 0.15, 0.185 * t, 0.205 * t, 0.2], [B.head, 0, 0.05, 0.02, 0.165, 0.15, 0.16], [B.head, 0, -0.005, 0.16, 0.085, 0.066, 0.12]].map(([bone, ...n]) => [bone.matrixWorld.clone().invert(), ...n]);
+        for (let i = 0; i < si.count; i++) { m.getVertexPosition(i, w).applyMatrix4(m.matrixWorld); for (const [inv, x, y, z, rx, ry, rz] of solid) {
+          v.copy(w).applyMatrix4(inv); const deep = (1 - Math.hypot((v.x - x) / rx, (v.y - y) / ry, (v.z - z) / rz)) * Math.min(rx, ry, rz);
+          if (si.getX(i) !== tg) out.body = Math.max(out.body, deep); else if (p === a) out.tongue = Math.max(out.tongue, deep); }
+        }
+      }
+      return out;
+    };
   });
   await p.click(`#pick button[data-v="${view}"]`); await p.click('#go'); await p.evaluate(() => window.__doggy.run(0.5));
   return p;
 }
 async function shot(p, name) {
-  await p.evaluate(() => { document.querySelector('#banner').classList.remove('on'); window.__doggy.draw(); const c = document.querySelector('#c'); let i = document.querySelector('#shotimg'); if (!i) { i = new Image(); i.id = 'shotimg'; i.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none'; c.after(i); } i.src = c.toDataURL('image/jpeg', 0.9); return i.decode(); });
+  await p.evaluate(() => { document.querySelector('#banner').classList.remove('on'); window.__doggy.draw(); document.querySelector('#banner').style.transition = 'none'; const c = document.querySelector('#c'); let i = document.querySelector('#shotimg'); if (!i) { i = new Image(); i.id = 'shotimg'; i.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none'; c.after(i); } i.src = c.toDataURL('image/jpeg', 0.9); return i.decode(); });
   await p.screenshot({ path: join(shots, name + '.jpg'), type: 'jpeg', quality: 85 });
 }
+/** Buttons that are too small, off the screen, or on top of Mực. */
+const badButtons = (p) => p.evaluate(() => {
+  const D = __doggy, G = D.game, m = G.dog.rig.mesh, v = G.dog.pos(), pts = [], bad = []; D.draw(); G.dog.rig.group.updateMatrixWorld(true);
+  for (let i = 0; i < m.geometry.attributes.position.count; i++) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).project(G.camera); pts.push([((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]); }
+  for (const b of document.querySelectorAll('#pad button')) { const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.width < 44 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || pts.some(([a, c]) => Math.hypot(a - x, c - y) < r.width / 2)) bad.push([b.id, Math.round(r.width)]); }
+  return bad;
+});
 const base = { score: 2000, oai: 32, belly: 60, bladder: 80, ammo: 2, n: { eat: 2 } };
 
 { // First minutes: breakfast, then over the wall
@@ -55,6 +76,37 @@ const base = { score: 2000, oai: 32, belly: 60, bladder: 80, ammo: 2, n: { eat: 
   check('chase camera never moves by itself', cam.max - cam.min < 1e-6 && cam.drift < 1e-6, cam);
   await p.tap('#map'); check('big map pauses the game', await p.evaluate(() => __doggy.game.paused)); await shot(p, '03-map');
 }
+{ // Dogs touch, they do not pass through each other
+  const p = await open({ save: { ...base, id: 'liem' } });
+  await p.evaluate(() => {
+    const D = __doggy, G = D.game, d = G.dog, X = -30, Z = 4;
+    for (const m of G.men) { m.wait = 1e9; m.x = 40; m.z = -40; }
+    /** Mực runs east into a dog standing at (X, Z); then he has to be able to walk away. */
+    D.meet = (o, mode, yaw, stick, dash, off = 0) => {
+      o.x = X; o.z = Z; o.yaw = yaw; o.pose.mode = mode; D.fakeStick(0, 0); D.tp(X - 4, Z + off); d.yaw = G.camYaw = Math.PI / 2; D.run(0.3); if (dash) D.press('dash');
+      let deep = 0, shake = 0; const P = [];
+      for (let i = 0; i < 100; i++) { G.camYaw = Math.PI / 2; D.fakeStick(0, stick); D.run(1 / 30); deep = Math.max(deep, D.mix(d, o).body); P.push([d.x, d.z]); }
+      for (let i = 72; i < 100; i++) shake = Math.max(shake, Math.hypot(P[i][0] - 2 * P[i - 1][0] + P[i - 2][0], P[i][1] - 2 * P[i - 1][1] + P[i - 2][1]));
+      const x = d.x; D.fakeStick(0, -1); D.run(1); D.fakeStick(0, 0); return { deep: +deep.toFixed(3), shake: +shake.toFixed(3), away: +(x - d.x).toFixed(1) };
+    };
+  });
+  const r = await p.evaluate(() => { const D = __doggy, G = D.game, out = {}, H = Math.PI / 2;
+    for (const [n, yaw] of [['front', -H], ['side', 0], ['back', H]]) for (const [s, stick, dash] of [['walk', 0.6, false], ['gallop', 1, true]]) for (const off of [0, 0.15]) out[`stand ${n} ${s} ${off}`] = D.meet(G.lu, 'idle', yaw, stick, dash, off);
+    for (const [n, yaw] of [['front', -H], ['side', 0], ['back', H]]) out[`asleep ${n}`] = D.meet(G.lu, 'sleep', yaw, 1, false);
+    G.lu.x = 11.6; G.lu.z = -14.6; out['Vện front'] = D.meet(G.ven, 'sit', -H, 1, false); out['Vện gallop'] = D.meet(G.ven, 'sit', -H, 1, true, 0.1); return out; });
+  if (process.env.SHOW) console.log(r);
+  const bad = Object.entries(r).filter(([, q]) => q.deep > 0.02 || q.shake > 0.02 || q.away < 0.8);
+  check('dogs touch without passing through, shaking or sticking', !bad.length, Object.fromEntries(bad));
+  await p.evaluate(() => { const D = __doggy, G = D.game; D.meet(G.ven, 'sit', -Math.PI / 2, 1, false); D.dir(Math.PI / 2, 2); D.run(0.3); D.clearFloats(); });
+  const side = async (name) => { await p.evaluate(() => { const D = __doggy, G = D.game, c = G.camera, x = (G.dog.x + G.ven.x) / 2, z = (G.dog.z + G.ven.z) / 2; c.position.set(x + 0.5, 1.1, z + 1.9); c.lookAt(x, 0.55, z); c.updateMatrixWorld(); }); await shot(p, name); };
+  await side('07-dogs-touch');
+  const lick = await p.evaluate(() => { const D = __doggy, G = D.game; let body = 0, tongue = -9; D.press('lick'); for (let i = 0; i < 40; i++) { D.run(1 / 30); const q = D.mix(G.dog, G.ven); body = Math.max(body, q.body); tongue = Math.max(tongue, q.tongue); } return { body, tongue }; });
+  if (process.env.SHOW) console.log(lick);
+  check('licking a dog: only the tongue touches', lick.body < 0.02 && lick.tongue > -0.03 && lick.tongue < 0.06, lick); await side('08-dogs-lick');
+  const v = await p.evaluate(() => { const D = __doggy, G = D.game, g = G.vang; G.ven.x = -0.9; G.ven.z = 14.6; let deep = 0, shake = 0; for (const mode of ['stand', 'sleep']) for (let k = 0; k < 4; k++) { D.fakeStick(0, 0); D.run(2); D.tp(11 + k, 3.1); G.dog.yaw = G.camYaw = k * 1.57; { const w = [[20, 3], [3.2, 5], [4, -6], [8, -5]][Math.floor(G.time / 9) % 4], a = Math.atan2(w[0] - G.dog.x, w[1] - G.dog.z); g.x = G.dog.x - Math.sin(a) * 2.5; g.z = G.dog.z - Math.cos(a) * 2.5; } if (mode === 'sleep') D.press('act'); let q = [g.x, g.z, g.x, g.z]; for (let i = 0; i < 120; i++) { D.run(1 / 30); deep = Math.max(deep, D.mix(G.dog, g).body); shake = Math.max(shake, Math.hypot(g.x - q[2] - (q[2] - q[0]), g.z - q[3] - (q[3] - q[1]))); q = [q[2], q[3], g.x, g.z]; } } return { deep, shake }; });
+  if (process.env.SHOW) console.log(v);
+  check('Vàng walks around Mực, not through him', v.deep < 0.02, v);
+}
 { // First person
   const p = await open({ view: 1, save: { ...base, id: 'liem' } }); await p.evaluate(() => { __doggy.path([[-5, 18], [-0.8, 18]]); }); await shot(p, '04-fps');
 }
@@ -71,7 +123,7 @@ for (const view of [1, 3]) { // A random player for a few minutes: nothing escap
     return { bad, calls, tris }; });
   check(`nobody leaves the map (view ${view})`, r.bad === 0, r); check(`under 150k triangles and 100 draw calls (view ${view}: ${r.tris}, ${r.calls})`, r.tris < 150000 && r.calls < 100, r);
 }
-for (const [w, h, n] of [[360, 640, 'small-phone'], [844, 390, 'landscape'], [1280, 720, 'desktop']]) { const p = await open({ w, h, touch: n !== 'desktop', save: { ...base, id: 'dat' } }); await shot(p, `06-${n}`); }
+for (const [w, h, n] of [[360, 640, 'small-phone'], [844, 390, 'landscape'], [1280, 720, 'desktop']]) { const p = await open({ w, h, touch: n !== 'desktop', save: { ...base, id: 'dat' } }); await shot(p, `06-${n}`); const bad = await badButtons(p); check(`buttons are big enough and clear of Mực (${n})`, !bad.length, bad); }
 
 await browser.close();
 console.log(failed ? `\n${failed} check(s) failed` : `\nAll good. Pictures: ${shots}`); process.exit(failed ? 1 : 0);

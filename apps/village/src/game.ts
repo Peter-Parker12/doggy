@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { newPose, poseDog, poseMan, type ManMode } from './anim';
+import { newPose, poseDog, poseMan, type DogMode, type ManMode } from './anim';
 import { sfx } from './audio';
 import { Batch } from './build';
 import { input } from './input';
@@ -17,13 +17,21 @@ const KEY = 'doggy.xomque.v1';
 /** The chase camera's fixed offset from Mực, in metres. */
 const CHASE = { back: 3.7, up: 2.55, ahead: 0.9, aim: 0.72 };
 type P2 = { x: number; z: number };
+/** A dog seen from above, as circles [metres ahead of its middle, radius]: the muzzle reaches much further than the body. */
+const smooth = (k: number[][]) => k.flatMap(([f, r], i) => (i ? [0.25, 0.5, 0.75, 1].map((t) => [k[i - 1][0] + (f - k[i - 1][0]) * t, k[i - 1][1] + (r - k[i - 1][1]) * t]) : [[f, r]])); // no dents to rattle in
+const STAND = smooth([[-0.4, 0.14], [-0.2, 0.21], [0.12, 0.22], [0.4, 0.2], [0.5, 0.12], [0.61, 0.06]]);
+const OUTLINE: Partial<Record<DogMode, number[][]>> = {
+  sit: smooth([[-0.2, 0.26], [0.08, 0.24], [0.2, 0.2], [0.36, 0.12]]),
+  sleep: smooth([[-0.4, 0.14], [-0.2, 0.25], [0.12, 0.25], [0.5, 0.22], [0.64, 0.14]]),
+  nuzzle: smooth([[-0.4, 0.14], [-0.2, 0.21], [0.12, 0.22], [0.38, 0.19], [0.52, 0.1]]), // head lowered; the tongue covers the rest
+};
 
 class Dog {
   pose = newPose(); x = 0; z = 0; y = 0; yaw = 0; v = 0; dog = true; name: string; rig: Rig; hidden = false;
-  constructor(name: string, look: DogLook, mat: THREE.Material, x: number, z: number, yaw = 0) { this.name = name; this.rig = makeDog(mat, look); this.x = x; this.z = z; this.yaw = yaw; }
+  constructor(name: string, look: DogLook, mat: THREE.Material, x: number, z: number, yaw = 0) { this.name = name; this.thick = look.thin ?? 1; this.rig = makeDog(mat, look); this.x = x; this.z = z; this.yaw = yaw; }
   pos = () => V(this.x, this.y + 1.12, this.z);
   /** Seen from inside: no eyeballs in front of the camera. */
-  inside = false;
+  inside = false; thick: number;
   sync(dt: number) { const g = this.rig.group; g.visible = !this.hidden; if (this.hidden) return; poseDog(this.rig, this.pose, dt); this.rig.bones.face.scale.setScalar(this.inside ? 0.01 : 1); for (const n of ['earL', 'earR']) this.rig.bones[n].scale.setScalar(this.inside ? 0.01 : 1); if (this.inside) this.rig.bones.lid.scale.setScalar(0.01); g.position.set(this.x, this.y, this.z); g.rotation.y = this.yaw; }
   turn(yaw: number, dt: number, k = 11) { this.yaw += wrap(yaw - this.yaw) * ease(k, dt); }
 }
@@ -230,7 +238,7 @@ export class Game {
     const awake = this.act?.type !== 'sleep';
     if (this.belly > 5) { const q = Math.min(dt * 1.5, 100 - this.bladder); this.bladder += Math.max(0, q); this.belly -= dt * 0.42; } else this.belly = Math.max(0, this.belly - dt * 0.15);
     // Movement
-    const wants = input.mag > 0; let speed = 0, sprint = false;
+    const from = { x: d.x, z: d.z }, wants = input.mag > 0; let speed = 0, sprint = false;
     if (this.act && wants && input.mag > 0.5 && (this.act.type === 'sleep' || this.act.type === 'groom' || (this.act.type === 'drink' && this.act.t > 0.4))) { this.endAct(); }
     if (!this.act && wants) {
       const run = input.mag > 0.72, gal = (sprint = run && !this.winded && (this.dash || input.gallop));
@@ -250,7 +258,7 @@ export class Game {
     d.v += (speed - d.v) * ease(this.air ? (speed ? 1.2 : 4.5) : speed ? 9 : 14, dt);
     if (this.fps) { const h = { x: d.x + Math.sin(d.yaw) * 0.36, z: d.z + Math.cos(d.yaw) * 0.36 }, o = { ...h }; if (collide(h, 0.2, d.y)) { d.x += h.x - o.x; d.z += h.z - o.z; } } // keep the nose out of walls
     if (Math.abs(d.v) > 0.05) { d.x += Math.sin(this.mdir) * d.v * dt; d.z += Math.cos(this.mdir) * d.v * dt; collide(d, 0.3, d.y); d.x = Math.max(LIMIT.x0, Math.min(LIMIT.x1, d.x)); d.z = Math.max(LIMIT.z0, Math.min(LIMIT.z1, d.z)); }
-    this.stepJump(dt, pr.jump);
+    this.unmix(d, dt * (Math.abs(d.v) + 4), from); this.stepJump(dt, pr.jump);
     const lt = this.trail[this.trail.length - 1]; if (!lt || dist(lt, d) > 0.6) { this.trail.push({ x: d.x, z: d.z }); if (this.trail.length > 400) { this.trail.splice(0, 200); for (const m of this.men) m.trail = Math.max(0, m.trail - 200); } }
     p.speed = Math.abs(d.v); p.vy = this.vy; p.tilt = this.fps ? this.tilt * 0.8 : 0; if (!this.act) p.mode = this.air ? 'jump' : Math.abs(d.v) > 0.35 ? 'move' : 'idle';
     if (d.v > 4.5 && !this.air && Math.random() < dt * (sprint ? 34 : 9)) this.burst(V(d.x, d.y + 0.05, d.z), '#d9b98c', 1, sprint ? 1.2 : 0.7, sprint ? 0.1 : 0.07, 1, 0.5);
@@ -333,7 +341,9 @@ export class Game {
     const d = this.dog; if (this.carry) { pop('Mồm đang ngậm giò!', d.pos(), 'bad'); return; }
     const m = this.men.filter((q) => dist(q, d) < (q.chase > 0 ? 1.9 : 1.75)).sort((a, b) => dist(a, d) - dist(b, d))[0], o = this.dogs.filter((q) => q !== d && !q.hidden && dist(q, d) < 1.6).sort((a, b) => dist(a, d) - dist(b, d))[0], to: Man | Dog | undefined = m && o ? (dist(m, d) < dist(o, d) ? m : o) : m ?? o;
     if (!to) { this.act = { type: 'groom', t: 0, dur: 2.4 }; say(d, pick(L.groom)); return; }
-    d.yaw = Math.atan2(to.x - d.x, to.z - d.z); const e = dist(to, d) || 1, w = to instanceof Man ? (to.mode === 'slip' ? 0.8 : 0.62) : 0.78; d.x = to.x + ((d.x - to.x) / e) * w; d.z = to.z + ((d.z - to.z) / e) * w; collide(d, 0.3);
+    d.yaw = Math.atan2(to.x - d.x, to.z - d.z); const e = dist(to, d) || 1, w = to instanceof Man ? (to.mode === 'slip' ? 0.8 : 0.62) : 0.78; d.x = to.x + ((d.x - to.x) / e) * w; d.z = to.z + ((d.z - to.z) / e) * w;
+    if (to instanceof Dog) { d.pose.mode = 'nuzzle'; for (let i = 0; i < 40 && this.overlap(d).deep; i++) { d.x -= Math.sin(d.yaw) * 0.03; d.z -= Math.cos(d.yaw) * 0.03; } } // back off until only the tongue reaches
+    collide(d, 0.3);
     this.act = { type: to instanceof Man && to.mode !== 'slip' ? 'lick' : 'nuzzle', t: 0, dur: 1.55, to };
     if (to instanceof Man && to.chase > 0) { // begging for mercy: works once in a while
       if (this.time - to.begged > 25) { to.begged = this.time; this.quit(to); to.wait = 3; say(to, pick(L.mercy)); this.add(90, 'Liếm xin tha!', this.fps ? d.pos().setY(0.2) : V(d.x, -0.75, d.z), 'big'); this.gainOai(2); }
@@ -399,6 +409,21 @@ export class Game {
   private see(a: P2, b: P2) { const n = Math.ceil(dist(a, b) / 0.5); for (let i = 1; i < n; i++) if (blocked(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n, 1.2)) return false; return true; }
   /** Nobody walks through the player. */
   private apart(q: P2, r: number) { const d = this.dog, dx = q.x - d.x, dz = q.z - d.z, e = Math.hypot(dx, dz); if (e < r && e > 1e-4 && d.y < 1) { q.x = d.x + (dx / e) * r; q.z = d.z + (dz / e) * r; collide(q, 0.28); } }
+  private outline(o: Dog) { const s = o.rig.group.scale.x, w = Math.max(1, o.thick); return (OUTLINE[o.pose.mode] ?? STAND).map(([f, r]) => ({ x: o.x + Math.sin(o.yaw) * f * s, z: o.z + Math.cos(o.yaw) * f * s, r: r * s * w })); }
+  /** Deepest overlap of q with another dog, and the way out. */
+  private overlap(q: Dog) {
+    let deep = 0, nx = 0, nz = 0; const mine = this.outline(q);
+    for (const o of this.dogs) if (o !== q && !o.hidden && Math.abs(o.y - q.y) < 0.9 && dist(o, q) < 2.2) for (const b of this.outline(o)) for (const a of mine) { const dx = a.x - b.x, dz = a.z - b.z, e = Math.hypot(dx, dz), k = a.r + b.r - e; if (k > deep + 1e-4 && e > 1e-4) { deep = k; nx = dx / e; nz = dz / e; } }
+    return { deep, nx, nz };
+  }
+  /** Dogs do not pass through each other: q slides out of the others, at most `max` metres now, and never into a wall. With `from` (where he stood before this step), running straight into a dog simply stops him. */
+  private unmix(q: Dog, max: number, from?: P2) {
+    let o = this.overlap(q); if (!o.deep) return;
+    const x0 = q.x, z0 = q.z; for (let i = 0; i < 8 && o.deep; i++) { q.x += o.nx * o.deep; q.z += o.nz * o.deep; o = this.overlap(q); }
+    if (from) { const mx = x0 - from.x, mz = z0 - from.z, went = (q.x - from.x) * mx + (q.z - from.z) * mz; if (went < 0.4 * (mx * mx + mz * mz)) { const x = q.x, z = q.z; q.x = from.x; q.z = from.z; if (this.overlap(q).deep < 0.01) return; q.x = x; q.z = z; } }
+    const e = Math.hypot(q.x - x0, q.z - z0); if (e > max) { q.x = x0 + ((q.x - x0) / e) * max; q.z = z0 + ((q.z - z0) / e) * max; }
+    collide(q, 0.3, q.y);
+  }
   private walk(m: Man, to: P2, sp: number, dt: number) {
     const dx = to.x - m.x, dz = to.z - m.z, e = Math.hypot(dx, dz); if (e < 0.25) return true; m.yaw += wrap(Math.atan2(dx, dz) - m.yaw) * ease(9, dt); m.speed = sp; const ox = m.x, oz = m.z; m.x += (dx / e) * sp * dt; m.z += (dz / e) * sp * dt; collide(m, 0.28); if (m.chase <= 0) this.apart(m, 0.62);
     m.stuck = Math.hypot(m.x - ox, m.z - oz) < sp * dt * 0.3 ? m.stuck + dt : Math.max(0, m.stuck - dt); return false;
@@ -458,7 +483,8 @@ export class Game {
     const g = this.vang; this.vangRun -= dt; this.vangT -= dt; this.vangPal -= dt; if (this.vangPal > 0) this.vangT = Math.max(this.vangT, 3); let to: P2 | null = null, sp = 1.9;
     if (this.vangRun > 0) { to = { x: g.x + (g.x - d.x) * 3, z: g.z + (g.z - d.z) * 0.6 }; sp = 5.2; g.pose.happy = 0; this.vangTo = null; this.vangT = 14; }
     else { g.pose.happy = 1; if (this.vangTo) { to = this.vangTo; if (dist(g, to) < this.vangTo.r + 0.35) { to = null; g.pose.mode = 'pee'; if (this.vangT < 0) { if (this.vangTo.mine) { this.vangTo.mine = false; this.gainOai(-2); say(g, pick(L.rival)); if (dist(g, d) < 20) pop(`Mất ${this.vangTo.name}!`, g.pos().add(V(0, 0.5, 0)), 'bad'); } this.vangTo = null; this.vangT = 16; } } else if (this.vangT < -14) { this.vangTo = null; this.vangT = 8; } else if (this.vangT < 0 && dist(g, to) >= this.vangTo.r + 0.4) this.vangT = Math.max(this.vangT, -13.9); } else if (this.vangT < 0 && this.mi >= 3) { const c = marks.filter((m) => m.mine && onLaneish(m)); if (c.length) { this.vangTo = pick(c); this.vangT = 1.6; } else this.vangT = 5; } else to = [{ x: 20, z: 3 }, { x: 3.2, z: 5 }, { x: 4, z: -6 }, { x: 8, z: -5 }][Math.floor(this.time / 9) % 4]; }
-    if (to && dist(g, to) > 0.5) { g.turn(Math.atan2(to.x - g.x, to.z - g.z), dt, 7); const ox = g.x, oz = g.z; g.x += Math.sin(g.yaw) * sp * dt; g.z += Math.cos(g.yaw) * sp * dt; collide(g, 0.32); this.apart(g, 0.75); if (Math.hypot(g.x - ox, g.z - oz) < sp * dt * 0.3) { this.vangStuck += dt; if (this.vangStuck > 2) { this.vangStuck = 0; if (dist(g, d) > 14) { g.x = 20; g.z = 3; } this.vangTo = null; this.vangT = 6; } } else this.vangStuck = 0; g.pose.mode = 'move'; g.pose.speed = sp; } else if (g.pose.mode !== 'pee' || !this.vangTo) g.pose.mode = 'idle';
+    if (this.act?.to === g) to = null; // stands still for a lick
+    if (to && dist(g, to) > 0.5) { g.turn(Math.atan2(to.x - g.x, to.z - g.z), dt, 7); const ox = g.x, oz = g.z; g.x += Math.sin(g.yaw) * sp * dt; g.z += Math.cos(g.yaw) * sp * dt; collide(g, 0.32); this.unmix(g, dt * (sp + 4)); if (Math.hypot(g.x - ox, g.z - oz) < sp * dt * 0.3) { this.vangStuck += dt; if (this.vangStuck > 2) { this.vangStuck = 0; if (dist(g, d) > 14) { g.x = 20; g.z = 3; } this.vangTo = null; this.vangT = 6; } } else this.vangStuck = 0; g.pose.mode = 'move'; g.pose.speed = sp; } else if (g.pose.mode !== 'pee' || !this.vangTo) g.pose.mode = 'idle';
     if (dist(this.lu, d) < 4 && this.started && Math.random() < dt * 0.12) say(this.lu, pick(L.lu));
     for (const b of this.bits) if (b.t < b.life) { b.t += dt; b.v.y -= b.g * dt; b.p.addScaledVector(b.v, dt); if (b.p.y < 0.03 && b.g > 0) { b.p.y = 0.03; b.v.multiplyScalar(0.3); } }
   }
@@ -490,7 +516,7 @@ export class Game {
     const S: [number, string, string][] = [[0.1, 'Vện', 'Mực! Mai tao với mày lên phố chơi đi.'], [3, 'Mực', 'Phố có gì ăn?'], [5.2, 'Vện', 'Nghe bảo rác ở phố toàn đùi gà.'], [7.8, 'Vện', 'Ơ... xe ai kia? Có mùi xúc xích...'], [10.2, '', '']];
     for (const [t, who, tx] of S) if (hit(t)) talk(who, tx);
     if (c.t < 10.8) {
-      const a = Math.atan2(v.x - d.x, v.z - d.z); d.turn(a, dt, 5); v.turn(a + Math.PI, dt, 5); d.v = 0; d.pose.mode = 'idle'; v.pose.mode = c.t > 7.8 ? 'idle' : 'sit'; const mx = (d.x + v.x) / 2, mz = (d.z + v.z) / 2, sx = Math.cos(a), sz = -Math.sin(a);
+      const a = Math.atan2(v.x - d.x, v.z - d.z); d.turn(a, dt, 5); v.turn(a + Math.PI, dt, 5); this.unmix(d, dt * 4); d.v = 0; d.pose.mode = 'idle'; v.pose.mode = c.t > 7.8 ? 'idle' : 'sit'; const mx = (d.x + v.x) / 2, mz = (d.z + v.z) / 2, sx = Math.cos(a), sz = -Math.sin(a);
       if (!this.fps) { this.camPos.lerp(V(mx + sx * 3.3, 1.25, mz + sz * 3.3), ease(4, dt)); this.aim.lerp(V(mx, 0.55, mz), ease(6, dt)); } if (hit(8.2)) sfx.honk(0.3); if (hit(10.2)) el.fade.style.opacity = '1';
     } else {
       if (hit(10.8)) { el.fade.style.opacity = '0'; d.x = -0.6; d.z = -19; d.yaw = 0; v.x = 0; for (const b of this.bikes) { b.delay = 99; b.mesh.visible = false; } this.thief.visible = true; this.thief.position.set(-0.5, 0, -11); sfx.yelp(); if (!this.fps) this.camPos.set(1.2, 1.5, -23); }
