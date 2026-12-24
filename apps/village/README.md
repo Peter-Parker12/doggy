@@ -22,4 +22,6 @@ pnpm --filter @dog/village build    # ra apps/village/dist/index.html
 **Giới hạn mỗi khung hình:** dưới 150.000 tam giác và 100 lệnh vẽ. Hiện tối đa khoảng 113.000 và 55.
 Xem số thật trong console: `__doggy.draw()`.
 
+**Hai góc nhìn** (nút con mắt hoặc phím V): `CHASE` trong `src/game.ts` là vị trí camera khoá cứng sau lưng; `stepEye` là góc nhìn thứ nhất. Vật chắn giữa camera và chó được khoét ra bằng shader (`cutaway` trong `src/world.ts`).
+
 **Chưa nối với phần online.** `apps/server`, `apps/client` và `packages/shared` giữ nguyên, để dành cho giai đoạn 3.

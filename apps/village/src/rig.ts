@@ -74,7 +74,7 @@ export interface DogLook { fur: Col; belly: string; accent: string; collar: stri
 export function makeDog(mat: THREE.Material, L: DogLook) {
   const r = new Rig(), t = L.thin ?? 1;
   r.bone('root', null, 0, 0, 0).bone('body', 'root', 0, 0.42, 0).bone('neck', 'body', 0, 0.1, 0.24).bone('head', 'neck', 0, 0.2, 0.1)
-    .bone('jaw', 'head', 0, -0.05, 0.12).bone('lid', 'head', 0, 0, 0).bone('tongue', 'jaw', 0, 0.012, 0.08).bone('earL', 'head', 0.09, 0.12, -0.02).bone('earR', 'head', -0.09, 0.12, -0.02)
+    .bone('jaw', 'head', 0, -0.05, 0.12).bone('lid', 'head', 0, 0, 0).bone('face', 'head', 0, 0, 0).bone('tongue', 'jaw', 0, 0.012, 0.08).bone('earL', 'head', 0.09, 0.12, -0.02).bone('earR', 'head', -0.09, 0.12, -0.02)
     .bone('tail', 'body', 0, 0.1, -0.3).bone('tail2', 'tail', 0, 0.13, -0.09);
   for (const [n, x, z] of [['FL', 0.1, 0.2], ['FR', -0.1, 0.2], ['BL', 0.1, -0.22], ['BR', -0.1, -0.22]] as const)
     r.bone(n, 'body', x, -0.04, z).bone(n + '2', n, 0, -0.19, 0);
@@ -86,16 +86,16 @@ export function makeDog(mat: THREE.Material, L: DogLook) {
   r.cyl('neck', L.collar, 0, 0.07, 0.03, 0.128, 0.122, 0.055, [0.5, 0, 0], 10);
   r.ball('neck', '#f2c23c', 0, 0.0, 0.15, 0.032);
   // Head: large and readable on a small screen
-  r.ball('head', L.fur, 0, 0.05, 0.02, 0.165, 0.15, 0.16, undefined, 14);
+  r.ball('face', L.fur, 0, 0.05, 0.02, 0.165, 0.15, 0.16, undefined, 14);
   r.ball('head', L.accent, 0, -0.005, 0.16, 0.085, 0.066, 0.12, undefined, 10);
   r.ball('head', '#17120f', 0, 0.035, 0.27, 0.038, 0.03, 0.028);
   r.ball('jaw', L.accent, 0, -0.012, 0.03, 0.066, 0.03, 0.1);
   r.ball('jaw', '#e8697a', 0, 0.006, 0.06, 0.036, 0.013, 0.085);
   r.ball('tongue', '#f0788a', 0, 0, 0.09, 0.042, 0.014, 0.11); r.box('tongue', '#cf5468', 0, 0.013, 0.08, 0.008, 0.004, 0.15);
   for (const s of [1, -1]) {
-    r.ball('head', '#ffffff', s * 0.075, 0.085, 0.135, 0.046, 0.052, 0.034, undefined, 9);
-    r.ball('head', '#17120f', s * 0.07, 0.082, 0.163, 0.025, 0.03, 0.016, undefined, 8);
-    r.ball('head', L.accent, s * 0.07, 0.15, 0.125, 0.034, 0.018, 0.024);
+    r.ball('face', '#ffffff', s * 0.075, 0.085, 0.135, 0.046, 0.052, 0.034, undefined, 9);
+    r.ball('face', '#17120f', s * 0.07, 0.082, 0.163, 0.025, 0.03, 0.016, undefined, 8);
+    r.ball('face', L.accent, s * 0.07, 0.15, 0.125, 0.034, 0.018, 0.024);
     r.ball('lid', L.fur, s * 0.076, 0.087, 0.14, 0.052, 0.058, 0.042, undefined, 9); r.box('lid', '#17120f', s * 0.074, 0.066, 0.178, 0.06, 0.008, 0.01);
     const e = s > 0 ? 'earL' : 'earR', flop = L.floppy || s < 0;
     if (flop) { r.ball(e, L.fur, s * 0.045, 0.02, 0.02, 0.06, 0.03, 0.05, [0, 0, -s * 0.4]); r.ball(e, L.fur, s * 0.09, -0.035, 0.035, 0.03, 0.075, 0.05, [0, 0, s * 0.35]); }

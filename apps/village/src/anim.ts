@@ -1,8 +1,8 @@
 import type { Rig } from './rig';
 
 export type DogMode = 'idle' | 'move' | 'eat' | 'pee' | 'poop' | 'sleep' | 'beg' | 'sit' | 'hit' | 'howl' | 'drink' | 'jump' | 'lick' | 'nuzzle' | 'groom';
-export interface DogPose { mode: DogMode; t: number; phase: number; speed: number; bark: number; look: number; happy: number; vy: number; land: number }
-export const newPose = (): DogPose => ({ mode: 'idle', t: 0, phase: 0, speed: 0, bark: 0, look: 0, happy: 1, vy: 0, land: 0 });
+export interface DogPose { mode: DogMode; t: number; phase: number; speed: number; bark: number; look: number; happy: number; vy: number; land: number; tilt: number }
+export const newPose = (): DogPose => ({ mode: 'idle', t: 0, phase: 0, speed: 0, bark: 0, look: 0, happy: 1, vy: 0, land: 0, tilt: 0 });
 
 export function poseDog(r: Rig, p: DogPose, dt: number) {
   p.t += dt; const t = p.t, s = Math.sin; let y = 0, k = 16;
@@ -22,6 +22,7 @@ export function poseDog(r: Rig, p: DogPose, dt: number) {
     k = 20; const u = Math.max(-1, Math.min(1, p.vy / 5)); r.set('body', -0.45 * u); r.set('neck', 0.25 * u); r.set('jaw', 0.5); for (const n of ['FL', 'FR']) { r.set(n, u > 0 ? -1.25 : -0.55); r.set(n + '2', u > 0 ? 0.5 : 0); } for (const n of ['BL', 'BR']) { r.set(n, u > 0 ? 1.15 : -0.2); r.set(n + '2', u > 0 ? 0.35 : 0.7); }
     r.set('earL', 0.5 * u, 0, 0.5); r.set('earR', 0.5 * u, 0, -0.5); r.set('tail', -0.9 * u);
   }
+  if (p.tilt && (p.mode === 'idle' || p.mode === 'move' || p.mode === 'jump')) r.want.head[0] += p.tilt; // first person: the nose follows the eyes
   let lap = 0;
   if (p.mode === 'lick') { // up on the hind legs, paws on whoever it is
     y = 0.1; lap = 0.5 + 0.5 * s(t * 15); r.set('body', -0.98); r.set('BL', 0.95); r.set('BR', 0.95); r.set('BL2', -0.1); r.set('BR2', -0.1); r.set('FL', -0.75 + s(t * 6) * 0.08); r.set('FR', -0.75 - s(t * 6) * 0.08); r.set('neck', 0.35); r.set('head', 0.2 - lap * 0.4, s(t * 4) * 0.2); r.set('jaw', 0.55); r.set('tail', 0, s(t * 22) * 0.7, s(t * 22) * 0.4);

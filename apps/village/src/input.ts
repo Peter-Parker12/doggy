@@ -1,12 +1,12 @@
 import { el } from './ui';
 
 /** Touch first: left half is a floating stick, right half drags the camera, buttons sit under the right thumb. */
-export const input = { x: 0, y: 0, mag: 0, look: 0, lookY: 0, lookAt: 0, gallop: false, press: { act: false, bark: false, pee: false, poop: false, lick: false, jump: false, dash: false } };
+export const input = { x: 0, y: 0, mag: 0, look: 0, lookY: 0, lookAt: 0, locked: false, gallop: false, press: { act: false, bark: false, pee: false, poop: false, lick: false, jump: false, dash: false } };
 const keys = new Set<string>();
 let stickId = -1, ox = 0, oy = 0, lookId = -1, lx = 0, ly = 0, sx = 0, sy = 0;
 const R = 52;
 
-export function initInput(canvas: HTMLElement, active: () => boolean, onPause: () => void, onMap: () => void) {
+export function initInput(canvas: HTMLElement, active: () => boolean, onPause: () => void, onMap: () => void, onView: () => void) {
   canvas.addEventListener('pointerdown', (e) => {
     if (!active()) return;
     if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.5 && stickId < 0) {
@@ -20,6 +20,10 @@ export function initInput(canvas: HTMLElement, active: () => boolean, onPause: (
     if (e.pointerId === stickId) move(e.clientX, e.clientY);
     else if (e.pointerId === lookId) { input.look -= (e.clientX - lx) * 0.0062; input.lookY += (e.clientY - ly) * 0.003; lx = e.clientX; ly = e.clientY; input.lookAt = performance.now(); }
   });
+  // Desktop first person: click the picture to steer with the mouse, Esc to let go.
+  canvas.addEventListener('click', () => { if (active() && matchMedia('(pointer: fine)').matches && !document.pointerLockElement) { try { void (canvas.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* not allowed here: dragging still works */ } } });
+  document.addEventListener('pointerlockchange', () => { input.locked = document.pointerLockElement === canvas; lookId = -1; });
+  document.addEventListener('mousemove', (e) => { if (!input.locked || !active()) return; input.look -= e.movementX * 0.0026; input.lookY += e.movementY * 0.0022; input.lookAt = performance.now(); });
   const up = (e: PointerEvent) => { if (e.pointerId === stickId) { stickId = -1; sx = sy = 0; el.stick.style.cssText = ''; el.knob.style.transform = ''; } if (e.pointerId === lookId) lookId = -1; };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   for (const k of ['act', 'bark', 'pee', 'poop', 'lick', 'jump', 'dash'] as const) {
@@ -29,7 +33,7 @@ export function initInput(canvas: HTMLElement, active: () => boolean, onPause: (
     b.addEventListener('click', (e) => { if (e.detail === 0 && active()) input.press[k] = true; });
   }
   addEventListener('keydown', (e) => {
-    if (e.code === 'Escape') return onPause(); if (e.code === 'KeyM' && !e.repeat) return onMap();
+    if (e.code === 'Escape') return onPause(); if (e.code === 'KeyM' && !e.repeat) return onMap(); if (e.code === 'KeyV' && !e.repeat) return onView();
     if (!active() || e.repeat) return;
     if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
     keys.add(e.code);

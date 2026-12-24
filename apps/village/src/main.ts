@@ -24,12 +24,15 @@ const map = new Minimap(el.map, el.map.querySelector('canvas')!);
 let W = 0, H = 0;
 function resize() {
   W = innerWidth; H = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(W, H, false);
-  camera.aspect = W / H; camera.fov = W < H ? 74 : 52; camera.updateProjectionMatrix();
+  camera.aspect = W / H; if (!game.started) camera.fov = W < H ? 74 : 52; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
 
 const touch = matchMedia('(hover: none), (pointer: coarse)').matches;
-el.how.textContent = touch ? 'Kéo ngón trái để chạy. Bấm Phi rồi bấm Nhảy là bay qua tường. Vuốt nửa phải màn hình để ngó quanh.' : 'Chạy: WASD hoặc mũi tên. Phi: Shift. Nhảy: phím cách. Hành động: E. Sủa J, tè K, mìn L, liếm I, bản đồ M. Kéo chuột để ngó quanh.';
+el.how.textContent = touch ? 'Ngón trái để chạy và rẽ, vuốt nửa phải để quay hướng. Bấm Phi rồi Nhảy là bay qua tường.' : 'WASD chạy, Shift phi, phím cách nhảy, E hành động. J sủa, K tè, L mìn, I liếm. M bản đồ, V đổi góc nhìn. Bấm vào hình để lái bằng chuột.';
+const pickView = (fps: boolean) => { game.fps = fps; for (const b of el.pick.querySelectorAll('button')) b.setAttribute('aria-checked', String((b.dataset.v === '1') === fps)); };
+for (const b of el.pick.querySelectorAll('button')) b.onclick = () => pickView(b.dataset.v === '1');
+pickView(game.fps);
 muteIcon(false);
 el.mute.onclick = () => { setMuted(!isMuted()); muteIcon(isMuted()); };
 /** The big map stops the clock while it is open. */
@@ -42,7 +45,8 @@ function pause(p: boolean) {
   if (p) game.save();
 }
 el.pause.onclick = () => pause(!game.paused);
-initInput(canvas, () => game.started && !game.paused && !game.over, () => (map.big ? showMap(false) : pause(!game.paused)), () => { if (map.big || !game.paused) showMap(!map.big); });
+initInput(canvas, () => game.started && !game.paused && !game.over, () => (map.big ? showMap(false) : pause(!game.paused)), () => { if (map.big || !game.paused) showMap(!map.big); }, () => { if (game.started && !game.paused) game.setView(!game.fps, true); });
+el.view.onclick = () => { if (game.started && !game.paused) game.setView(!game.fps, true); el.view.blur(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
 el.go.onclick = () => { startAudio(); el.title.hidden = true; el.hud.hidden = false; game.start(); sfx.bark(1, 0.8, 0.15); sfx.bark(1.05, 0.8, 0.42); };

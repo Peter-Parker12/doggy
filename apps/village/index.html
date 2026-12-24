@@ -10,6 +10,7 @@
   <body>
     <canvas id="c"></canvas>
     <div id="floats" aria-hidden="true"></div>
+    <div id="lids" aria-hidden="true"><i></i><i></i></div>
     <div id="edge" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3 36 33 20 26 4 33Z" /></svg><span></span></div>
 
     <div id="hud" hidden>
@@ -21,7 +22,7 @@
         <div class="bar" data-k="oai"><span>Oai</span><i><u></u></i></div>
       </section>
       <section id="job"><b></b><p></p><em></em></section>
-      <div id="top"><div id="pts"><b>0</b><span id="combo"></span></div><button id="mute" aria-label="Tắt tiếng"></button><button id="pause" aria-label="Tạm dừng"></button></div>
+      <div id="top"><div id="pts"><b>0</b><span id="combo"></span></div><button id="view" aria-label="Đổi góc nhìn"></button><button id="mute" aria-label="Tắt tiếng"></button><button id="pause" aria-label="Tạm dừng"></button></div>
       <button id="map" aria-label="Mở bản đồ"><canvas></canvas><ul><li><i style="background:#c8321f"></i>Mực</li><li><i style="background:#ffc72e"></i>Việc cần làm, cờ</li><li><i style="background:#fff"></i>Người</li><li><i style="background:#ff8fb0"></i>Bạn thân</li><li><i style="background:#ff9d3c"></i>Đồ ăn</li><li><i style="background:#3f8fd0"></i>Vện</li></ul></button>
       <div id="stick"><i></i></div>
       <div id="pad">
@@ -42,6 +43,7 @@
       <div class="logo"><h1>Doggy</h1><p>Một ngày làm chó ở xóm quê</p></div>
       <div class="foot">
         <button id="go" disabled>Đang dựng xóm…</button>
+        <div id="pick" role="radiogroup" aria-label="Góc nhìn"><button role="radio" data-v="3">Nhìn từ sau</button><button role="radio" data-v="1">Mắt chó (FPS)</button></div>
         <p id="how"></p>
       </div>
     </main>

@@ -20,6 +20,25 @@ export const HAY = { x: -20.5, z: 25 };
 export const BOWL = { x: -9, z: 16.2 };
 export const BED = { x: -13.5, z: 16.4 };
 export const FEAST = { x: -13, z: -9 };
+/** Chase view: whatever stands between the camera and Mực is cut open, so the camera never has to move. */
+export const cutaway = {
+  uCam: { value: new THREE.Vector3() }, uDog: { value: new THREE.Vector3() }, mats: [] as THREE.Material[],
+  add(m: THREE.Material) {
+    this.mats.push(m); m.defines = m.defines ?? {};
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uCam = this.uCam; sh.uniforms.uDog = this.uDog;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n#ifdef CUTAWAY\nvarying vec3 vWP;\n#endif').replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef CUTAWAY\nvec4 cw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ncw = instanceMatrix * cw;\n#endif\nvWP = (modelMatrix * cw).xyz;\n#endif');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#ifdef CUTAWAY\nvarying vec3 vWP; uniform vec3 uCam; uniform vec3 uDog;\n#endif').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        #ifdef CUTAWAY
+        { vec3 ab = uDog - uCam; float t = dot(vWP - uCam, ab) / dot(ab, ab);
+          if (t < 0.93 && vWP.y > 0.12 + uDog.y - 0.5) { float r = distance(vWP, uCam + ab * t) / max(0.02, t * 2.3 + 0.25);
+            float dith = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+            if (r < 0.8 + 0.2 * dith) discard; } }
+        #endif`);
+    };
+  },
+  set(on: boolean) { for (const m of this.mats) { if (on) m.defines!.CUTAWAY = 1; else delete m.defines!.CUTAWAY; m.needsUpdate = true; } },
+};
 export const LIMIT = { x0: -49, x1: 49, z0: -50, z1: 56 };
 
 const LAT = '#dd9d62', LAT2 = '#d08c55', ROOF = '#bd6844', WOOD = '#7d4a2e', DARK = '#553221', BRICK = '#d69a78', LANE = '#d2b092', LEAF = '#5f8f3a', GOLD = '#dfb24e';
@@ -164,7 +183,7 @@ function compound(b: Batch, x0: number, z0: number, x1: number, z1: number, side
 }
 
 export function buildWorld(scene: THREE.Scene) {
-  const mats = makeMaterials();
+  const mats = makeMaterials(); for (const m of Object.values(mats)) cutaway.add(m);
   const b = new Batch(65);
 
   // Ground and lanes
@@ -322,7 +341,7 @@ function signSheet() {
     mesh() {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
-      return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex }));
+      const m = new THREE.MeshLambertMaterial({ map: tex }); cutaway.add(m); return new THREE.Mesh(geo, m);
     },
   };
 }
@@ -357,8 +376,5 @@ export function collide(p: { x: number; z: number }, r: number, y = 0) {
   }
   return hit;
 }
-const inside = (b: Box, x: number, z: number, m = 0.2) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
-/** Camera check from a focus point: eaves count unless the focus itself is under them. */
-export const camBlocked = (x: number, z: number, y: number, fx: number, fz: number) => boxes.some((b) => b.h > y - 0.4 && inside(b, x, z, 0.35)) || (y > 1.3 && eaves.some((b) => inside(b, x, z) && !inside(b, fx, fz)));
 /** True if a tall obstacle covers this spot (camera and sight checks). */
 export const blocked = (x: number, z: number, y: number) => boxes.some((b) => b.h > y && x > b.x0 - 0.2 && x < b.x1 + 0.2 && z > b.z0 - 0.2 && z < b.z1 + 0.2);

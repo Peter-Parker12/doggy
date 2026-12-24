@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const $ = <T extends HTMLElement>(q: string) => document.querySelector(q) as T;
-export const el = { hud: $('#hud'), title: $('#title'), go: $<HTMLButtonElement>('#go'), how: $('#how'), rank: $('#rank'), pts: $('#pts b'), combo: $('#combo'), job: $('#job'), act: $('#act'), pee: $('#pee'), poop: $('#poop'), bark: $('#bark'), jump: $('#jump'), lick: $('#lick'), dash: $('#dash'), beat: $('#beat'), beatNow: $('#beat .now'), mute: $('#mute'), pause: $('#pause'), sheet: $('#sheet'), edge: $('#edge'), fade: $('#fade'), talk: $('#talk'), stick: $('#stick'), map: $('#map'), knob: $('#stick i') };
+export const el = { hud: $('#hud'), title: $('#title'), go: $<HTMLButtonElement>('#go'), how: $('#how'), rank: $('#rank'), pts: $('#pts b'), combo: $('#combo'), job: $('#job'), act: $('#act'), pee: $('#pee'), poop: $('#poop'), bark: $('#bark'), jump: $('#jump'), lick: $('#lick'), dash: $('#dash'), beat: $('#beat'), beatNow: $('#beat .now'), mute: $('#mute'), pause: $('#pause'), sheet: $('#sheet'), edge: $('#edge'), fade: $('#fade'), talk: $('#talk'), stick: $('#stick'), map: $('#map'), view: $('#view'), lids: $('#lids'), pick: $('#pick'), knob: $('#stick i') };
 
 const svg = (p: string) => `<svg viewBox="0 0 40 40" aria-hidden="true">${p}</svg>`;
 export const ICON: Record<string, string> = {
@@ -18,9 +18,9 @@ export const ICON: Record<string, string> = {
   wake: svg('<circle cx="20" cy="20" r="7"/><path d="M20 4v4M20 32v4M4 20h4M32 20h4M9 9l3 3M28 28l3 3M31 9l-3 3M12 28l-3 3"/>'),
   talk: svg('<path d="M6 8h28v18H19l-8 7v-7H6z"/>'),
 };
-const fillIcon = { on: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9zM17 8c2 2 2 6 0 8l1.4 1.4c3-3 3-8 0-11z"/></svg>', off: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9zM16 9l5 6M21 9l-5 6" stroke="#2a1510" stroke-width="2.4"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' };
+const fillIcon = { on: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9zM17 8c2 2 2 6 0 8l1.4 1.4c3-3 3-8 0-11z"/></svg>', off: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9zM16 9l5 6M21 9l-5 6" stroke="#2a1510" stroke-width="2.4"/></svg>', view: '<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.7 9.5 1.5 12c1.2 2.5 5 7 10.500 7s9.300-4.500 10.500-7C21.300 9.500 17.500 5 12 5z"/><circle cx="12" cy="12" r="4.200" fill="#ffeec2"/><circle cx="12" cy="12" r="2"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' };
 for (const k of ['bark', 'pee', 'poop', 'lick', 'jump', 'dash'] as const) el[k].querySelector('.ic')!.innerHTML = ICON[k];
-el.pause.innerHTML = fillIcon.pause;
+el.pause.innerHTML = fillIcon.pause; el.view.innerHTML = fillIcon.view;
 export const muteIcon = (m: boolean) => { el.mute.innerHTML = m ? fillIcon.off : fillIcon.on; el.mute.setAttribute('aria-label', m ? 'Bật tiếng' : 'Tắt tiếng'); };
 
 let actKey = '', floor = 0;
@@ -44,7 +44,8 @@ export function tickFloats(dt: number, cam: THREE.Camera, w: number, h: number) 
     const f = floats[i]; f.t += dt;
     if (f.t > f.life) { f.d.remove(); floats.splice(i, 1); continue; }
     v.copy(f.at()); const far = v.distanceTo(cam.position); v.y += f.rise * (1 - Math.exp(-f.t * 2.5)); v.project(cam);
-    if (v.z > 1 || far > 34) { f.d.style.opacity = '0'; continue; }
+    const behind = v.z > 1; if ((behind && !f.rise) || far > 34) { f.d.style.opacity = '0'; continue; }
+    if (behind) v.set(0, 0.3, 0); // points scored behind your back still show
     const hw = Math.min(w / 2, f.d.offsetWidth / 2 + 6), x = Math.max(hw, Math.min(w - hw, ((v.x + 1) / 2) * w)), y = Math.max(floor + f.d.offsetHeight + 6, ((1 - v.y) / 2) * h), s = Math.min(1, f.t * 9) * (f.rise ? 1 : Math.max(0.62, Math.min(1, 9 / far)));
     f.d.style.opacity = String(Math.min(1, (f.life - f.t) * 4)); f.d.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%) scale(${s})`;
   }

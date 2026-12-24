@@ -6,7 +6,7 @@ import { input } from './input';
 import { L, RANKS, VEN, pick } from './lines';
 import { makeDog, makeMan, type DogLook, type ManLook, type Rig } from './rig';
 import { banner, bar, clearFloats, el, job, pop, say, setAct, sheet, talk } from './ui';
-import { BED, BOWL, FEAST, HAY, LIMIT, blocked, camBlocked, buildWorld, collide, groundY, standY, wallAt, marks, motorbike, onLane, pond, type Mark } from './world';
+import { BED, BOWL, FEAST, HAY, LIMIT, blocked, buildWorld, cutaway, collide, groundY, standY, wallAt, marks, motorbike, onLane, pond, type Mark } from './world';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -14,13 +14,17 @@ const ease = (k: number, dt: number) => 1 - Math.exp(-k * dt);
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const KEY = 'doggy.xomque.v1';
+/** The chase camera's fixed offset from Mực, in metres. */
+const CHASE = { back: 3.7, up: 2.55, ahead: 0.9, aim: 0.72 };
 type P2 = { x: number; z: number };
 
 class Dog {
   pose = newPose(); x = 0; z = 0; y = 0; yaw = 0; v = 0; dog = true; name: string; rig: Rig; hidden = false;
   constructor(name: string, look: DogLook, mat: THREE.Material, x: number, z: number, yaw = 0) { this.name = name; this.rig = makeDog(mat, look); this.x = x; this.z = z; this.yaw = yaw; }
   pos = () => V(this.x, this.y + 1.12, this.z);
-  sync(dt: number) { const g = this.rig.group; g.visible = !this.hidden; if (this.hidden) return; poseDog(this.rig, this.pose, dt); g.position.set(this.x, this.y, this.z); g.rotation.y = this.yaw; }
+  /** Seen from inside: no eyeballs in front of the camera. */
+  inside = false;
+  sync(dt: number) { const g = this.rig.group; g.visible = !this.hidden; if (this.hidden) return; poseDog(this.rig, this.pose, dt); this.rig.bones.face.scale.setScalar(this.inside ? 0.01 : 1); for (const n of ['earL', 'earR']) this.rig.bones[n].scale.setScalar(this.inside ? 0.01 : 1); if (this.inside) this.rig.bones.lid.scale.setScalar(0.01); g.position.set(this.x, this.y, this.z); g.rotation.y = this.yaw; }
   turn(yaw: number, dt: number, k = 11) { this.yaw += wrap(yaw - this.yaw) * ease(k, dt); }
 }
 interface ManDef { name: string; look: ManLook; x: number; z: number; yaw?: number; rest: ManMode; route?: number[][]; gives?: number; angry?: boolean; lick: string; lines?: string[] }
@@ -49,7 +53,9 @@ export class Game {
   belly = 22; bladder = 45; power = 100; oai = 6; ammo = 0;
   n = { lick: 0, hop: 0, eat: 0, mark: 0, chorus: 0, gio: 0, slip: 0, dodge: 0, bark: 0, sleep: 0, scare: 0, met: 0, leg: 0 };
   mi = 0; private jobDone = 0; private b0 = { lick: 0, hop: 0, chorus: 0, gio: 0, slip: 0, dodge: 0 };
-  private vy = 0; private air = false; private jumpBuf = 0; private dash = false; private idleT = 0; private overWall = false; private hopCd = 0; private feastT = 0; private fov = 0; private goal: P2 | null = null; private dirty = 0; private groomAt = -99; private vangPal = 0;
+  private vy = 0; private air = false; private jumpBuf = 0; private dash = false; private idleT = 0; private overWall = false; private hopCd = 0; private feastT = 0; private fov = 0; private goal: P2 | null = null;
+  /** First person (through Mực's eyes) is the normal view; the other one is a chase camera. */
+  fps = false; private tilt = -0.04; private vyaw = 0; private vtilt = 0; private eyeOff = V(0, 0.85, 0.37); private mdir = 0; private lid = 0; private camY = 0; private moon!: THREE.Mesh; private dirty = 0; private groomAt = -99; private vangPal = 0;
   /** Id of the current mission. */
   get mid() { return this.missions[this.mi].id; }
   dog: Dog; ven: Dog; vang: Dog; lu: Dog; private dogs: Dog[];
@@ -59,9 +65,9 @@ export class Game {
   private carry = false; private gioMesh: THREE.Mesh; private winded = false;
   private chain = 0; private barkAt = -9; private chorusAt = -99; private trail: P2[] = [];
   private inst: Record<string, THREE.InstancedMesh> = {}; private bits: { p: THREE.Vector3; v: THREE.Vector3; t: number; life: number; s: number; g: number; c: THREE.Color }[] = []; private bitI = 0;
-  camYaw = 0; private pitch = 0.32; private camP = 0.32; private camD = 4.4; private camPos = V(); private aim = V(); private shake = 0;
+  camYaw = 0; private camPos = V(); private aim = V(); private shake = 0;
   private sun = new THREE.DirectionalLight(); private hemi = new THREE.HemisphereLight(); private dome!: THREE.Mesh; private skyI = -1; private skyTo = 0; private skyK = 1; private skyFrom: Record<string, THREE.Color> = {};
-  private arrow!: THREE.Mesh; private cut: { t: number; i: number } | null = null; private thief!: THREE.Mesh; private venTalk = 0; private hintT = 0; private snore = 0; private focus: (() => P2) | null = null; private focusT = 0;
+  private arrow!: THREE.Mesh; private cut: { t: number; i: number } | null = null; private thief!: THREE.Mesh; private venTalk = 0; private hintT = 0; private snore = 0;
   private missions: Mission[];
 
   constructor(private camera: THREE.PerspectiveCamera, private renderer: THREE.WebGLRenderer) {
@@ -147,7 +153,8 @@ export class Game {
       { id: 'hen', note: 'Trời tối', sky: 3, title: 'Hẹn ở sân đình', text: () => 'Tối rồi. Vện hẹn ở sân đình, bảo có chuyện quan trọng.', prog: () => '', done: () => this.n.met > 0, at: () => ({ x: this.ven.x, z: this.ven.z }), start: () => { this.ven.x = 0; this.ven.z = -32.6; this.ven.yaw = 0; } },
       { id: 'tudo', sky: 0, title: 'Tự do quậy', text: () => 'Cắm cờ hết xóm để thành đại ca.', prog: () => `${marks.filter((m) => m.mine).length}/${marks.length} chỗ`, done: () => false, at: near(() => marks.filter((m) => !m.mine)) },
     ];
-    this.setSky(0, true); this.load();
+    this.moon = new THREE.Mesh(new THREE.CircleGeometry(9, 28), new THREE.MeshBasicMaterial({ color: '#fff4cf', fog: false })); this.moon.position.set(14, 92, 150); this.moon.lookAt(0, 0, 0); this.moon.visible = false; this.scene.add(this.moon);
+    this.setSky(0, true); this.load(); this.fps = Game.savedView();
     this.camYaw = 2.5; this.titleCam(0);
   }
 
@@ -159,7 +166,7 @@ export class Game {
   }
   setSky(i: number, now = false) {
     if (i === this.skyI) return; for (const [k, c] of [['top', 0], ['low', 0], ['fog', 0], ['sun', 0], ['hemi', 0], ['gnd', 0]] as const) { void c; if (this.skyI >= 0) this.skyFrom[k].set(SKY[this.skyI][k]); }
-    this.skyTo = i; this.skyI = i; this.skyK = now ? 1 : 0; const s = SKY[i]; this.sun.position.set(s.dir[0], s.dir[1], s.dir[2]).multiplyScalar(1.6); this.renderer.shadowMap.needsUpdate = true; this.paintSky();
+    this.moon.visible = i === 3; this.skyTo = i; this.skyI = i; this.skyK = now ? 1 : 0; const s = SKY[i]; this.sun.position.set(s.dir[0], s.dir[1], s.dir[2]).multiplyScalar(1.6); this.renderer.shadowMap.needsUpdate = true; this.paintSky();
   }
   private paintSky() {
     const s = SKY[this.skyTo], k = this.skyK, m = (n: 'top' | 'low' | 'fog' | 'sun' | 'hemi' | 'gnd') => new THREE.Color(s[n]).lerp(this.skyFrom[n], 1 - k);
@@ -169,6 +176,8 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ save
+  /** The view chosen last time; the chase camera on a first visit. */
+  static savedView() { try { return localStorage.getItem('doggy.view') === '1'; } catch { return false; } }
   hasSave() { return this.mi > 0; }
   save() { try { localStorage.setItem(KEY, JSON.stringify({ id: this.mid, score: this.score, best: Math.max(this.best, this.score), oai: this.oai, belly: this.belly, bladder: this.bladder, ammo: this.ammo, n: this.n, marks: marks.map((m) => (m.mine ? 1 : 0)), pals: this.men.map((m) => (m.friend ? 1 : 0)) })); } catch { /* private mode */ } }
   private load() {
@@ -180,7 +189,9 @@ export class Game {
 
   start() {
     this.started = true; const m = this.missions[this.mi]; this.b0 = { ...this.n }; this.setSky(m.sky); m.start?.(); if (this.mid === 'tudo') this.ven.hidden = true;
-    this.camYaw = this.dog.yaw; banner(m.title, this.mi ? 'Tiếp tục quậy' : 'Bà Nụ gọi dậy rồi kìa');
+    this.camYaw = this.vyaw = this.mdir = this.dog.yaw; this.setView(this.fps);
+    const own = this.dog.pos; this.dog.pos = () => { const d = this.dog; return this.fps && !this.over ? V(d.x + Math.sin(this.camYaw) * 2.6, d.y + 0.66, d.z + Math.cos(this.camYaw) * 2.6) : own(); }; // his own words float in front of his nose
+    banner(m.title, this.mi ? 'Tiếp tục quậy' : 'Bà Nụ gọi dậy rồi kìa');
   }
 
   // ------------------------------------------------------------------ scoring
@@ -225,17 +236,23 @@ export class Game {
       const run = input.mag > 0.72, gal = (sprint = run && !this.winded && (this.dash || input.gallop));
       speed = (gal ? 8.6 : run ? (this.winded ? 4.4 : 5.9) : 2.7) * (this.belly < 3 ? 0.85 : 1) * (this.carry ? 0.94 : 1); if (d.y < -0.2) speed *= 0.6;
       if (gal && !this.air) this.power -= dt * (this.carry ? 13 : 17); if (this.power <= 0 && !this.winded) { this.power = 0; this.winded = true; this.dash = false; pop('Hụt hơi!', d.pos(), 'bad'); }
-      d.turn(this.camYaw - Math.atan2(input.x, input.y), dt, this.air ? 3 : sprint ? 8 : 12);
+      // Both views steer the same way. The camera only ever turns because the player turned it.
+      if (input.locked) this.mdir = this.camYaw - Math.atan2(input.x, input.y); // mouse turns the head, keys move
+      else { // one thumb: sideways turns, up runs, down backs off
+        const ax = Math.abs(input.x); this.camYaw -= Math.sign(input.x) * Math.pow(ax, 1.6) * 2.7 * dt; this.mdir = this.camYaw; const f = input.y / input.mag; speed = f < -0.4 ? -2.1 : speed * Math.max(0.3, Math.min(1, f * 1.25));
+      }
     }
+    if (!this.act) d.turn(this.fps || Math.abs(d.v) < 0.4 || !input.locked ? this.camYaw : this.mdir, dt, 18);
     if (!sprint) this.power = Math.min(100, this.power + dt * (this.act?.type === 'sleep' ? 26 : 9)); if (this.winded && this.power > 30) this.winded = false;
     // Phi stays on after one tap, until you let go of the stick, tap again or run out of breath.
     if (pr.dash) { if (this.winded) pop('Thở đã!', d.pos(), 'bad'); else { this.dash = !this.dash; if (this.dash) { this.idleT = -1; sfx.whoosh(); if (this.act?.type === 'sleep') this.endAct(); } } }
     this.idleT = wants ? 0 : Math.min(1, this.idleT + dt); if (this.idleT > 0.6) this.dash = false; el.dash.classList.toggle('go', this.dash || sprint); el.dash.classList.toggle('dim', this.winded);
     d.v += (speed - d.v) * ease(this.air ? (speed ? 1.2 : 4.5) : speed ? 9 : 14, dt);
-    if (d.v > 0.05) { d.x += Math.sin(d.yaw) * d.v * dt; d.z += Math.cos(d.yaw) * d.v * dt; collide(d, 0.3, d.y); d.x = Math.max(LIMIT.x0, Math.min(LIMIT.x1, d.x)); d.z = Math.max(LIMIT.z0, Math.min(LIMIT.z1, d.z)); }
+    if (this.fps) { const h = { x: d.x + Math.sin(d.yaw) * 0.36, z: d.z + Math.cos(d.yaw) * 0.36 }, o = { ...h }; if (collide(h, 0.2, d.y)) { d.x += h.x - o.x; d.z += h.z - o.z; } } // keep the nose out of walls
+    if (Math.abs(d.v) > 0.05) { d.x += Math.sin(this.mdir) * d.v * dt; d.z += Math.cos(this.mdir) * d.v * dt; collide(d, 0.3, d.y); d.x = Math.max(LIMIT.x0, Math.min(LIMIT.x1, d.x)); d.z = Math.max(LIMIT.z0, Math.min(LIMIT.z1, d.z)); }
     this.stepJump(dt, pr.jump);
     const lt = this.trail[this.trail.length - 1]; if (!lt || dist(lt, d) > 0.6) { this.trail.push({ x: d.x, z: d.z }); if (this.trail.length > 400) { this.trail.splice(0, 200); for (const m of this.men) m.trail = Math.max(0, m.trail - 200); } }
-    p.speed = d.v; p.vy = this.vy; if (!this.act) p.mode = this.air ? 'jump' : d.v > 0.35 ? 'move' : 'idle';
+    p.speed = Math.abs(d.v); p.vy = this.vy; p.tilt = this.fps ? this.tilt * 0.8 : 0; if (!this.act) p.mode = this.air ? 'jump' : Math.abs(d.v) > 0.35 ? 'move' : 'idle';
     if (d.v > 4.5 && !this.air && Math.random() < dt * (sprint ? 34 : 9)) this.burst(V(d.x, d.y + 0.05, d.z), '#d9b98c', 1, sprint ? 1.2 : 0.7, sprint ? 0.1 : 0.07, 1, 0.5);
     this.fov += ((sprint ? 9 : 0) - this.fov) * ease(5, dt);
 
@@ -308,7 +325,7 @@ export class Game {
   }
   private poopNow() {
     const d = this.dog; if (this.ammo < 1) { pop('Bụng rỗng, ăn đã!', d.pos(), 'bad'); return; } if (this.carry) return;
-    this.act = { type: 'poop', t: 0, dur: 1.5 }; say(d, pick(L.poop), 1.6);
+    this.act = { type: 'poop', t: 0, dur: this.fps ? 2.1 : 1.5 }; say(d, pick(L.poop), 1.6);
   }
 
   /** One button: whoever is next to you, or yourself. */
@@ -319,18 +336,18 @@ export class Game {
     d.yaw = Math.atan2(to.x - d.x, to.z - d.z); const e = dist(to, d) || 1, w = to instanceof Man ? (to.mode === 'slip' ? 0.8 : 0.62) : 0.78; d.x = to.x + ((d.x - to.x) / e) * w; d.z = to.z + ((d.z - to.z) / e) * w; collide(d, 0.3);
     this.act = { type: to instanceof Man && to.mode !== 'slip' ? 'lick' : 'nuzzle', t: 0, dur: 1.55, to };
     if (to instanceof Man && to.chase > 0) { // begging for mercy: works once in a while
-      if (this.time - to.begged > 25) { to.begged = this.time; this.quit(to); to.wait = 3; say(to, pick(L.mercy)); this.add(90, 'Liếm xin tha!', V(d.x, -0.75, d.z), 'big'); this.gainOai(2); }
+      if (this.time - to.begged > 25) { to.begged = this.time; this.quit(to); to.wait = 3; say(to, pick(L.mercy)); this.add(90, 'Liếm xin tha!', this.fps ? d.pos().setY(0.2) : V(d.x, -0.75, d.z), 'big'); this.gainOai(2); }
       else { this.act = null; say(to, pick(L.noMercy)); return; }
     }
     if (to instanceof Man && to.mode !== 'slip') { to.wait = Math.max(to.wait, 2.6); if (to.mode !== 'sit') { to.go('laugh'); to.after = 1.9; } }
   }
   private licked(to: Man | Dog) {
-    const d = this.dog, low = V(d.x, -0.75, d.z); this.n.lick++; const heart = (n: number) => { sfx.aww(); this.burst(to.pos().setY(to instanceof Man ? 1.4 : 0.9), '#ff6f91', n, 1.3, 0.075, -1.6, 1.1); };
+    const d = this.dog, low = this.fps ? d.pos().setY(0.2) : V(d.x, -0.75, d.z); this.n.lick++; const heart = (n: number) => { sfx.aww(); this.burst(to.pos().setY(to instanceof Man ? 1.4 : 0.9), '#ff6f91', n, 1.3, 0.075, -1.6, 1.1); };
     if (to instanceof Dog) {
       if (to === this.vang) { this.vangPal = 60; this.vangTo = null; say(to, 'Ơ... thế hoà nhé?'); this.add(50, 'Làm hoà với Vàng!', low); } else say(to, to === this.lu ? 'Ấm quá, cảm ơn cháu.' : pick(['Sến quá mày ơi!', 'Thôi, hàng xóm nhìn kìa.', 'Lưỡi mày dài thật.']));
       heart(8); if (to !== this.vang) this.add(10, 'Tình bạn!', low); return;
     }
-    if (this.dirty > 0) { this.dirty = 0; say(to, pick(L.dirty), 2.6); sfx.yelp(); this.add(130, 'Nụ hôn tử thần!', low, 'big'); if (to.mode !== 'sit' && to.mode !== 'slip') { to.go('startle'); to.after = 1; if (to.hold === 'tray') this.dropCakes(to); } this.focus = () => to; this.focusT = 1.6; return; }
+    if (this.dirty > 0) { this.dirty = 0; say(to, pick(L.dirty), 2.6); sfx.yelp(); this.add(130, 'Nụ hôn tử thần!', low, 'big'); if (to.mode !== 'sit' && to.mode !== 'slip') { to.go('startle'); to.after = 1; if (to.hold === 'tray') this.dropCakes(to); } return; }
     if (to.mode === 'slip') { say(to, 'Thôi... đừng liếm mặt...'); this.add(60, 'Cứu hộ bằng lưỡi!', low); heart(6); return; }
     if (this.time - to.licked < 9) { say(to, pick(L.wet)); return; }
     to.licked = this.time; say(to, to.d.lick, 2.6); heart(12);
@@ -393,7 +410,7 @@ export class Game {
     if (m.mode === 'slip') { if (m.t > 2.5) { m.go('idle'); m.wait = 1.4; say(m, pick(L.giveUp)); m.back = true; m.path = []; } return; }
     if (m.mode === 'walk' || m.mode === 'chase') {
       const i = this.poops.findIndex((q) => q.t > 0.8 && q.y < 0.3 && dist(q, m) < 0.46);
-      if (i >= 0) { const q = this.poops.splice(i, 1)[0]; const was = m.chase > 0; m.chase = 0; m.go('slip'); sfx.slip(); say(m, pick(L.slip), 2.2); this.burst(V(q.x, 0.15, q.z), '#7a4a26', 14, 2.4, 0.06); this.n.slip++; this.shake = 0.12; this.focus = () => m; this.focusT = 2.2; this.add(was ? 220 : 160, was ? 'Hạ gục truy binh!' : 'Vồ ếch!', m.pos(), 'big'); this.gainOai(7); if (m.hold === 'tray') this.dropCakes(m); return; }
+      if (i >= 0) { const q = this.poops.splice(i, 1)[0]; const was = m.chase > 0; m.chase = 0; m.go('slip'); sfx.slip(); say(m, pick(L.slip), 2.2); this.burst(V(q.x, 0.15, q.z), '#7a4a26', 14, 2.4, 0.06); this.n.slip++; this.shake = 0.12; this.add(was ? 220 : 160, was ? 'Hạ gục truy binh!' : 'Vồ ếch!', m.pos(), 'big'); this.gainOai(7); if (m.hold === 'tray') this.dropCakes(m); return; }
     }
     if (m.chase > 0) {
       m.chase -= dt; m.toss -= dt; const clear = this.see(m, d);
@@ -454,7 +471,7 @@ export class Game {
     const d = this.dog, p = at(b.s), fx = Math.sin(p.y), fz = Math.cos(p.y), rx = d.x - (p.x + fz * -b.off), rz = d.z - (p.z + fx * b.off), ahead = rx * fx + rz * fz, side = -rx * fz + rz * fx;
     let want = 6.2; const block = ahead > -0.4 && ahead < 5.2 && Math.abs(side) < 1.0 && b.offT === 0 && d.y < 1;
     if (block && !this.cut) {
-      want = ahead < 3 ? 0 : 2.5; if (b.v < 0.8) { b.wait += dt; b.asleep ||= this.act?.type === 'sleep'; if (this.time - b.honked > 1.4) { b.honked = this.time; sfx.honk(); this.focus = () => b; this.focusT = 2.2; say({ pos: () => V(b.x, 2.25, b.z) }, pick(L.driver), 1.6); } if (b.wait > 2.4) { const lat = -(d.x - p.x) * fz + (d.z - p.z) * fx; b.offT = lat > -0.55 ? lat - 1.45 : lat + 1.45; b.offT = Math.max(-2.7, Math.min(0.75, b.offT)); say({ pos: () => V(b.x, 2.25, b.z) }, pick(L.driverPass), 2); } }
+      want = ahead < 3 ? 0 : 2.5; if (b.v < 0.8) { b.wait += dt; b.asleep ||= this.act?.type === 'sleep'; if (this.time - b.honked > 1.4) { b.honked = this.time; sfx.honk(); say({ pos: () => V(b.x, 2.25, b.z) }, pick(L.driver), 1.6); } if (b.wait > 2.4) { const lat = -(d.x - p.x) * fz + (d.z - p.z) * fx; b.offT = lat > -0.55 ? lat - 1.45 : lat + 1.45; b.offT = Math.max(-2.7, Math.min(0.75, b.offT)); say({ pos: () => V(b.x, 2.25, b.z) }, pick(L.driverPass), 2); } }
     } else if (b.offT !== 0) { want = 2.6; if (ahead < -1.6) { b.offT = 0; b.wait = 0; if (b.asleep) { this.n.dodge++; this.add(140, 'Xe phải né!', d.pos(), 'big'); this.gainOai(5); } else this.add(30, 'Chặn xe!', d.pos()); b.asleep = false; } }
     b.v += (want - b.v) * ease(want < b.v ? 6 : 1.8, dt); b.s += b.v * dt; b.off += (b.offT - b.off) * ease(3, dt);
     if (b.s > B) { b.delay = rand(7, 12); return; }
@@ -467,45 +484,75 @@ export class Game {
     if (this.jobDone > 0) { this.jobDone -= dt; if (this.jobDone <= 0 && this.mi < this.missions.length - 1) { this.mi++; const q = this.missions[this.mi]; this.b0 = { ...this.n }; q.start?.(); this.setSky(q.sky); banner(q.title, q.note ?? ''); this.save(); this.venTalk = 0; } return; }
     if (m.id !== 'hen' && m.done()) { this.jobDone = 2.3; sfx.win(); banner('Xong việc!', '+200 điểm'); this.score += 200; }
   }
-  private beginCut() { this.cut = { t: 0, i: -1 }; clearFloats(); el.hud.hidden = true; this.act = null; this.n.met = 1; for (const m of this.men) m.rig.group.visible = false; }
+  private beginCut() { this.cut = { t: 0, i: -1 }; if (!this.fps) cutaway.set(false); clearFloats(); el.hud.hidden = true; this.act = null; this.n.met = 1; for (const m of this.men) m.rig.group.visible = false; }
   private stepCut(dt: number) {
     const c = this.cut!, d = this.dog, v = this.ven, t0 = c.t; c.t += dt; const hit = (t: number) => t0 < t && c.t >= t;
     const S: [number, string, string][] = [[0.1, 'Vện', 'Mực! Mai tao với mày lên phố chơi đi.'], [3, 'Mực', 'Phố có gì ăn?'], [5.2, 'Vện', 'Nghe bảo rác ở phố toàn đùi gà.'], [7.8, 'Vện', 'Ơ... xe ai kia? Có mùi xúc xích...'], [10.2, '', '']];
     for (const [t, who, tx] of S) if (hit(t)) talk(who, tx);
     if (c.t < 10.8) {
       const a = Math.atan2(v.x - d.x, v.z - d.z); d.turn(a, dt, 5); v.turn(a + Math.PI, dt, 5); d.v = 0; d.pose.mode = 'idle'; v.pose.mode = c.t > 7.8 ? 'idle' : 'sit'; const mx = (d.x + v.x) / 2, mz = (d.z + v.z) / 2, sx = Math.cos(a), sz = -Math.sin(a);
-      this.camPos.lerp(V(mx + sx * 3.3, 1.25, mz + sz * 3.3), ease(4, dt)); this.aim.lerp(V(mx, 0.55, mz), ease(6, dt)); if (hit(8.2)) sfx.honk(0.3); if (hit(10.2)) el.fade.style.opacity = '1';
+      if (!this.fps) { this.camPos.lerp(V(mx + sx * 3.3, 1.25, mz + sz * 3.3), ease(4, dt)); this.aim.lerp(V(mx, 0.55, mz), ease(6, dt)); } if (hit(8.2)) sfx.honk(0.3); if (hit(10.2)) el.fade.style.opacity = '1';
     } else {
-      if (hit(10.8)) { el.fade.style.opacity = '0'; d.x = -0.6; d.z = -19; d.yaw = 0; v.x = 0; for (const b of this.bikes) { b.delay = 99; b.mesh.visible = false; } this.thief.visible = true; this.thief.position.set(-0.5, 0, -11); sfx.yelp(); this.camPos.set(1.2, 1.5, -23); }
+      if (hit(10.8)) { el.fade.style.opacity = '0'; d.x = -0.6; d.z = -19; d.yaw = 0; v.x = 0; for (const b of this.bikes) { b.delay = 99; b.mesh.visible = false; } this.thief.visible = true; this.thief.position.set(-0.5, 0, -11); sfx.yelp(); if (!this.fps) this.camPos.set(1.2, 1.5, -23); }
       const s = c.t - 10.8, run = s < 6.2; this.thief.position.z += dt * (5.6 + s * 0.55); this.thief.position.x = -0.5 + Math.sin(s * 1.3) * 0.5; v.x = this.thief.position.x; v.z = this.thief.position.z - 1.02; v.y = 0.88; v.yaw = Math.PI; v.pose.mode = 'idle'; v.rig.group.scale.setScalar(0.78);
       if (hit(11.6)) say(v, 'MỰC ƠIII!', 2.6); if (hit(12.6)) { d.pose.bark = 0.22; sfx.bark(1, 1); sfx.bark(1.1, 1, 0.3); say(d, 'VỆN!!!', 2.2); }
-      if (run) { d.z += dt * 5.9; d.pose.mode = 'move'; d.pose.speed = 5.9; } else d.pose.mode = 'howl'; if (hit(17.2)) { sfx.howl(); } if (hit(18.4)) talk('Mực', 'Chờ tao, Vện. Tao lên phố tìm mày.');
-      const back = run ? 3.6 : 3.0, side = run ? 0.9 : 1.9; this.camPos.lerp(V(d.x + side, run ? 1.35 : 0.75, d.z - (run ? back : -1.6)), ease(run ? 5 : 1.6, dt)); this.aim.lerp(run ? V(d.x * 0.5, 0.8, d.z + 5) : V(d.x, 0.75, d.z), ease(4, dt));
+      if (run) { d.z += dt * 5.9; d.pose.mode = 'move'; d.pose.speed = 5.9; } else d.pose.mode = this.fps ? 'sit' : 'howl'; if (hit(17.2)) { sfx.howl(); } if (hit(18.4)) talk('Mực', 'Chờ tao, Vện. Tao lên phố tìm mày.');
+      const back = run ? 3.6 : 3.0, side = run ? 0.9 : 1.9; if (!this.fps) this.camPos.lerp(V(d.x + side, run ? 1.35 : 0.75, d.z - (run ? back : -1.6)), ease(run ? 5 : 1.6, dt)); this.aim.lerp(run ? V(d.x * 0.5, 0.8, d.z + 5) : V(d.x, 0.75, d.z), ease(4, dt));
       if (hit(21.6)) { talk('', ''); this.thief.visible = false; v.hidden = true; this.finish(); }
     }
-    this.camera.position.copy(this.camPos); this.camera.lookAt(this.aim); this.arrow.visible = false; el.edge.style.display = 'none';
+    this.arrow.visible = false; el.edge.style.display = 'none';
+    if (!this.fps) { this.camera.position.copy(this.camPos); this.camera.lookAt(this.aim); return; }
+    const th = this.thief.position, s = c.t - 10.8; this.fov = s > 0 && s < 6.2 ? 6 : 0; if (hit(10.8)) this.vyaw = 0;
+    const g = s < 0 ? (c.t > 8.5 ? this.toward(0.5, 0.9, -12) : this.toward(v.x, 0.62, v.z)) : s < 6.2 ? this.toward(th.x, 1, th.z) : ([0.09, s > 9 ? -0.12 : -0.5] as [number, number]); this.look(g[0], g[1], s < 0 ? 4 : s < 6.2 ? 9 : 2.2, dt);
   }
   private finish() {
     this.cut = null; this.over = true; for (const m of this.men) m.rig.group.visible = true; this.score += 1000; this.best = Math.max(this.best, this.score); sfx.gong(); this.mi = this.missions.length - 1; this.save();
-    sheet({ title: 'Hết ngày ở xóm', lead: 'Vện bị bọn trộm chó chở lên phố. Hẹn gặp ở map 2: Hẻm Sài Gòn.', rows: this.summary(), buttons: [['Quậy tiếp trong xóm', () => { sheet(null); this.over = false; el.hud.hidden = false; this.setSky(0); this.camYaw = this.dog.yaw; for (const b of this.bikes) b.delay = 5; banner('Tự do quậy', 'Cắm cờ hết xóm'); }], ['Chơi lại từ đầu', () => this.reset()]] });
+    sheet({ title: 'Hết ngày ở xóm', lead: 'Vện bị bọn trộm chó chở lên phố. Hẹn gặp ở map 2: Hẻm Sài Gòn.', rows: this.summary(), buttons: [['Quậy tiếp trong xóm', () => { sheet(null); this.over = false; el.hud.hidden = false; this.setSky(0); this.setView(this.fps); this.camYaw = this.dog.yaw; for (const b of this.bikes) b.delay = 5; banner('Tự do quậy', 'Cắm cờ hết xóm'); }], ['Chơi lại từ đầu', () => this.reset()]] });
   }
 
   // ------------------------------------------------------------------ camera, HUD, meshes
+  setView(fps: boolean, tell = false) {
+    this.fps = fps; this.dog.inside = fps; this.camera.near = fps ? 0.06 : 0.1; this.camera.fov = 0; this.vyaw = this.camYaw; this.vtilt = this.tilt = -0.04; this.lid = 0; el.lids.style.setProperty('--l', '0'); this.camY = this.dog.y; cutaway.set(!fps && this.started);
+    try { localStorage.setItem('doggy.view', fps ? '1' : '3'); } catch { /* ignore */ }
+    if (tell) banner(fps ? 'Mắt con Mực' : 'Sau lưng Mực', fps ? 'Góc nhìn thứ nhất' : 'Camera cố định', 1100);
+  }
+  private setFov(v: number) { if (Math.abs(this.camera.fov - v) > 0.05) { this.camera.fov = v; this.camera.updateProjectionMatrix(); } }
+  /** Put the camera in Mực's head, looking at (yaw, tilt); k = how quickly the gaze gets there. */
+  private look(yaw: number, tilt: number, k: number, dt: number, roll = 0, lean = 0) {
+    const d = this.dog, h = d.rig.bones.head; d.inside = true; h.updateWorldMatrix(true, false);
+    this.eyeOff.lerp(V(0, this.camera.aspect < 1 ? 0.2 : 0.165, 0.02).applyMatrix4(h.matrixWorld).sub(d.rig.group.position).add(V(Math.cos(d.yaw) * lean, 0, -Math.sin(d.yaw) * lean)), ease(lean ? 7 : 13, dt)); // softened, so running does not make you seasick
+    this.vyaw += wrap(yaw - this.vyaw) * ease(k, dt); this.vtilt += (tilt - this.vtilt) * ease(k, dt);
+    const c = this.camera, s = this.shake * 0.45; this.shake *= Math.exp(-9 * dt); this.camPos.set(d.x + this.eyeOff.x, d.y + this.eyeOff.y, d.z + this.eyeOff.z); c.position.copy(this.camPos).add(V(rand(-1, 1) * s, rand(-1, 1) * s, 0));
+    c.lookAt(c.position.x + Math.sin(this.vyaw) * Math.cos(this.vtilt), c.position.y - Math.sin(this.vtilt), c.position.z + Math.cos(this.vyaw) * Math.cos(this.vtilt)); if (roll) c.rotateZ(roll);
+    this.setFov((c.aspect < 1 ? 86 : 60) + this.fov); this.aim.set(d.x, 0.8, d.z);
+  }
+  private toward(x: number, y: number, z: number): [number, number] { const p = this.camPos, e = Math.max(0.15, Math.hypot(x - p.x, z - p.z)); return [Math.atan2(x - p.x, z - p.z), Math.max(-0.8, Math.min(1, -Math.atan2(y - p.y, e)))]; }
+  /** First person: normally straight ahead; during an action he looks at what he is doing. */
+  private stepEye(dt: number) {
+    const d = this.dog, a = this.act; this.camYaw += input.look; this.tilt = Math.max(-1.1, Math.min(1.15, this.tilt + input.lookY)); input.look = input.lookY = 0;
+    if (performance.now() - input.lookAt > 1300 && Math.abs(d.v) > 1) this.tilt += (-0.04 - this.tilt) * ease(1.2, dt);
+    let g: [number, number] = [this.camYaw, this.tilt], k = 26, roll = 0, lid = 0, lean = 0;
+    if (a) {
+      const to = a.to; k = 9; if (['eat', 'beg', 'lick', 'nuzzle'].includes(a.type)) this.camYaw += wrap(d.yaw - this.camYaw) * ease(7, dt);
+      if (a.type === 'eat') g = to && 'kind' in to ? this.toward(to.x, to.y, to.z) : [d.yaw, 0.7];
+      else if (a.type === 'drink') g = [this.camYaw, 0.7];
+      else if ((a.type === 'beg' || a.type === 'lick') && to) g = this.toward(to.x, to instanceof Man ? to.pos().y * 0.86 : 0.8, to.z);
+      else if (a.type === 'nuzzle' && to) g = this.toward(to.x, to instanceof Man ? 0.3 : 0.72, to.z);
+      else if (a.type === 'pee') g = to ? this.toward(to.x, 0.25, to.z) : a.mark ? this.toward(a.mark.x, 0.3, a.mark.z) : [d.yaw + 1.7, 0.6];
+      else if (a.type === 'poop') { if (a.t > 1.1) { const q = this.poops[this.poops.length - 1]; lean = 0.42; g = q ? this.toward(q.x, q.y + 0.1, q.z) : [d.yaw + 2.7, 0.6]; } else { g = [this.camYaw, 0.02]; this.shake = Math.max(this.shake, 0.012); } }
+      else if (a.type === 'groom') g = [d.yaw + 1.75, 0.5];
+      else if (a.type === 'sleep') { lid = a.t < 0.7 ? 1 : 0.66 + Math.sin(a.t * 1.8) * 0.12; k = 14; }
+      else if (a.type === 'hit') { roll = Math.sin(a.t * 30) * 0.12; lid = a.t < 0.12 ? 0.8 : 0; k = 26; }
+    }
+    this.look(g[0], g[1], k, dt, roll, lean); if (Math.abs(lid - this.lid) > 0.01) { this.lid = lid; el.lids.style.setProperty('--l', lid.toFixed(2)); }
+  }
   private stepCam(dt: number) {
-    const d = this.dog; this.camYaw += input.look; this.pitch = Math.max(0.06, Math.min(1.05, this.pitch + input.lookY)); input.look = input.lookY = 0;
-    const free = performance.now() - input.lookAt > 1300; if (free && d.v > 0.8) this.camYaw += Math.sin(wrap(d.yaw - this.camYaw)) * dt * 1.5 * Math.min(1, d.v / 4); if (free && d.v > 1) this.pitch += (0.32 - this.pitch) * ease(0.8, dt);
-    const base = this.camera.aspect < 1 ? 74 : 52, fv = base + this.fov; if (Math.abs(this.camera.fov - fv) > 0.05) { this.camera.fov = fv; this.camera.updateProjectionMatrix(); }
-    this.focusT -= dt; if (this.focusT > 0 && this.focus && free && input.mag === 0) { const q = this.focus(); if (dist(q, d) < 15) this.camYaw += wrap(Math.atan2(q.x - d.x, q.z - d.z) + 0.1 - this.camYaw) * ease(5, dt); }
-    // Swing round to a side view for the licking scenes.
-    const k = this.act?.type; if (free && input.mag === 0 && (k === 'groom' || k === 'lick' || k === 'nuzzle')) { const a = [d.yaw + 1.45, d.yaw - 1.45].map((q) => wrap(q - this.camYaw)), t = k === 'groom' ? wrap(d.yaw + 1.2 + Math.PI - this.camYaw) : Math.abs(a[0]) < Math.abs(a[1]) ? a[0] : a[1]; this.camYaw += t * ease(4.5, dt); }
-    const port = this.camera.aspect < 1, sleep = this.act?.type === 'sleep', want = (port ? 4 : 4.6) - (sleep ? 1 : 0), fx = Math.sin(this.camYaw), fz = Math.cos(this.camYaw), hy = 0.75;
-    // Look over walls instead of squeezing against them.
-    const room = (pt: number) => { const c = Math.cos(pt), q = Math.sin(pt); for (let k = 0.6; k <= want; k += 0.25) if (camBlocked(d.x - fx * k * c, d.z - fz * k * c, hy + q * k + 0.1, d.x, d.z)) return Math.max(0.9, k - 0.3); return want; };
-    let D = 0, P = this.pitch; for (const pt of [this.pitch, 0.6, 0.85, 1.08]) { if (pt < this.pitch) continue; const r = room(pt); if (r > D + 0.4) { D = r; P = pt; } if (r > want * 0.8) break; }
-    this.camP += (P - this.camP) * ease(5, dt); D = Math.min(D, Math.max(room(this.camP), 0.9)); const cp = Math.cos(this.camP), sp = Math.sin(this.camP);
-    this.camD += (D - this.camD) * ease(D < this.camD ? 16 : 3, dt); const lift = (want - this.camD) * 0.28;
-    this.aim.lerp(V(d.x + fx * 0.6, d.y + hy + lift * 0.2, d.z + fz * 0.6), ease(14, dt)); const p = V(d.x - fx * this.camD * cp, Math.max(0.35, d.y + hy + sp * this.camD + lift), d.z - fz * this.camD * cp); this.camPos.lerp(p, ease(14, dt));
-    this.camera.position.copy(this.camPos); if (this.shake > 0.003) { this.camera.position.x += rand(-1, 1) * this.shake; this.camera.position.y += rand(-1, 1) * this.shake; this.shake *= Math.exp(-9 * dt); } this.camera.lookAt(this.aim);
+    if (this.fps) return this.stepEye(dt);
+    // Locked behind Mực: same angle, same distance, always. Nothing moves it but steering; walls in the way are cut open instead (see cutaway).
+    const d = this.dog; this.camYaw += input.look; input.look = input.lookY = 0; this.shake = 0;
+    const fx = Math.sin(this.camYaw), fz = Math.cos(this.camYaw), c = this.camera; this.camY += (d.y - this.camY) * ease(10, dt);
+    c.position.set(d.x - fx * CHASE.back, this.camY + CHASE.up, d.z - fz * CHASE.back); c.lookAt(d.x + fx * CHASE.ahead, this.camY + CHASE.aim, d.z + fz * CHASE.ahead);
+    this.camPos.copy(c.position); this.aim.set(d.x, 0.8, d.z); this.setFov(c.aspect < 1 ? 72 : 52); cutaway.uCam.value.copy(c.position); cutaway.uDog.value.set(d.x, d.y + 0.5, d.z);
   }
   private stepHud(dt: number) {
     if ((this.hintT -= dt) < 0) {
@@ -517,7 +564,7 @@ export class Game {
     const g = this.time - this.barkAt; el.beat.style.opacity = g < 0.95 ? '1' : '0'; if (g < 0.95) el.beatNow.style.setProperty('r', `${Math.max(20, 60 - (g / 0.62) * 22)}px`); if (g > 1.1) this.chain = 0;
     // Goal marker, or an arrow at the screen edge
     const at = this.jobDone > 0 ? null : this.missions[this.mi].at?.() ?? null; this.goal = at; this.arrow.visible = !!at; if (!at) { el.edge.style.display = 'none'; return; }
-    const y = 1.7 + Math.sin(this.time * 4) * 0.16; this.arrow.position.set(at.x, y + 0.3, at.z); this.arrow.rotation.y = this.time * 2; const far = dist(at, this.dog), q = this.arrow.position.clone().project(this.camera), W = innerWidth, H = innerHeight, off = q.z > 1 || Math.abs(q.x) > 0.92 || Math.abs(q.y) > 0.9; this.arrow.scale.setScalar(Math.max(1, Math.min(2.4, far / 11)));
+    const y = 1.7 + Math.sin(this.time * 4) * 0.16; this.arrow.position.set(at.x, y + 0.3, at.z); this.arrow.rotation.y = this.time * 2; const far = dist(at, this.dog), q = this.arrow.position.clone().project(this.camera), W = innerWidth, H = innerHeight, off = q.z > 1 || Math.abs(q.x) > 0.92 || Math.abs(q.y) > 0.9; this.arrow.scale.setScalar(Math.max(this.fps ? 0.6 : 1, Math.min(2.4, far / 11))); if (this.fps && far < 2.4) this.arrow.visible = false;
     const edge = off && far > 3.5; el.edge.style.display = edge ? 'block' : 'none'; if (edge) { let dx = q.x, dy = -q.y; if (q.z > 1) { dx = -dx; dy = 1; } const a = Math.atan2(dy * H, dx * W), rx = W / 2 - 40, ry = H / 2 - (W < H ? 230 : 110), k = Math.min(rx / Math.abs(Math.cos(a) || 1e-6), ry / Math.abs(Math.sin(a) || 1e-6)); el.edge.style.transform = `translate(${W / 2 + Math.cos(a) * k}px,${H / 2 + Math.sin(a) * k}px)`; (el.edge.firstElementChild as HTMLElement).style.transform = `rotate(${a + Math.PI / 2}rad)`; el.edge.querySelector('span')!.textContent = `${Math.round(far)} m`; }
   }
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(); private ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
