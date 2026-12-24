@@ -76,7 +76,7 @@ function repeated(base: THREE.Texture, rx: number, ry: number): THREE.Texture {
 }
 
 function flatMat(map: THREE.Texture, order: number, color = 0xffffff) {
-  return new THREE.MeshStandardMaterial({ map, color, roughness: 1, polygonOffset: true, polygonOffsetFactor: -order, polygonOffsetUnits: -order });
+  return new THREE.MeshLambertMaterial({ map, color, polygonOffset: true, polygonOffsetFactor: -order, polygonOffsetUnits: -order });
 }
 
 function flat(parent: THREE.Object3D, w: number, d: number, x: number, z: number, y: number, mat: THREE.Material, rotY = 0) {
@@ -123,18 +123,18 @@ const pts = (a: PropPoint[], extra: (p: PropPoint) => Partial<Inst> = () => ({})
   a.map((p) => ({ x: p.x, z: p.z, rot: p.rot, ...extra(p) }));
 
 // ------------------------------------------------------------------ buildings
-const awningMats = awningTextures.map((t) => new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, side: THREE.DoubleSide }));
-const darkGlass = new THREE.MeshStandardMaterial({ color: 0x1d2b3a, roughness: 0.1, metalness: 0.4 });
-const doorMat = new THREE.MeshStandardMaterial({ color: 0x4a3123, roughness: 0.8 });
-const stepMat = new THREE.MeshStandardMaterial({ color: 0xa9a59c, roughness: 1 });
-const rollDoorMat = new THREE.MeshStandardMaterial({ color: 0x7d8a92, roughness: 0.6, metalness: 0.3 });
-const tileRoofMats = [0x9a4a36, 0x7a5236, 0x5d6b78].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true }));
+const awningMats = awningTextures.map((t) => new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }));
+const darkGlass = new THREE.MeshLambertMaterial({ color: 0x1d2b3a });
+const doorMat = new THREE.MeshLambertMaterial({ color: 0x4a3123 });
+const stepMat = new THREE.MeshLambertMaterial({ color: 0xa9a59c });
+const rollDoorMat = new THREE.MeshLambertMaterial({ color: 0x7d8a92 });
+const tileRoofMats = [0x9a4a36, 0x7a5236, 0x5d6b78].map((c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
 
-const signMats = new Map<string, THREE.MeshStandardMaterial>();
+const signMats = new Map<string, THREE.MeshLambertMaterial>();
 const signMat = (text: string, tint: number) => {
   const k = `${text}|${tint}`;
   let m = signMats.get(k);
-  if (!m) signMats.set(k, (m = new THREE.MeshStandardMaterial({ map: signTexture(text, tint), roughness: 0.7 })));
+  if (!m) signMats.set(k, (m = new THREE.MeshLambertMaterial({ map: signTexture(text, tint) })));
   return m;
 };
 
@@ -352,13 +352,13 @@ export function buildHub(scene: THREE.Scene): HubHandle {
   }
   const car = carGeometries();
   const paint = ['#c0392b', '#2c3e50', '#e8e6df', '#e1b12c', '#2f9e6a', '#7f8c8d', '#2f7fd0', '#8e44ad'].map((c) => new THREE.Color(c));
-  instanced(world, car.body, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.45 }), pts(L.cars, (p) => ({ color: paint[p.variant % paint.length] })));
-  instanced(world, car.glass, new THREE.MeshStandardMaterial({ color: 0x1b2733, roughness: 0.05, metalness: 0.6 }), pts(L.cars), false);
+  instanced(world, car.body, new THREE.MeshLambertMaterial({ color: 0xffffff }), pts(L.cars, (p) => ({ color: paint[p.variant % paint.length] })));
+  instanced(world, car.glass, new THREE.MeshLambertMaterial({ color: 0x1b2733 }), pts(L.cars), false);
   instanced(world, car.wheels, vertexColorMaterial, pts(L.cars), false);
   instanced(world, car.lights, vertexColorMaterial, pts(L.cars), false);
 
   const bk = bikeGeometries();
-  instanced(world, bk.body, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.4 }), pts(L.bikes, (p) => ({ color: paint[p.variant % paint.length] })));
+  instanced(world, bk.body, new THREE.MeshLambertMaterial({ color: 0xffffff }), pts(L.bikes, (p) => ({ color: paint[p.variant % paint.length] })));
   instanced(world, bk.parts, vertexColorMaterial, pts(L.bikes), false);
 
   const lamp = lampGeometry();
@@ -396,8 +396,8 @@ export function buildHub(scene: THREE.Scene): HubHandle {
     const lidGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.07, 14);
     lidGeo.translate(0, 0.89, 0);
     const canColors = [0x2f6b45, 0x4a5560, 0x3b5f86].map((c) => new THREE.Color(c));
-    instanced(world, bodyGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.2 }), L.trashCans.map((c) => ({ x: c.x, z: c.z, rot: c.rot, color: canColors[c.variant % 3] })));
-    instanced(world, lidGeo, new THREE.MeshStandardMaterial({ color: 0x8b949c, roughness: 0.4, metalness: 0.5 }), L.trashCans.map((c) => ({ x: c.x, z: c.z, rot: c.rot })), false);
+    instanced(world, bodyGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), L.trashCans.map((c) => ({ x: c.x, z: c.z, rot: c.rot, color: canColors[c.variant % 3] })));
+    instanced(world, lidGeo, new THREE.MeshLambertMaterial({ color: 0x8b949c }), L.trashCans.map((c) => ({ x: c.x, z: c.z, rot: c.rot })), false);
   }
   const foodKinds: { geo: THREE.BufferGeometry; color: number }[] = [
     { geo: new THREE.CylinderGeometry(0.15, 0.15, 0.11, 12), color: 0xd18a35 }, // burger
@@ -410,7 +410,7 @@ export function buildHub(scene: THREE.Scene): HubHandle {
   foodKinds.forEach((fk, kind) => {
     const items = L.food.filter((f) => f.kind === kind);
     if (!items.length) return;
-    const mat = new THREE.MeshStandardMaterial({ color: fk.color, emissive: fk.color, emissiveIntensity: 0.35, roughness: 0.7 });
+    const mat = new THREE.MeshLambertMaterial({ color: fk.color, emissive: fk.color, emissiveIntensity: 0.35 });
     const mesh = new THREE.InstancedMesh(fk.geo, mat, items.length);
     mesh.castShadow = false;
     items.forEach((f, i) => {
@@ -526,7 +526,7 @@ export function buildHub(scene: THREE.Scene): HubHandle {
   }
 
   // fences
-  const fenceMats = new Map<number, THREE.MeshStandardMaterial>();
+  const fenceMats = new Map<number, THREE.MeshLambertMaterial>();
   for (const f of L.fences) {
     const len = Math.hypot(f.x1 - f.x0, f.z1 - f.z0);
     if (len < 0.3) continue;
@@ -535,7 +535,7 @@ export function buildHub(scene: THREE.Scene): HubHandle {
     const key = len;
     let m = fenceMats.get(key);
     if (!m) {
-      m = new THREE.MeshStandardMaterial({ map, color: tall ? 0x37603f : 0xffffff, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 });
+      m = new THREE.MeshLambertMaterial({ map, color: tall ? 0x37603f : 0xffffff, alphaTest: 0.5, side: THREE.DoubleSide });
       fenceMats.set(key, m);
     }
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(len, f.h), m);
@@ -604,7 +604,7 @@ export function buildHub(scene: THREE.Scene): HubHandle {
       hubTime = time;
       city.update(dt, time);
       updateFx(dt);
-      for (const m of foodMeshes) (m.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.3 + 0.25 * Math.sin(time * 3);
+      for (const m of foodMeshes) (m.material as THREE.MeshLambertMaterial).emissiveIntensity = 0.3 + 0.25 * Math.sin(time * 3);
       for (const b of beaconPulse) b.scale.setScalar(1 + Math.sin(time * 4) * 0.12);
       for (const r of rings) {
         if (markedPrev.has(HUB_POLES[rings.indexOf(r)].id)) continue;

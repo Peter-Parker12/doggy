@@ -41,9 +41,18 @@ export async function loadCityModel(url: string, onProgress?: (f: number) => voi
     const flat = FLAT_HEIGHT[mesh.name];
     // The two street meshes share one material: give each its own so that each gets its own depth offset.
     if (flat && !Array.isArray(mesh.material)) mesh.material = mesh.material.clone();
+    // The glTF loader makes PBR (Standard) materials; the city uses cheaper diffuse-only ones, as everything else does.
+    const lambert = (m: THREE.Material): THREE.Material => {
+      const sm = m as THREE.MeshStandardMaterial;
+      if (!(sm as { isMeshStandardMaterial?: boolean }).isMeshStandardMaterial) return m;
+      const l = new THREE.MeshLambertMaterial({ color: sm.color, map: sm.map, side: sm.side, transparent: sm.transparent, opacity: sm.opacity, vertexColors: sm.vertexColors, alphaTest: sm.alphaTest, name: sm.name });
+      sm.dispose();
+      return l;
+    };
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(lambert) : lambert(mesh.material);
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     for (const m of mats) {
-      const sm = m as THREE.MeshStandardMaterial;
+      const sm = m as THREE.MeshLambertMaterial;
       if (sm.map) sm.map.anisotropy = 4;
     }
     if (flat) {

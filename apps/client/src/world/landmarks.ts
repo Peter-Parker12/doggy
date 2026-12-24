@@ -23,7 +23,7 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
   }
   return t;
 }
-const mat = (color: number, rough = 0.85, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+const mat = (color: number, _rough = 0.85, _metal = 0) => new THREE.MeshLambertMaterial({ color });
 
 const flagTex = canvasTex(96, 64, (g) => {
   g.fillStyle = '#da251d';
@@ -90,14 +90,13 @@ function benThanh(g: THREE.Group, l: Fp) {
 }
 
 function cathedral(g: THREE.Group, l: Fp) {
-  const brick = new THREE.MeshStandardMaterial({
+  const brick = new THREE.MeshLambertMaterial({
     map: canvasTex(64, 64, (c) => {
       c.fillStyle = '#b3493a';
       c.fillRect(0, 0, 64, 64);
       c.strokeStyle = 'rgba(255,230,210,0.3)';
       for (let y = 0; y < 64; y += 8) { c.beginPath(); c.moveTo(0, y); c.lineTo(64, y); c.stroke(); }
     }, [6, 6]),
-    roughness: 0.9,
   });
   const dark = mat(0x6e2a22);
   // nave runs north-south; the twin towers are on the south face (+z)
@@ -127,7 +126,7 @@ function cathedral(g: THREE.Group, l: Fp) {
 }
 
 function bitexco(g: THREE.Group, l: Fp) {
-  const glass = new THREE.MeshStandardMaterial({ map: windows(6, 14, '#5d86a8', '#ffe8a8'), roughness: 0.2, metalness: 0.5 });
+  const glass = new THREE.MeshLambertMaterial({ map: windows(6, 14, '#5d86a8', '#ffe8a8') });
   glass.map!.repeat.set(1, 4);
   glass.map!.wrapS = glass.map!.wrapT = THREE.RepeatWrapping;
   // tapering lotus-bud tower
@@ -147,7 +146,7 @@ function bitexco(g: THREE.Group, l: Fp) {
 }
 
 function glassTower(g: THREE.Group, l: Fp) {
-  const glass = new THREE.MeshStandardMaterial({ map: windows(6, 20, ['#4a6a8a', '#5a7a68', '#7a6a8a'][(l.tint ?? 0) % 3], '#fff0b8'), roughness: 0.15, metalness: 0.6 });
+  const glass = new THREE.MeshLambertMaterial({ map: windows(6, 20, ['#4a6a8a', '#5a7a68', '#7a6a8a'][(l.tint ?? 0) % 3], '#fff0b8') });
   glass.map!.wrapS = glass.map!.wrapT = THREE.RepeatWrapping;
   glass.map!.repeat.set(1, Math.max(2, l.height / 20));
   const w0 = Math.min(l.hx, l.hz) * 2;

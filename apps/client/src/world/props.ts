@@ -35,7 +35,7 @@ const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
 const cyl = (rt: number, rb: number, h: number, seg = 10) => new THREE.CylinderGeometry(rt, rb, h, seg);
 const ico = (r: number, detail = 1) => new THREE.IcosahedronGeometry(r, detail);
 
-export const vertexColorMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true });
+export const vertexColorMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 
 export function treeGeometry(variant: number): THREE.BufferGeometry {
   const bark = '#6b4a2e';
@@ -154,8 +154,8 @@ export function crateGeometry(): THREE.BufferGeometry {
 
 export function buildFountain(): THREE.Group {
   const g = new THREE.Group();
-  const stone = new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.9 });
-  const water = new THREE.MeshStandardMaterial({ color: 0x4aa3d6, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.88, emissive: 0x0b3a5c, emissiveIntensity: 0.5 });
+  const stone = new THREE.MeshLambertMaterial({ color: 0xb8b2a6 });
+  const water = new THREE.MeshLambertMaterial({ color: 0x4aa3d6, transparent: true, opacity: 0.88, emissive: 0x0b3a5c, emissiveIntensity: 0.5 });
   const basin = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.8, 0.8, 28), stone);
   basin.position.y = 0.4;
   const rim = new THREE.Mesh(new THREE.TorusGeometry(2.62, 0.16, 8, 28), stone);
@@ -174,7 +174,7 @@ export function buildFountain(): THREE.Group {
   bowlWater.position.y = 2.48;
   const jet = new THREE.Mesh(
     new THREE.CylinderGeometry(0.05, 0.12, 1.4, 8),
-    new THREE.MeshStandardMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.55, emissive: 0x6fc0ee, emissiveIntensity: 0.4 }),
+    new THREE.MeshLambertMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.55, emissive: 0x6fc0ee, emissiveIntensity: 0.4 }),
   );
   jet.position.y = 3.2;
   jet.name = 'fountain-jet';
@@ -188,8 +188,8 @@ export function buildFountain(): THREE.Group {
 
 export function buildStatue(): THREE.Group {
   const g = new THREE.Group();
-  const stone = new THREE.MeshStandardMaterial({ color: 0x9a968c, roughness: 0.95 });
-  const bone = new THREE.MeshStandardMaterial({ color: 0xf1e7cf, roughness: 0.7 });
+  const stone = new THREE.MeshLambertMaterial({ color: 0x9a968c });
+  const bone = new THREE.MeshLambertMaterial({ color: 0xf1e7cf });
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.0, 3.6), stone);
   plinth.position.y = 0.5;
   const step = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.3, 4.2), stone);
@@ -214,10 +214,10 @@ export function buildStatue(): THREE.Group {
 
 export function buildStall(variant: number): THREE.Group {
   const g = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: 0x8a6240, roughness: 0.9 });
+  const wood = new THREE.MeshLambertMaterial({ color: 0x8a6240 });
   const counter = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.0, 1.8), wood);
   counter.position.y = 0.5;
-  const canopyMat = new THREE.MeshStandardMaterial({ map: awningTextures[variant % awningTextures.length], roughness: 0.95, side: THREE.DoubleSide });
+  const canopyMat = new THREE.MeshLambertMaterial({ map: awningTextures[variant % awningTextures.length], side: THREE.DoubleSide });
   const canopy = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.08, 2.8), canopyMat);
   canopy.position.set(0, 2.6, -0.2);
   canopy.rotation.x = 0.12;
@@ -231,7 +231,7 @@ export function buildStall(variant: number): THREE.Group {
   for (let i = 0; i < 6; i++) {
     const item = new THREE.Mesh(
       new THREE.BoxGeometry(0.4, 0.22 + (i % 3) * 0.08, 0.4),
-      new THREE.MeshStandardMaterial({ color: goodsColors[(i + variant) % goodsColors.length], roughness: 0.8 }),
+      new THREE.MeshLambertMaterial({ color: goodsColors[(i + variant) % goodsColors.length] }),
     );
     item.position.set(-1.4 + i * 0.56, 1.14, 0.1);
     g.add(item);
@@ -246,8 +246,8 @@ export function buildStall(variant: number): THREE.Group {
 
 export function buildHurdle(): THREE.Group {
   const g = new THREE.Group();
-  const white = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6 });
-  const red = new THREE.MeshStandardMaterial({ color: 0xd64545, roughness: 0.6 });
+  const white = new THREE.MeshLambertMaterial({ color: 0xf2f2f2 });
+  const red = new THREE.MeshLambertMaterial({ color: 0xd64545 });
   for (const x of [-0.85, 0.85]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 8), white);
     post.position.set(x, 0.3, 0);
@@ -265,7 +265,7 @@ export function buildTunnel(): THREE.Mesh {
   const geo = new THREE.CylinderGeometry(1.0, 1.0, 5, 16, 1, true, 0, Math.PI);
   geo.rotateZ(Math.PI / 2);
   geo.rotateY(Math.PI / 2);
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x2f7fd6, roughness: 0.6, side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x2f7fd6, side: THREE.DoubleSide }));
   m.castShadow = true;
   return m;
 }

@@ -4,8 +4,8 @@ import type { DogView } from './dogMesh';
 
 const PAINT = ['#c0392b', '#2c3e50', '#e8e6df', '#e1b12c', '#2f9e6a', '#7f8c8d', '#2f7fd0', '#8e44ad'];
 let geo: ReturnType<typeof carGeometries> | null = null;
-const glassMat = new THREE.MeshStandardMaterial({ color: 0x1b2733, roughness: 0.05, metalness: 0.6 });
-const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+const glassMat = new THREE.MeshLambertMaterial({ color: 0x1b2733 });
+const plain = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 /** A moving car. Returned as a DogView so remotes can share the same bookkeeping (label etc. are inert). */
 export function createCarMesh(variant: number): DogView {
@@ -13,7 +13,7 @@ export function createCarMesh(variant: number): DogView {
   const group = new THREE.Group();
   const model = new THREE.Group();
   group.add(model);
-  const paint = new THREE.MeshStandardMaterial({ color: new THREE.Color(PAINT[variant % PAINT.length]), vertexColors: true, roughness: 0.35, metalness: 0.45 });
+  const paint = new THREE.MeshLambertMaterial({ color: new THREE.Color(PAINT[variant % PAINT.length]), vertexColors: true });
   for (const [g, m] of [[geo.body, paint], [geo.glass, glassMat], [geo.wheels, plain], [geo.lights, plain]] as const) {
     const mesh = new THREE.Mesh(g, m);
     mesh.castShadow = true;
@@ -37,19 +37,19 @@ export function createBikeMesh(variant: number): DogView {
   bikeGeo ??= bikeGeometries();
   const view = createCarMesh(0);
   view.model.clear();
-  const paint = new THREE.MeshStandardMaterial({ color: new THREE.Color(PAINT[variant % PAINT.length]), roughness: 0.4, metalness: 0.4 });
+  const paint = new THREE.MeshLambertMaterial({ color: new THREE.Color(PAINT[variant % PAINT.length]) });
   for (const [g, m] of [[bikeGeo.body, paint], [bikeGeo.parts, plain]] as const) {
     const mesh = new THREE.Mesh(g, m);
     mesh.castShadow = true;
     view.model.add(mesh);
   }
   const rider = (z: number, k: number) => {
-    const shirt = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(((variant * 53 + k * 29) % 360) / 360, 0.5, 0.5), roughness: 0.9 });
+    const shirt = new THREE.MeshLambertMaterial({ color: new THREE.Color().setHSL(((variant * 53 + k * 29) % 360) / 360, 0.5, 0.5) });
     const torso = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.6, 0.24), shirt);
     torso.position.set(0, 1.25, z);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), new THREE.MeshStandardMaterial({ color: HELMETS[(variant + k) % HELMETS.length], roughness: 0.4 }));
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), new THREE.MeshLambertMaterial({ color: HELMETS[(variant + k) % HELMETS.length] }));
     head.position.set(0, 1.75, z + 0.03);
-    const legs = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.3, 0.5), new THREE.MeshStandardMaterial({ color: 0x3a4152, roughness: 0.9 }));
+    const legs = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.3, 0.5), new THREE.MeshLambertMaterial({ color: 0x3a4152 }));
     legs.position.set(0, 0.85, z + 0.12);
     for (const m of [torso, head, legs]) { m.castShadow = true; view.model.add(m); }
     void SKINS;
