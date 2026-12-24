@@ -170,8 +170,8 @@ export function facadeTexture(style: BuildingStyle, tint: number): THREE.Texture
   return t;
 }
 
-const matCache = new Map<string, THREE.MeshStandardMaterial>();
-export function facadeMaterial(style: BuildingStyle, tint: number, faceW: number, floors: number): THREE.MeshStandardMaterial {
+const matCache = new Map<string, THREE.MeshLambertMaterial>();
+export function facadeMaterial(style: BuildingStyle, tint: number, faceW: number, floors: number): THREE.MeshLambertMaterial {
   const rx = Math.max(1, Math.round(faceW / 6));
   const ry = Math.max(1, Math.round(floors / 2));
   const key = `${style}|${tint}|${rx}|${ry}`;
@@ -180,19 +180,19 @@ export function facadeMaterial(style: BuildingStyle, tint: number, faceW: number
     const t = facadeTexture(style, tint).clone();
     t.needsUpdate = true;
     t.repeat.set(rx, ry);
-    m = new THREE.MeshStandardMaterial({ map: t, roughness: style === 'glass' ? 0.25 : 0.92, metalness: style === 'glass' ? 0.35 : 0 });
+    // Lambert (diffuse only) is much cheaper per pixel than Standard (PBR), and thousands of facades never needed shine.
+    m = new THREE.MeshLambertMaterial({ map: t });
     matCache.set(key, m);
   }
   return m;
 }
 
-export const roofMaterial = new THREE.MeshStandardMaterial({
+export const roofMaterial = new THREE.MeshLambertMaterial({
   map: tex(64, 64, (g, w, h) => {
     g.fillStyle = '#5d6064';
     g.fillRect(0, 0, w, h);
     speckle(g, w, h, 500, 0.12, 0.12);
   }),
-  roughness: 1,
 });
 
 export function roadTexture(kind: 'avenue' | 'street', horizontal: boolean): THREE.Texture {

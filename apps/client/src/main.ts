@@ -34,7 +34,7 @@ const SERVER_URL =
   (import.meta.env.DEV ? 'ws://localhost:2567' : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
 
 // ---------- renderer / scene ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: devicePixelRatio < 2, powerPreference: 'high-performance' }); // high-DPI screens are sharp enough without MSAA
 // ?stats shows fps, draw calls and triangles (for finding what makes the game slow)
 const statsEl = new URLSearchParams(location.search).has('stats') ? document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;left:8px;bottom:8px;z-index:99;font:12px monospace;color:#fff;background:rgba(0,0,0,.6);padding:4px 8px;border-radius:4px;pointer-events:none' })) : null;
 let statsFrames = 0;
