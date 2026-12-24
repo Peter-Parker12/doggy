@@ -251,7 +251,7 @@ export class Game {
     if (!this.air) { if (g < d.y - 0.3) { this.air = true; this.vy = 0; } else d.y += (g - d.y) * ease(14, dt); return; }
     this.vy -= 14 * dt; d.y += this.vy * dt; if (wallAt(d.x, d.z)) this.overWall = true;
     if (this.hopCd <= 0) {
-      const m = this.men.find((q) => dist(q, d) < 0.6 && d.y > (q.mode === 'sit' ? 1.2 : 1.45) * (q.d.look.scale ?? 1)), b = this.bikes.find((q) => q.mesh.visible && dist(q, d) < 0.9 && d.y > 0.9);
+      const m = this.men.find((q) => dist(q, d) < 0.95 && d.y > (q.mode === 'sit' ? 1.2 : 1.45) * (q.d.look.scale ?? 1)), b = this.bikes.find((q) => q.mesh.visible && dist(q, d) < 1.2 && d.y > 0.9);
       if (m) { this.hopCd = 1.5; this.add(100, `Bay qua đầu\n${m.d.name}!`, d.pos(), 'big'); this.gainOai(4); if (m.chase <= 0 && m.mode !== 'sit' && m.mode !== 'slip') { m.go('startle'); m.after = 0.9; } say(m, pick(L.startle)); }
       else if (b) { this.hopCd = 1.5; this.add(80, 'Nhảy qua xe!', d.pos(), 'big'); this.gainOai(3); sfx.honk(0.6); }
     }
