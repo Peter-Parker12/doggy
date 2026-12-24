@@ -1,8 +1,8 @@
 import type { Rig } from './rig';
 
-export type DogMode = 'idle' | 'move' | 'eat' | 'pee' | 'poop' | 'sleep' | 'beg' | 'sit' | 'hit' | 'howl' | 'drink';
-export interface DogPose { mode: DogMode; t: number; phase: number; speed: number; bark: number; look: number; happy: number }
-export const newPose = (): DogPose => ({ mode: 'idle', t: 0, phase: 0, speed: 0, bark: 0, look: 0, happy: 1 });
+export type DogMode = 'idle' | 'move' | 'eat' | 'pee' | 'poop' | 'sleep' | 'beg' | 'sit' | 'hit' | 'howl' | 'drink' | 'jump';
+export interface DogPose { mode: DogMode; t: number; phase: number; speed: number; bark: number; look: number; happy: number; vy: number; land: number }
+export const newPose = (): DogPose => ({ mode: 'idle', t: 0, phase: 0, speed: 0, bark: 0, look: 0, happy: 1, vy: 0, land: 0 });
 
 export function poseDog(r: Rig, p: DogPose, dt: number) {
   p.t += dt; const t = p.t, s = Math.sin; let y = 0, k = 16;
@@ -12,12 +12,17 @@ export function poseDog(r: Rig, p: DogPose, dt: number) {
   for (const n of ['FL', 'FR', 'BL', 'BR']) { r.set(n); r.set(n + '2'); }
   if (p.mode === 'idle') { r.set('body', s(t * 2) * 0.012); r.set('neck', s(t * 2) * 0.03); }
   if (p.mode === 'move') {
-    k = 45; const run = Math.min(1, Math.max(0, (p.speed - 2.8) / 2)); p.phase += dt * (5.5 + p.speed * 2.15); const a = p.phase, A = 0.5 + run * 0.5;
+    k = 45; const run = Math.min(1, Math.max(0, (p.speed - 2.8) / 2)), gal = Math.min(1, Math.max(0, (p.speed - 6) / 2)); p.phase += dt * (5.5 + p.speed * (2.15 - gal * 0.25)); const a = p.phase, A = 0.5 + run * 0.5 + gal * 0.3;
     const g = run > 0.5 ? { FL: 0, FR: 0.5, BL: Math.PI, BR: Math.PI + 0.5 } : { FL: 0, BR: 0, FR: Math.PI, BL: Math.PI };
     for (const [n, o] of Object.entries(g)) { r.set(n, s(a + o) * A); r.set(n + '2', (n[0] === 'F' ? -1 : 1) * Math.max(0, Math.cos(a + o)) * -0.7 * (n[0] === 'F' ? -1 : 1)); }
-    r.set('body', run * s(a) * 0.13); y = Math.abs(s(a)) * (0.02 + run * 0.06); r.set('neck', 0.12 * run - run * s(a) * 0.1); r.set('jaw', run * 0.45);
+    r.set('body', run * s(a) * (0.13 + gal * 0.14)); y = Math.abs(s(a)) * (0.02 + run * 0.06 + gal * 0.06) - gal * 0.04; r.set('neck', 0.12 * run - run * s(a) * 0.1); r.set('jaw', run * 0.45);
     r.set('earL', -0.5 * run + s(a) * 0.15, 0, 0); r.set('earR', -0.7 * run + s(a) * 0.2, 0, 0); r.set('tail', -0.4 * run, wag, wag);
   }
+  if (p.mode === 'jump') { // stretched on the way up, reaching for the ground on the way down
+    k = 20; const u = Math.max(-1, Math.min(1, p.vy / 5)); r.set('body', -0.45 * u); r.set('neck', 0.25 * u); r.set('jaw', 0.5); for (const n of ['FL', 'FR']) { r.set(n, u > 0 ? -1.25 : -0.55); r.set(n + '2', u > 0 ? 0.5 : 0); } for (const n of ['BL', 'BR']) { r.set(n, u > 0 ? 1.15 : -0.2); r.set(n + '2', u > 0 ? 0.35 : 0.7); }
+    r.set('earL', 0.5 * u, 0, 0.5); r.set('earR', 0.5 * u, 0, -0.5); r.set('tail', -0.9 * u);
+  }
+  if (p.land > 0) { p.land -= dt; y -= 0.1; k = 30; }
   if (p.mode === 'eat' || p.mode === 'drink') { r.set('body', 0.2); y = -0.04; r.set('neck', 1.05 + s(t * 14) * 0.07); r.set('head', 0.1); r.set('jaw', 0.25 + s(t * 14) * 0.3); r.set('FL', -0.35); r.set('FR', -0.35); }
   if (p.mode === 'pee') { r.set('BL', 0.25, 0, 1.25); r.set('BL2', -0.7); r.set('body', -0.04, 0, -0.14); r.set('neck', -0.25); r.set('head', -0.15, -0.5, 0.12); r.set('BR', 0, 0, 0.14); r.set('tail', -0.9); }
   if (p.mode === 'poop') { const q = s(t * 38) * 0.02; y = -0.12 + q * 0.3; r.set('body', -0.5, q); r.set('neck', 0.25); r.set('head', 0.12, p.look, q * 3); for (const n of ['BL', 'BR']) { r.set(n, -0.55); r.set(n + '2', 1.25); } r.set('FL', 0.45); r.set('FR', 0.45); r.set('tail', -1.3); r.set('earL', -0.6, 0, 0.3); r.set('earR', -0.6, 0, -0.3); }

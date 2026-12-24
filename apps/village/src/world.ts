@@ -7,7 +7,7 @@ import { Batch, makeMaterials, rnd, rr } from './build';
  * communal house, well, brick lanes, soy-sauce jars. x = east, z = south, metres.
  */
 export interface Box { x0: number; z0: number; x1: number; z1: number; h: number }
-export interface Round { x: number; z: number; r: number }
+export interface Round { x: number; z: number; r: number; h?: number }
 export interface Mark { x: number; z: number; r: number; name: string; pts: number; mine: boolean; say?: string }
 export const boxes: Box[] = [];
 /** Roof overhangs: the camera must stay out, characters may walk under. */
@@ -59,7 +59,7 @@ function wall(b: Batch, x0: number, z0: number, x1: number, z1: number, h = 1.9)
     b.box(cx + (long ? o : 0), 0, cz + (long ? 0 : o), long ? s : 0.42, H, long ? 0.42 : s, i % 2 ? LAT : LAT2, { tex: 'stone', jit: 0.02 });
     b.box(cx + (long ? o : 0), H, cz + (long ? 0 : o), long ? s : 0.58, 0.12, long ? 0.58 : s, '#a85f3f', { tex: 'tile' });
   }
-  solid(cx, cz, long ? w : 0.42, long ? 0.42 : d, h);
+  solid(cx, cz, long ? w : 0.42, long ? 0.42 : d, h + 0.12);
 }
 
 function house(b: Batch, cx: number, cz: number, w: number, d: number, front: 1 | -1) {
@@ -83,7 +83,7 @@ function house(b: Batch, cx: number, cz: number, w: number, d: number, front: 1 
 
 const jar = (b: Batch, x: number, z: number, s = 1) => {
   b.cyl(x, 0, z, 0.24 * s, 0.4 * s, 0.4 * s, 9, '#7a4a33').cyl(x, 0.4 * s, z, 0.4 * s, 0.26 * s, 0.32 * s, 9, '#8b5539').cyl(x, 0.72 * s, z, 0.34 * s, 0.05, 0.22 * s, 9, '#5c4335');
-  rounds.push({ x, z, r: 0.4 * s });
+  rounds.push({ x, z, r: 0.4 * s, h: 0.8 * s });
 };
 const palm = (b: Batch, x: number, z: number, h = 7) => {
   b.cyl(x, 0, z, 0.15, 0.1, h, 6, '#a79c84').cyl(x, h, z, 0.12, 0.1, 0.7, 6, '#7da04a');
@@ -198,7 +198,7 @@ export function buildWorld(scene: THREE.Scene) {
   for (let i = 0; i < 13; i++) { const a = i * 2.4, r = i ? rr(2, 4.6) : 0; b.ball(bx + Math.cos(a) * r, rr(5.6, 7.6), bz + Math.sin(a) * r, rr(2.2, 3), rr(1.4, 2), rr(2.2, 3), i % 3 ? '#4f7d34' : '#679344', { jit: 0.03, ry: a }); }
   rounds.push({ x: bx, z: bz, r: 1.75 }); mark(bx, bz, 3, 'gốc đa', 50, 'Cụ đa mấy trăm tuổi rung rinh');
   b.box(5.9, 0, 43.4, 1.5, 0.62, 0.7, '#8f5b36').box(5.9, 0.62, 43.4, 1.7, 0.06, 0.9, '#a76d42').cyl(5.6, 0.68, 43.3, 0.12, 0.1, 0.24, 8, '#e9e2cf').cyl(6.15, 0.68, 43.5, 0.05, 0.05, 0.1, 6, '#cfe6b0').cyl(6.35, 0.68, 43.3, 0.05, 0.05, 0.1, 6, '#cfe6b0');
-  solid(5.9, 43.4, 1.7, 0.9, 1); for (const x of [4.9, 6.9]) b.box(x, 0, 44.4, 0.42, 0.3, 0.42, '#d5402b');
+  solid(5.9, 43.4, 1.7, 0.9, 0.68); for (const x of [4.9, 6.9]) b.box(x, 0, 44.4, 0.42, 0.3, 0.42, '#d5402b');
 
   // Mực's home (SW, gate on the lane)
   compound(b, -25, 9, -3, 28, 'E', 18); house(b, -14, 12.4, 15, 5.4, 1); hay(b, HAY.x, HAY.z);
@@ -218,28 +218,28 @@ export function buildWorld(scene: THREE.Scene) {
   compound(b, 25.5, 9, 48, 32, 'N', 37); house(b, 37, 28, 14, 5.4, -1); hay(b, 29, 14); palm(b, 45, 12, 7.5); palm(b, 28, 29, 6);
   // Headman: today is the feast (NW)
   compound(b, -25, -25, -3, -1, 'E', -12); house(b, -14, -20.6, 16, 5.6, 1); palm(b, -5, -4, 7); palm(b, -23, -4, 8); palm(b, -20.5, -4.5, 6.6);
-  b.box(FEAST.x, 0, FEAST.z, 3.2, 0.42, 1.8, '#8f5b36').box(FEAST.x, 0.42, FEAST.z, 3.4, 0.05, 2, '#c43a26'); solid(FEAST.x, FEAST.z, 3.2, 1.8, 1);
+  b.box(FEAST.x, 0, FEAST.z, 3.2, 0.42, 1.8, '#8f5b36').box(FEAST.x, 0.42, FEAST.z, 3.4, 0.05, 2, '#c43a26'); solid(FEAST.x, FEAST.z, 3.2, 1.8, 0.47);
   b.cyl(FEAST.x, 0.47, FEAST.z, 0.66, 0.7, 0.05, 16, '#d8b15a');
   [['#e8e0d0', '#5f9a3e'], ['#e8e0d0', '#d97b2d'], ['#e8e0d0', '#f3efe2'], ['#e8e0d0', '#b9402c'], ['#e8e0d0', '#e8c04a']].forEach(([a, c], i) => { const q = i * 1.257; b.cyl(FEAST.x + Math.cos(q) * 0.42, 0.52, FEAST.z + Math.sin(q) * 0.42, 0.1, 0.17, 0.08, 9, a).ball(FEAST.x + Math.cos(q) * 0.42, 0.61, FEAST.z + Math.sin(q) * 0.42, 0.13, 0.07, 0.13, c, { det: 0 }); });
   // Red tarpaulin over the yard, the sign of any country party
   for (const [x, z] of [[-18, -14], [-8, -14], [-18, -4.5], [-8, -4.5]]) b.bar([x, 0, z], [x, 3.1, z], 0.05, '#cfd3d6');
   for (let i = 0; i < 10; i++) { const x = -18 + i, V3 = (X: number, Y: number, Z: number) => new THREE.Vector3(X, Y, Z), c = i % 2 ? '#d5402b' : '#f2c23c'; b.quad(V3(x, 3.1, -14), V3(x, 3.6, -9.2), V3(x + 1, 3.6, -9.2), V3(x + 1, 3.1, -14), c).quad(V3(x, 3.6, -9.2), V3(x, 3.1, -4.5), V3(x + 1, 3.1, -4.5), V3(x + 1, 3.6, -9.2), c); }
   for (const [x, z] of [[-10.4, -9], [-15.6, -9], [-13, -6.9], [-13, -11.2]]) b.box(x, 0, z, 0.44, 0.34, 0.44, '#2f6fae');
-  b.at(-6.2, 0, -8.6, 0.5); motorbike(b, '#2b2e35'); b.origin(); solid(-6.2, -8.6, 0.9, 1.6, 1); mark(-6.2, -8.6, 1.5, 'xe SH con rể trưởng thôn', 150, 'Xe trăm triệu chứ ít gì!');
+  b.at(-6.2, 0, -8.6, 0.5); motorbike(b, '#2b2e35'); b.origin(); solid(-6.2, -8.6, 0.9, 1.6, 0.76); mark(-6.2, -8.6, 1.5, 'xe SH con rể trưởng thôn', 150, 'Xe trăm triệu chứ ít gì!');
   // North-west yard
   compound(b, -48, -25, -26.5, -1, 'S', -37); house(b, -37, -20.6, 14, 5.4, 1); banana(b, -30, -5); hay(b, -44, -8); palm(b, -28.5, -22, 7);
 
   // Well square and shop (NE, open to the lane)
   b.floor(2.6, -25, 24, 1.8, 0.012, '#c08a64', 'brick'); wall(b, 24, -25, 24, 1.6); wall(b, 3, -25.2, 24, -25.2);
   b.cyl(9, 0, -9, 1.25, 1.2, 0.72, 14, LAT, { tex: 'stone' }).cyl(9, 0.72, -9, 1.32, 1.32, 0.1, 14, '#d5b08c').cyl(9, 0.825, -9, 1, 1, 0.01, 14, '#2f5560'); b.cyl(9, 0.004, -9, 2.6, 2.6, 0.03, 18, '#a97a58');
-  rounds.push({ x: 9, z: -9, r: 1.3 }); mark(9, -9, 2.2, 'giếng làng', 40, 'Từ nay nước giếng có vị mới');
+  rounds.push({ x: 9, z: -9, r: 1.3, h: 0.83 }); mark(9, -9, 2.2, 'giếng làng', 40, 'Từ nay nước giếng có vị mới');
   b.bar([10.9, 0, -8], [10.9, 0.0, -8], 0.1, WOOD).cyl(10.6, 0, -10.6, 0.17, 0.21, 0.3, 9, '#9da7ad');
   house(b, 16, -20.8, 13, 5.4, 1);
-  b.box(16, 0, -16.6, 5.4, 0.75, 0.9, '#3d7f9e').box(16, 0.75, -16.6, 5.6, 0.07, 1.1, '#e9dfc4'); solid(16, -16.6, 5.4, 0.9, 1.1);
+  b.box(16, 0, -16.6, 5.4, 0.75, 0.9, '#3d7f9e').box(16, 0.75, -16.6, 5.6, 0.07, 1.1, '#e9dfc4'); solid(16, -16.6, 5.4, 0.9, 0.82);
   for (let i = 0; i < 14; i++) b.box(13.7 + (i % 7) * 0.76, 0.82, -16.8 + Math.floor(i / 7) * 0.4, 0.28, rr(0.2, 0.42), 0.22, ['#d5402b', '#f2b92c', '#2f7d4f', '#ee8fae', '#3d6fa5'][i % 5]);
   for (let i = 0; i < 6; i++) { const x = 13.2 + i * 0.95; b.quad(new THREE.Vector3(x, 2.5, -17.8), new THREE.Vector3(x, 2.0, -15.6), new THREE.Vector3(x + 0.95, 2.0, -15.6), new THREE.Vector3(x + 0.95, 2.5, -17.8), i % 2 ? '#f3efe2' : '#2f7d4f'); }
   for (const x of [13.3, 18.8]) b.bar([x, 0, -15.7], [x, 2.05, -15.7], 0.04, '#8d9296');
-  b.at(6, 0, -2.6, 1.2); motorbike(b, '#a5231c'); b.origin(); solid(6, -2.6, 1.6, 1, 1); mark(6, -2.6, 1.6, 'xe Dream', 80, 'Dream Thái, tè cho thơm');
+  b.at(6, 0, -2.6, 1.2); motorbike(b, '#a5231c'); b.origin(); solid(6, -2.6, 1.6, 1, 0.76); mark(6, -2.6, 1.6, 'xe Dream', 80, 'Dream Thái, tè cho thơm');
   // Bicycle by the well
   for (const x of [5.2, 6.2]) { b.geo(new THREE.TorusGeometry(0.32, 0.025, 5, 14), '#25282c', new THREE.Matrix4().makeTranslation(x, 0.34, -12)); } b.bar([5.2, 0.34, -12], [5.6, 0.75, -12], 0.02, '#3d6fa5').bar([5.6, 0.75, -12], [6.1, 0.78, -12], 0.02, '#3d6fa5').bar([6.2, 0.34, -12], [6.08, 0.95, -12], 0.02, '#3d6fa5').bar([5.6, 0.34, -12], [6.1, 0.78, -12], 0.02, '#3d6fa5').box(5.55, 0.78, -12, 0.24, 0.06, 0.12, '#26201e').bar([6.05, 0.95, -12.2], [6.05, 0.95, -11.8], 0.02, '#777777');
   solid(5.7, -12, 1.5, 0.4, 0.8); mark(5.7, -12, 1.4, 'xe đạp', 35);
@@ -326,19 +326,31 @@ function signSheet() {
   };
 }
 
+const STEP = 0.25;
+const clears = (y: number, h: number) => h > 0.2 && y > h - STEP;
+/** Height of whatever is under this spot for something at height y: ground, a wall top, a table... */
+export function standY(x: number, z: number, y: number) {
+  let g = groundY(x, z);
+  for (const b of boxes) if (b.h < 3 && b.h > g && clears(y, b.h) && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) g = b.h;
+  for (const c of rounds) if (c.h && c.h > g && clears(y, c.h) && Math.hypot(x - c.x, z - c.z) < c.r) g = c.h;
+  return g;
+}
+/** The wall (fence height) this spot is on, if any. */
+export const wallAt = (x: number, z: number) => boxes.find((b) => b.h > 1.2 && b.h < 2.2 && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
 /** Push a circle out of walls. Returns true if something was touched. */
-export function collide(p: { x: number; z: number }, r: number) {
+export function collide(p: { x: number; z: number }, r: number, y = 0) {
   let hit = false;
   for (const b of boxes) {
     if (p.x < b.x0 - r || p.x > b.x1 + r || p.z < b.z0 - r || p.z > b.z1 + r) continue;
     const cx = Math.max(b.x0, Math.min(p.x, b.x1)), cz = Math.max(b.z0, Math.min(p.z, b.z1)), dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
-    if (d >= r) continue;
+    if (d >= r || clears(y, b.h)) continue;
     hit = true;
     if (d > 1e-5) { p.x = cx + (dx / d) * r; p.z = cz + (dz / d) * r; continue; }
     const L = p.x - b.x0, R = b.x1 - p.x, T = p.z - b.z0, B = b.z1 - p.z, m = Math.min(L, R, T, B);
     if (m === L) p.x = b.x0 - r; else if (m === R) p.x = b.x1 + r; else if (m === T) p.z = b.z0 - r; else p.z = b.z1 + r;
   }
   for (const c of rounds) {
+    if (c.h && clears(y, c.h)) continue;
     const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), R = c.r + r;
     if (d < R && d > 1e-5) { p.x = c.x + (dx / d) * R; p.z = c.z + (dz / d) * R; hit = true; }
   }

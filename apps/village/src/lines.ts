@@ -17,6 +17,6 @@ export const L = {
   sleep: ['Khò khò...', 'Mơ thấy đùi gà...', 'Zzz...'],
   poop: ['Đừng nhìn tao.', 'Quay đi chỗ khác.', 'Riêng tư chút coi.'],
 };
-export const VEN: string[] = ['Ê Mực, ra xóm quậy đi!', 'Đói thì về bát cơm bà Nụ.', 'Tè cột nào cũng được, xe SH thì sang hơn.', 'Sủa phải có nhịp chứ!', 'Nhà ông trưởng đang có cỗ kìa.', 'Mìn đặt giữa ngõ là chuẩn.', 'Nằm giữa đường oách lắm.', 'Tối nay ra đình nhé!'];
+export const VEN: Record<string, string> = { an: 'Đói thì về bát cơm bà Nụ.', nhay: 'Phi lấy đà rồi hẵng nhảy, đồ lùn!', dat: 'Tè cột nào cũng được, xe SH thì sang hơn.', sua: 'Sủa phải có nhịp chứ!', gio: 'Nhà ông trưởng đang có cỗ kìa. Kẹt thì nhảy tường mà chạy.', min: 'Mìn đặt giữa ngõ là chuẩn.', duong: 'Nằm giữa đường oách lắm.', hen: 'Tối nay ra đình nhé!' };
 export const RANKS: [number, string][] = [[0, 'Chó vô danh'], [18, 'Chó có tiếng'], [38, 'Chó đầu ngõ'], [60, 'Chó gộc'], [82, 'Đại ca xóm']];
 export const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];

@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 
 const $ = <T extends HTMLElement>(q: string) => document.querySelector(q) as T;
-export const el = { hud: $('#hud'), title: $('#title'), go: $<HTMLButtonElement>('#go'), how: $('#how'), rank: $('#rank'), pts: $('#pts b'), combo: $('#combo'), job: $('#job'), act: $('#act'), pee: $('#pee'), poop: $('#poop'), bark: $('#bark'), beat: $('#beat'), beatNow: $('#beat .now'), mute: $('#mute'), pause: $('#pause'), sheet: $('#sheet'), edge: $('#edge'), fade: $('#fade'), talk: $('#talk'), stick: $('#stick'), knob: $('#stick i') };
+export const el = { hud: $('#hud'), title: $('#title'), go: $<HTMLButtonElement>('#go'), how: $('#how'), rank: $('#rank'), pts: $('#pts b'), combo: $('#combo'), job: $('#job'), act: $('#act'), pee: $('#pee'), poop: $('#poop'), bark: $('#bark'), jump: $('#jump'), dash: $('#dash'), beat: $('#beat'), beatNow: $('#beat .now'), mute: $('#mute'), pause: $('#pause'), sheet: $('#sheet'), edge: $('#edge'), fade: $('#fade'), talk: $('#talk'), stick: $('#stick'), knob: $('#stick i') };
 
 const svg = (p: string) => `<svg viewBox="0 0 40 40" aria-hidden="true">${p}</svg>`;
 export const ICON: Record<string, string> = {
   bark: svg('<path d="M6 16h7l10-8v24l-10-8H6zM29 14c3 3 3 9 0 12M33 9c6 6 6 16 0 22"/>'),
   pee: svg('<path d="M20 5c7 9 11 14 11 20a11 11 0 0 1-22 0c0-6 4-11 11-20z"/><path d="M15 26c0 3 2 5 5 5"/>'),
   poop: svg('<path d="M20 5c4 3 5 6 2 9 6 0 8 6 4 9 7 1 8 11 0 11H14c-8 0-7-10 0-11-4-3-3-8 2-9 4-1 5-4 4-9z"/>'),
+  jump: svg('<path d="M5 33h30M8 26C11 10 25 6 32 18M32 18l1-9M32 18l-9-1"/>'),
+  dash: svg('<path d="M19 7l13 13-13 13M7 11l9 9-9 9"/>'),
   eat: svg('<path d="M13 21 21 13c-2-5 5-9 8-4 5 0 5 8-1 9l-8 8c2 5-4 9-8 5-5 0-6-8 1-10z"/>'),
   sleep: svg('<path d="M8 9h13L8 25h13M25 19h8l-8 11h8"/>'),
   beg: svg('<ellipse cx="20" cy="26" rx="8" ry="7"/><path d="M8 19v-3M15 12V8M25 12V8M32 19v-3"/>'),
@@ -16,7 +18,7 @@ export const ICON: Record<string, string> = {
   talk: svg('<path d="M6 8h28v18H19l-8 7v-7H6z"/>'),
 };
 const fillIcon = { on: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9zM17 8c2 2 2 6 0 8l1.4 1.4c3-3 3-8 0-11z"/></svg>', off: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9zM16 9l5 6M21 9l-5 6" stroke="#2a1510" stroke-width="2.4"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' };
-for (const k of ['bark', 'pee', 'poop'] as const) el[k].querySelector('.ic')!.innerHTML = ICON[k];
+for (const k of ['bark', 'pee', 'poop', 'jump', 'dash'] as const) el[k].querySelector('.ic')!.innerHTML = ICON[k];
 el.pause.innerHTML = fillIcon.pause;
 export const muteIcon = (m: boolean) => { el.mute.innerHTML = m ? fillIcon.off : fillIcon.on; el.mute.setAttribute('aria-label', m ? 'Bật tiếng' : 'Tắt tiếng'); };
 
