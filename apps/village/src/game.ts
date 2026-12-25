@@ -31,6 +31,8 @@ const OUTLINE: Partial<Record<DogMode, number[][]>> = {
   nuzzle: smooth([[-0.4, 0.14], [-0.2, 0.21], [0.12, 0.22], [0.38, 0.19], [0.52, 0.1]]), // head lowered; the tongue covers the rest
 };
 
+/** Vện's stripes. */
+export const brindle = (x: number, _y: number, z: number) => (Math.sin(z * 9 + x * 2) > 0.25 ? '#5a3a24' : '#b07b45');
 export class Dog {
   pose = newPose(); /** Fits under parked cars and carts. */ crawl = false; x = 0; z = 0; y = 0; yaw = 0; v = 0; dog = true; name: string; rig: Rig; hidden = false; /** What it sounds like in a fight. */ voice: 'dog' | 'goose' | 'cat' | 'pig' | 'man' = 'dog';
   constructor(name: string, look: DogLook, mat: THREE.Material, x: number, z: number, yaw = 0, rig = makeDog(mat, look)) { this.name = name; this.thick = look.thin ?? 1; this.rig = rig; this.x = x; this.z = z; this.yaw = yaw; }
@@ -164,7 +166,6 @@ export class Game {
   protected place() { const { mats, nest } = buildWorld(this.scene); this.nest = nest; return mats; }
   /** Dogs, people, food and animals. */
   protected cast(mat: THREE.Material) {
-    const brindle = (x: number, _y: number, z: number) => (Math.sin(z * 9 + x * 2) > 0.25 ? '#5a3a24' : '#b07b45');
     this.dog = new Dog('Mực', { fur: '#38333c', belly: '#efe0c4', accent: '#c98a4b', collar: '#d5402b' }, mat, -8.2, 20.4, 0.5);
     this.ven = new Dog('Vện', { fur: brindle, belly: '#e8d2ae', accent: '#d6a566', collar: '#1f7fb0', floppy: true }, mat, -0.9, 14.6, -2.2);
     this.vang = new Dog('Vàng', { fur: '#dca445', belly: '#f7e6bf', accent: '#f1d79c', collar: '#3b3b3f', scale: 1.12, thin: 1.12 }, mat, 20, 3.2);

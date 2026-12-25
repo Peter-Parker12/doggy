@@ -63,13 +63,17 @@ export abstract class Tour extends Game {
   // ------------------------------------------------------------------ following a smell
   /** Water deeper than this is not a way. */
   protected ford = -0.3;
+  /** Nor is a step higher than this. */
+  protected rise = 1.3;
+  /** Too steep to stand on. */
+  protected sheer(_p: P2) { return false; }
   /** A walkable way from a to b on a 1 m grid, up steps and over decks, around water. */
   route(a: P2, b: P2): P2[] {
     const X = LIMIT.x0, Z = LIMIT.z0, W = Math.ceil(LIMIT.x1 - X) + 1, D = Math.ceil(LIMIT.z1 - Z) + 1, from = new Int32Array(W * D).fill(-1), ys = new Float32Array(W * D), cell = (p: P2) => Math.max(0, Math.min(W - 1, Math.round(p.x - X))) + W * Math.max(0, Math.min(D - 1, Math.round(p.z - Z)));
     const s = cell(a), e = cell(b), q = [s]; from[s] = s; ys[s] = standY(a.x, a.z, 'y' in a ? (a as Dog).y : 9);
     for (let i = 0; i < q.length && from[e] < 0; i++) { const c = q[i], cx = c % W, cz = (c / W) | 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const x = cx + dx, z = cz + dz, n = x + z * W; if (x < 0 || z < 0 || x >= W || z >= D || from[n] >= 0) continue; const p = { x: X + x, z: Z + z }, y = standY(p.x, p.z, ys[c]);
-      if (n !== e && (y < this.ford || Math.abs(y - ys[c]) > 1.3 || collide(p, 0.34, y))) continue; from[n] = c; ys[n] = y; q.push(n); } }
+      if (n !== e && (y < this.ford || Math.abs(y - ys[c]) > this.rise || this.sheer(p) || collide(p, 0.34, y))) continue; from[n] = c; ys[n] = y; q.push(n); } }
     if (from[e] < 0) return [{ x: a.x, z: a.z }, { x: b.x, z: b.z }];
     const out: P2[] = [{ x: b.x, z: b.z }]; for (let c = from[e]; c !== s; c = from[c]) out.push({ x: X + (c % W), z: Z + ((c / W) | 0) }); out.push({ x: a.x, z: a.z }); return out.reverse();
   }
@@ -81,11 +85,25 @@ export abstract class Tour extends Game {
 
   protected override context() {
     const d = this.dog; if (!this.foe && this.act?.type !== 'sleep' && this.jobDone <= 0) { const s = this.spots().filter((q) => dist(q, d) < q.r).sort((a, b) => dist(a, d) - dist(b, d))[0]; if (s) return { label: s.label, icon: s.icon, hot: s.hot ?? true, run: s.run }; }
+    const f = this.foe, all = this.mates; if (f && !this.act && f.q === this.goose && f.st === 'daze' && this.callT <= 0 && all.length && dist(f.q, d) > 2.7) return { label: 'Hú', icon: 'howl', hot: true, run: () => { this.howl(() => { if (this.foe) this.charge(); }); this.act!.dur = 0.8; f.t = Math.max(f.t, 1.6); } };
     const c = super.context(), k = c.label === 'Ngủ' && this.jobDone <= 0 ? this.skill() : null; return k ? { label: k.label, icon: k.icon, hot: k.hot ?? false, run: k.run } : c;
   }
 
+  // ------------------------------------------------------------------ friends who come when called
+  /** Those who follow Mực and jump in when he howls at a dazed boss. */
+  protected get mates(): Dog[] { return []; }
+  protected callT = 0;
+  /** Everybody piles on. Nobody is hurt: the boss is only made very dizzy. */
+  protected charge() { this.callT = 14; const q = this.foe!.q; this.foe!.t = 2.6; this.mates.forEach((p, i) => { p.x = q.x + Math.cos(i * 1.57) * 2.2; p.z = q.z + Math.sin(i * 1.57) * 2.2; p.yaw = Math.atan2(q.x - p.x, q.z - p.z); p.pose.bark = 0.6; }); for (let i = 0; i < 6; i++) sfx.bark(rand(0.8, 1.5), 0.35, i * 0.12); this.shake = 0.12; this.maul(3, 'Cả bầy xông vào!'); }
+  /** Where Mực has just been, so on open ground. */
+  protected join(q: Dog, i: number) { const d = this.dog, t = this.trail[this.trail.length - 3 - i] ?? { x: d.x + (i % 2 ? 1 : -1) * 1.2, z: d.z + 1 + i * 0.5 }; q.x = t.x; q.z = t.z; q.y = groundY(t.x, t.z); }
+  protected follow(q: Dog, i: number, dt: number) {
+    const d = this.dog, T = this.trail; if (dist(q, d) > 24) this.join(q, i); const e = dist(q, d), to = T[Math.max(0, T.length - 3 - i * 2)] ?? d;
+    if (e > 2 + i * 0.9 && !(this.foe && this.callT > 11)) this.roll(q, { x: to.x + (i % 2 ? 0.5 : -0.5), z: to.z }, Math.min(7.4, 2.4 + e * 0.8), dt); else { q.pose.mode = Math.abs(d.v) > 0.5 ? 'idle' : 'sit'; q.turn(Math.atan2(d.x - q.x, d.z - q.z), dt, 4); }
+  }
+
   // ------------------------------------------------------------------ everyone else
-  protected override stepNpc(dt: number) { super.stepNpc(dt); this.smell.t -= dt; for (const o of this.dogs) if (o !== this.dog && !o.hidden && !this.cut) o.y += (standY(o.x, o.z, o.y + 0.3) - o.y) * ease(12, dt); if (this.water) { this.water.position.y = -0.15 + Math.sin(this.time * 0.9) * 0.025; } }
+  protected override stepNpc(dt: number) { super.stepNpc(dt); this.smell.t -= dt; this.callT -= dt; for (const o of this.dogs) if (o !== this.dog && !o.hidden && !this.cut) o.y += (standY(o.x, o.z, o.y + 0.3) - o.y) * ease(12, dt); if (this.water) { this.water.position.y = -0.15 + Math.sin(this.time * 0.9) * 0.025; } }
   protected override stepMan(m: Man, dt: number) { super.stepMan(m, dt); if (m.chase > 0 && land.floor(m.x, m.z) < -0.7 && m.y < 0) { say(m, 'Sâu quá, thôi!'); this.quit(m); } }
   protected roll(q: Dog, to: P2, sp: number, dt: number) { const e = dist(q, to); if (e < 0.35) { q.pose.mode = 'idle'; return true; } q.turn(Math.atan2(to.x - q.x, to.z - q.z), dt, 8); const s = Math.min(sp, e * 4); q.x += Math.sin(q.yaw) * s * dt; q.z += Math.cos(q.yaw) * s * dt; const hit = collide(q, 0.3, q.y); this.unmix(q, dt * (sp + 4)); q.pose.mode = 'move'; q.pose.speed = s; return hit && e < 0.8; }
   protected override stepGoose(dt: number) {
@@ -101,8 +119,10 @@ export abstract class Tour extends Game {
   }
 
   // ------------------------------------------------------------------ the farewell
+  /** Who he talks to at the end. */
+  protected get partner(): Dog { return this.goose; }
   protected override stepCut(dt: number) {
-    const T = this.tale(), S = T.says, end = S[S.length - 1][0], c = this.cut!, d = this.dog, v = this.goose, t0 = c.t, r = T.ride; c.t += dt; const hit = (t: number) => t0 < t && c.t >= t;
+    const T = this.tale(), S = T.says, end = S[S.length - 1][0], c = this.cut!, d = this.dog, v = this.partner, t0 = c.t, r = T.ride; c.t += dt; const hit = (t: number) => t0 < t && c.t >= t;
     for (const [t, who, tx] of S) if (hit(t)) talk(who, tx); this.arrow.visible = false; el.edge.style.display = 'none'; if (hit(end)) el.fade.style.opacity = '1';
     if (c.t < end + 0.6) {
       const a = Math.atan2(v.x - d.x, v.z - d.z); d.turn(a, dt, 5); v.turn(a + Math.PI, dt, 5); this.unmix(d, dt * 4); d.v = 0; d.pose.mode = 'idle'; v.pose.mode = 'sit'; const mx = (d.x + v.x) / 2, mz = (d.z + v.z) / 2, y = d.y;

@@ -70,7 +70,7 @@ interface Pig { q: Dog; st: 'eat' | 'run' | 'out'; t: number; at: P2 }
 
 /** New here: a howl. It carries, it finds the lost ones and it brings the pack back. */
 export class TayNguyen extends Tour {
-  declare pack: Mate[]; declare pigs: Pig[]; declare flame: THREE.Mesh; declare fire: number; declare party: number; declare gongT: number; declare callT: number; declare ship: THREE.Mesh;
+  declare pack: Mate[]; declare pigs: Pig[]; declare flame: THREE.Mesh; declare fire: number; declare party: number; declare gongT: number; declare ship: THREE.Mesh;
   protected override ford = -0.5; // the brook can be waded
   protected override get key() { return 'doggy.taynguyen.v1'; }
   protected override place() { const w = build(this.scene); this.night = w.night; this.water = w.water; return w.mats; }
@@ -78,7 +78,7 @@ export class TayNguyen extends Tour {
     const D = (name: string, fur: string, belly: string, i: number, more = {}): Mate => ({ q: new Dog(name, { fur, belly, accent: belly, collar: '', scale: 0.94, ...more }, mat, LOST[i].x, LOST[i].z, LOST[i].yaw), st: 'lost', t: 5 + i * 2, at: { x: 0, z: 0 } });
     this.pack = [D('Sim', '#4b3a44', '#c9a58a', 0), D('Mít', '#e0b04c', '#fff1d0', 1, { floppy: true }), D('Bắp', '#c98a4c', '#f3dcb4', 2), D('Gừng', '#9a5a34', '#e8c49a', 3, { floppy: true })];
     this.pigs = Array.from({ length: 5 }, (_, i) => { const q = new Dog('Heo con', { fur: (x) => (Math.abs(Math.sin(x * 26)) > 0.75 ? '#c9a070' : '#6b4a38'), belly: '#a87f5c', accent: '#4a3226', collar: '', kind: 'boar', scale: 0.66 }, mat, 36 + i * 1.8, i * 3 - 4); q.voice = 'pig'; q.hidden = true; return { q, st: 'eat' as const, t: i, at: { x: 38, z: i * 5 - 6 } }; });
-    this.fire = 60; this.party = 0; this.gongT = this.callT = 0;
+    this.fire = 60; this.party = 0; this.gongT = 0;
     const men: ManDef[] = [
       { name: 'Già A Nhơn', look: { shirt: '#26242b', pants: '#26242b', hair: '#f0ede6', trim: '#c8321f' }, x: -5.4, z: -7.4, yaw: 0.6, rest: 'sit', gives: 2, lick: 'Hà hà, chó ngoan. Có mùi biển nhỉ?', lines: ['Mái nhà rông cao thì khách xa mới thấy.', 'Con chó săn giỏi là con biết nghe bầy.', 'Đêm nay trời trong, đốt lửa được.'] },
       { name: 'Chị Y Hoa hái cà phê', look: { shirt: '#26242b', pants: '#3a2a22', hat: 'bun', wrap: '#2f2a3a', trim: '#e0b050' }, x: -23.4, z: -2, rest: 'idle', gives: 1, route: [[-23.4, -20], [-23.4, 22], [-23.4, 0]], lick: 'Tay chị dính nhựa cà phê, đắng đấy!', lines: ['Quả đỏ mới hái, quả xanh để lại.', 'Heo rừng phá rẫy mấy đêm nay rồi.', 'Mít ơi, Sim ơi, chạy đâu hết rồi?'] },
@@ -112,11 +112,9 @@ export class TayNguyen extends Tour {
   }
   protected override enter() {
     const m = super.enter(), v = this.ven, w = ({ chao: [-3, 5.6], hu: [-3, 5.6], lac: [-4, 6], bay: [-20, 28], heo: [28.4, 21], lua: [-3.4, 5.4], trum: [-6.4, -31], hoi: [-3, -31.6], tudo: [-3, 5.6] } as Record<string, number[]>)[m.id]; if (w) { v.x = w[0]; v.z = w[1]; } this.hold('');
-    this.pack.forEach((p, i) => { const in_ = this.did.has('lac') || !!(this.x.found & (1 << i)); p.st = !in_ ? 'lost' : m.id === 'lua' ? 'home' : 'pack'; if (p.st === 'lost') Object.assign(p.q, { x: LOST[i].x, z: LOST[i].z }); else if (p.st === 'home') Object.assign(p.q, { x: FIRE.x + Math.cos(i * 0.6 + 2.2) * 4.6, z: FIRE.z + Math.sin(i * 0.6 + 2.2) * 4.6 }); else if (dist(p.q, this.dog) > 25) this.join(p, i); });
+    this.pack.forEach((p, i) => { const in_ = this.did.has('lac') || !!(this.x.found & (1 << i)); p.st = !in_ ? 'lost' : m.id === 'lua' ? 'home' : 'pack'; if (p.st === 'lost') Object.assign(p.q, { x: LOST[i].x, z: LOST[i].z }); else if (p.st === 'home') Object.assign(p.q, { x: FIRE.x + Math.cos(i * 0.6 + 2.2) * 4.6, z: FIRE.z + Math.sin(i * 0.6 + 2.2) * 4.6 }); else if (dist(p.q, this.dog) > 25) this.join(p.q, i); });
     this.ship.visible = true; this.ship.position.set(-18.8, 0, 26); this.ship.rotation.y = Math.PI; for (const p of this.pigs) p.q.hidden = m.id !== 'heo'; this.flame.visible = m.id === 'lua'; if (m.id === 'trum' || m.id === 'hoi' || m.id === 'tudo') this.goose.hidden = false; return m;
   }
-  /** Beside Mực, on open ground. */
-  protected join(p: Mate, i: number) { const d = this.dog, t = this.trail[this.trail.length - 3 - i] ?? { x: d.x + (i % 2 ? 1 : -1) * 1.2, z: d.z + 1 + i * 0.5 }; p.q.x = t.x; p.q.z = t.z; p.q.y = land.y!(t.x, t.z); }
   /** The howl: does what the moment needs. */
   protected call() {
     const x = this.x; this.howl(() => {
@@ -126,8 +124,8 @@ export class TayNguyen extends Tour {
       if (this.foe && this.foe.st === 'daze' && this.callT <= 0) this.charge();
     });
   }
-  /** Everybody piles on. Nobody is hurt: the boar is only made very dizzy. */
-  protected charge() { this.callT = 14; const q = this.foe!.q; this.foe!.t = 2.6; this.pack.forEach((p, i) => { p.st = 'pack'; p.q.x = q.x + Math.cos(i * 1.57) * 2.2; p.q.z = q.z + Math.sin(i * 1.57) * 2.2; p.q.yaw = Math.atan2(q.x - p.q.x, q.z - p.q.z); p.q.pose.bark = 0.6; }); for (let i = 0; i < 6; i++) sfx.bark(rand(0.8, 1.5), 0.35, i * 0.12); this.shake = 0.12; this.maul(3, 'Cả bầy xông vào!'); }
+  protected override get mates() { return this.pack.map((p) => p.q); }
+  protected override charge() { for (const p of this.pack) p.st = 'pack'; super.charge(); }
   protected override spots(): Spot[] {
     const d = this.dog, x = this.x, out: Spot[] = [], m = this.mid, on = (q: P2, r: number, label: string, icon: string, run: () => void, hot = true) => out.push({ x: q.x, z: q.z, r, label, icon, hot, run }); if (this.act) return [];
     if (m === 'chao') return [this.greet([[true, 'Hắt xì! Mùi tiêu Phú Quốc. Tao là Nâu, chó săn của làng.'], [false, 'Tao tìm thằng Vện. Nó trốn trong bao tiêu lên đây.'], [true, 'Rừng rộng lắm. Một mình tìm không ra đâu.'], [true, 'Phải có bầy. Mà muốn có bầy thì phải biết hú.']], () => { x.hi++; })];
@@ -139,16 +137,15 @@ export class TayNguyen extends Tour {
     return out;
   }
   protected override skill() { return this.act || this.carry || !['hu', 'lac', 'bay', 'tudo'].includes(this.mid) ? null : { label: 'Hú', icon: 'howl', hot: (this.mid === 'lac' && this.smell.t <= 0) || (this.mid === 'bay' && this.pack.some((p) => p.st === 'stray')), run: () => this.call() }; }
-  protected override context() { const f = this.foe; if (f && !this.act && f.q === this.goose && f.st === 'daze' && this.callT <= 0 && dist(f.q, this.dog) > 2.7) return { label: 'Hú', icon: 'howl', hot: true, run: () => { this.howl(); const a = this.act!; a.dur = 0.8; if (this.foe) this.foe.t = Math.max(this.foe.t, 1.6); a.then = () => { if (this.foe) this.charge(); }; } }; return super.context(); }
 
   protected override stepNpc(dt: number) {
-    super.stepNpc(dt); const d = this.dog, x = this.x, m = this.mid; this.callT -= dt; if (this.cut) return;
+    super.stepNpc(dt); const d = this.dog, x = this.x, m = this.mid; if (this.cut) return;
     this.pack.forEach((p, i) => {
       const q = p.q; p.t -= dt; if (p.st === 'lost' || p.st === 'home') { q.pose.mode = 'sit'; if (dist(q, d) < 9) q.turn(Math.atan2(d.x - q.x, d.z - q.z), dt, 3); return; }
       if (p.st === 'post') { if (this.roll(q, p.at, 6, dt)) { q.pose.mode = 'idle'; const g = this.pigs.filter((c) => c.st !== 'out').sort((a, b) => dist(a.q, q) - dist(b.q, q))[0]; if (g) q.turn(Math.atan2(g.q.x - q.x, g.q.z - q.z), dt, 5); } return; }
       if (p.st === 'stray') { if (this.roll(q, p.at, 2.4, dt)) { q.pose.mode = 'eat'; if (p.t < 0) { p.t = 4; say(q, pick(['Mùi gì thơm thế?', 'Quả đỏ này ăn được không?', 'Con dế!']), 2); } } return; }
-      if (dist(q, d) > 24) this.join(p, i); if (m === 'bay' && this.started && this.jobDone <= 0 && p.t < 0 && this.pack.filter((o) => o.st === 'stray').length < 2 && Math.abs(d.v) > 1) { p.st = 'stray'; p.t = 0.5; const a = rand(0, 6.3); p.at = { x: q.x + Math.cos(a) * 3.4, z: q.z + Math.sin(a) * 3.4 }; return; }
-      const T = this.trail, e = dist(q, d), to = T[Math.max(0, T.length - 3 - i * 2)] ?? d; if (e > 2 + i * 0.9 && !(this.foe && this.callT > 11)) this.roll(q, { x: to.x + (i % 2 ? 0.5 : -0.5), z: to.z }, Math.min(7.4, 2.4 + e * 0.8), dt); else { q.pose.mode = Math.abs(d.v) > 0.5 ? 'idle' : 'sit'; q.turn(Math.atan2(d.x - q.x, d.z - q.z), dt, 4); }
+      if (m === 'bay' && this.started && this.jobDone <= 0 && p.t < 0 && this.pack.filter((o) => o.st === 'stray').length < 2 && Math.abs(d.v) > 1) { p.st = 'stray'; p.t = 0.5; const a = rand(0, 6.3); p.at = { x: q.x + Math.cos(a) * 3.4, z: q.z + Math.sin(a) * 3.4 }; return; }
+      this.follow(q, i, dt);
     });
     if (!this.started) return;
     if (m === 'bay' && this.jobDone <= 0) { const g = PATH[x.way]; if (g && dist(d, g) < 2.6) { if (this.pack.every((p) => dist(p.q, d) < 7)) { x.way++; this.add(80, 'Đủ bầy!', d.pos(), 'big'); this.gainOai(2); } else if (this.time % 3 < dt) pop('Chưa đủ bầy, hú đi!', d.pos(), 'bad'); } }

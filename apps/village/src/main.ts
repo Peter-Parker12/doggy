@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { isMuted, pauseAudio, setMuted, sfx, startAudio } from './audio';
 import { fakeStick, initInput, input, readInput } from './input';
 import { muteIcon, banner, clearFloats, el, sheet, tickFloats } from './ui';
+import { DongVan } from './dongvan';
 import { Game, goTo, savedMap } from './game';
 import { Hem } from './hem';
 import { LangChai } from './langchai';
@@ -23,7 +24,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.NoToneMapping;
 let ratio = Math.min(devicePixelRatio, 2);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 260);
-const here = MAPS.find((m) => m.id === savedMap())!, game = new { xomque: Game, saigon: Hem, langchai: LangChai, phuquoc: PhuQuoc, taynguyen: TayNguyen, dongvan: LangChai }[here.id](camera, renderer);
+const here = MAPS.find((m) => m.id === savedMap())!, game = new { xomque: Game, saigon: Hem, langchai: LangChai, phuquoc: PhuQuoc, taynguyen: TayNguyen, dongvan: DongVan }[here.id](camera, renderer);
 document.title = `Doggy: ${here.name}`; el.title.querySelector('.logo p')!.textContent = here.tag; el.map.querySelector('li:last-child')!.lastChild!.textContent = here.guide;
 el.where.append(...MAPS.map((m, i) => { const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(m === here)); b.dataset.m = m.id; b.textContent = `${i + 1}. ${m.name}`; b.onclick = () => { if (m !== here) goTo(m.id); }; return b; }));
 
