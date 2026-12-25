@@ -145,5 +145,7 @@ export abstract class Tour extends Game {
     }], ['Chơi lại từ đầu', () => this.reset()]] });
   }
   /** Nothing is cut open while the camera is not behind Mực. */
-  protected override titleCam(dt: number) { super.titleCam(dt); cutaway.uIn.value = 0; }
+  /** On the title he looks at the player; the game starts facing the way in. */
+  protected override titleCam(dt: number) { this.dog.yaw = 0.35; super.titleCam(dt); cutaway.uIn.value = 0; }
+  override start() { this.dog.yaw = this.home.yaw; super.start(); }
 }

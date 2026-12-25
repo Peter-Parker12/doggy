@@ -7,7 +7,7 @@ Bản chơi thử đang chạy: https://claude.ai/artifact/KV8XbXBvwCaov3cJyxg1B
 
 ## Đang ở đâu
 
-Giai đoạn 2 đã làm xong phần code (ngày 25/12/2026), **chờ Paul cho người lạ chơi thử hết map trên điện thoại thật**. Cùng ngày Paul bảo làm luôn map Sài Gòn: đã có map 2 chơi một mình trong `apps/village` (nhánh `claude/project-thread-9b3qzu`), phần chơi chung nhiều người chưa làm.
+Giai đoạn 2 đã làm xong phần code (ngày 25/12/2026), **chờ Paul cho người lạ chơi thử hết map trên điện thoại thật**. Cùng ngày Paul bảo làm luôn map Sài Gòn: đã có map 2 chơi một mình trong `apps/village` (nhánh `claude/project-thread-9b3qzu`), phần chơi chung nhiều người chưa làm. Ngày 26/12/2026 theo lời Paul, bốn map còn lại cũng đã làm xong phần code (nhánh `claude/project-thread-lnavym`): cả sáu map chơi một mình được từ đầu tới cảnh cứu Vện. **Chưa map nào có người chơi thử trên điện thoại thật.** Nên nhờ người địa phương đọc lời thoại map 5 và 6.
 
 | Giai đoạn | Nội dung | Cổng duyệt |
 |---|---|---|
@@ -28,7 +28,7 @@ pnpm install
 pnpm --filter @dog/village dev        # http://localhost:5173, điện thoại cùng Wi-Fi mở địa chỉ Network
 pnpm --filter @dog/village typecheck
 pnpm --filter @dog/village build      # ra đúng một file apps/village/dist/index.html
-pnpm --filter @dog/village playtest   # build trước; tự chơi bằng Chrome, chụp ảnh vào playtest/shots (ONLY=phase2 hoặc ONLY=saigon để chạy riêng một phần)
+pnpm --filter @dog/village playtest   # build trước; tự chơi bằng Chrome, chụp ảnh vào playtest/shots (ONLY=phase2, saigon, langchai, phuquoc, taynguyen hoặc dongvan để chạy riêng một phần; thêm LOOK=1 với map 3 tới 6 thì chỉ chụp cảnh)
 ```
 
 Sau mỗi thay đổi: typecheck, build, playtest, rồi **mở ảnh ra xem**. Lỗi ở game này chủ yếu nhìn mới thấy. Đồng hồ trong playtest chạy bằng tay qua `__doggy.run(giây)`, nên đừng dùng `setTimeout` cho luật chơi.
@@ -43,6 +43,9 @@ Sau mỗi thay đổi: typecheck, build, playtest, rồi **mở ảnh ra xem**. 
 - `lines.ts`: toàn bộ lời thoại. `ads.json`: bốn biển quảng cáo mỗi map.
 - `hem.ts`, `hemworld.ts`: map 2 Hẻm Sài Gòn. `class Hem extends Game`, chỉ ghi đè chỗ khác map 1 (`place`, `cast`, `traffic`, `jobs`, `stepBike`...). Hàm dựng của `Game` gọi các hàm này, nên trường của `Hem` phải `declare` và gán trong `cast()`. `hides` là xe chui gầm được, `Box.low` cho phép chui. Lưu game nhớ người (`men`) và chỗ tè (`marks`) theo số thứ tự: thêm mới thì thêm vào cuối.
 - `landmarks.ts`: biểu tượng Sài Gòn quanh quảng trường bên kia đường. Vòng vàng chụp hình là `SPOTS` (`hemworld.ts`); `card` trong `hem.ts` là lúc camera rời chó (bưu thiếp, ảnh cưới, cảnh bay mở đầu).
+- `maps.ts`: danh sách sáu map (tên, nút, chó dẫn đường), màn hình chọn map lấy từ đây.
+- `tour.ts`: `abstract class Tour extends Game`, khung chung của map 3 tới 6 (chào chó dẫn đường, ngửi, hú, đi theo Mực, bạn bè xông vào trùm, cảnh kết). Trường của lớp con cũng phải `declare` và gán trong `cast()`. `kit.ts`: đồ dựng cảnh dùng chung (địa hình, biển, nhà, thuyền, biển hiệu).
+- `langchai.ts` (ngửi mùi, sóng, mèo), `phuquoc.ts` (bơi, đào, lặn), `taynguyen.ts` (hú, dẫn bầy, trùm heo rừng), `dongvan.ts` (leo đá, chịu rét, vách đứng chặn đường, trùm trộm chó, cứu Vện). Bài chơi thử của bốn map này ở `playtest/maps.mjs`.
 - Mỗi lần tải trang chỉ dựng một map (`savedMap`, `goTo`, khoá `doggy.map`).
 - `ui.ts`, `input.ts`, `minimap.ts`, `audio.ts` (âm thanh tổng hợp, không có file), `style.css`.
 
@@ -50,7 +53,7 @@ Sau mỗi thay đổi: typecheck, build, playtest, rồi **mở ảnh ra xem**. 
 
 - **Điện thoại trước.** Dưới 150.000 tam giác và 100 lệnh vẽ mỗi khung hình. Không tải thêm file ngoài. Nút phải bấm được ở màn hình rộng 360 px, cả dọc lẫn ngang.
 - **Hai góc nhìn:** nhìn từ sau thì camera **khoá cứng**, không tự xoay, không zoom, không rung (`CHASE`); FPS nhìn từ mắt chó (`stepEye`). Hai góc lái giống nhau.
-- **Đừng làm mất tiến trình đã lưu.** Khoá `doggy.xomque.v1` (map 1) và `doggy.saigon.v1` (map 2) lưu theo `id` nhiệm vụ, danh sách việc đã xong nằm trong `did`. Thêm nhiệm vụ thì đặt `id` mới, đừng đổi `id` cũ.
+- **Đừng làm mất tiến trình đã lưu.** Khoá `doggy.xomque.v1` (map 1), `doggy.saigon.v1` (map 2) và `doggy.<id map>.v1` (map 3 tới 6) lưu theo `id` nhiệm vụ, danh sách việc đã xong nằm trong `did`. Thêm nhiệm vụ thì đặt `id` mới, đừng đổi `id` cũ.
 - **Hài nhưng không tục:** tán gái chỉ ám chỉ (bụi rơm rung, tim bay, bà chủ xách chổi), không vẽ cảnh thật. Không máu me, không có cảnh chó bị hại, kể cả bọn trộm chó.
 - **Nhân vật riêng.** Không dùng tên, hình, lời thoại của series "8 Lạng Nửa Cân"; chỉ lấy tinh thần chó quê lên phố.
 - **Mỗi vùng một kiểu chó:** tập tính, tuyệt chiêu và nhiệm vụ viết riêng, không sinh từ khuôn mẫu. Map dựng theo địa điểm thật (map 1: làng cổ Đường Lâm). Không đùa trên giọng nói hay phong tục.
