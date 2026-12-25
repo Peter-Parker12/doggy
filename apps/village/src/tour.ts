@@ -61,19 +61,23 @@ export abstract class Tour extends Game {
   override setSky(i: number, now = false) { super.setSky(i, now); for (const m of this.night) m.visible = i === 3; }
 
   // ------------------------------------------------------------------ following a smell
+  /** Water deeper than this is not a way. */
+  protected ford = -0.3;
   /** A walkable way from a to b on a 1 m grid, up steps and over decks, around water. */
   route(a: P2, b: P2): P2[] {
     const X = LIMIT.x0, Z = LIMIT.z0, W = Math.ceil(LIMIT.x1 - X) + 1, D = Math.ceil(LIMIT.z1 - Z) + 1, from = new Int32Array(W * D).fill(-1), ys = new Float32Array(W * D), cell = (p: P2) => Math.max(0, Math.min(W - 1, Math.round(p.x - X))) + W * Math.max(0, Math.min(D - 1, Math.round(p.z - Z)));
     const s = cell(a), e = cell(b), q = [s]; from[s] = s; ys[s] = standY(a.x, a.z, 'y' in a ? (a as Dog).y : 9);
     for (let i = 0; i < q.length && from[e] < 0; i++) { const c = q[i], cx = c % W, cz = (c / W) | 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const x = cx + dx, z = cz + dz, n = x + z * W; if (x < 0 || z < 0 || x >= W || z >= D || from[n] >= 0) continue; const p = { x: X + x, z: Z + z }, y = standY(p.x, p.z, ys[c]);
-      if (n !== e && (y < -0.3 || Math.abs(y - ys[c]) > 1.3 || collide(p, 0.34, y))) continue; from[n] = c; ys[n] = y; q.push(n); } }
+      if (n !== e && (y < this.ford || Math.abs(y - ys[c]) > 1.3 || collide(p, 0.34, y))) continue; from[n] = c; ys[n] = y; q.push(n); } }
     if (from[e] < 0) return [{ x: a.x, z: a.z }, { x: b.x, z: b.z }];
     const out: P2[] = [{ x: b.x, z: b.z }]; for (let c = from[e]; c !== s; c = from[c]) out.push({ x: X + (c % W), z: Z + ((c / W) | 0) }); out.push({ x: a.x, z: a.z }); return out.reverse();
   }
   /** Nose down for a moment, then the way to `to` shows as a trail of puffs. */
   protected sniffTo(to: () => P2 | null, then?: () => void) { this.act = { type: 'sniff', t: 0, dur: 1.1, then: () => { const p = to(); if (!p) { pop('Chẳng thấy mùi gì lạ', this.dog.pos()); return; } this.smell.path = this.route(this.dog, p); this.smell.t = 12; then?.(); } }; sfx.sniff(); }
-  protected override stepAct(dt: number, awake: boolean) { const a = this.act!; super.stepAct(dt, awake); if (a.type === 'sniff') this.dog.pose.mode = this.act ? 'eat' : 'idle'; if (a.type === 'dig' && Math.random() < dt * 30) { const p = this.fwd(0.5); this.burst(V(p.x, this.dog.y + 0.1, p.z), '#b98a5a', 2, 2, 0.07, 9); if (Math.random() < 0.25) sfx.dig(); } if (a.type === 'howl' && !awake) return; }
+  protected override stepAct(dt: number, awake: boolean) { const a = this.act!; super.stepAct(dt, awake); if (a.type === 'sniff') this.dog.pose.mode = this.act ? 'eat' : 'idle'; if (a.type === 'dig' && Math.random() < dt * 30) { const p = this.fwd(0.5); this.burst(V(p.x, this.dog.y + 0.1, p.z), '#b98a5a', 2, 2, 0.07, 9); if (Math.random() < 0.25) sfx.dig(); } if (a.type === 'howl') this.dog.pose.mode = this.act ? 'howl' : 'idle'; }
+  /** Two seconds of howling, then whoever hears it answers. */
+  protected howl(then?: () => void) { this.act = { type: 'howl', t: 0, dur: 2.1, then }; sfx.howl(); pop('Ú uuuuu!', this.dog.pos(), 'big'); }
 
   protected override context() {
     const d = this.dog; if (!this.foe && this.act?.type !== 'sleep' && this.jobDone <= 0) { const s = this.spots().filter((q) => dist(q, d) < q.r).sort((a, b) => dist(a, d) - dist(b, d))[0]; if (s) return { label: s.label, icon: s.icon, hot: s.hot ?? true, run: s.run }; }

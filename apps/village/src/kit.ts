@@ -27,9 +27,9 @@ export function relief(b: Batch, f: (x: number, z: number) => number, paint: (x:
   land.y = wade ? (x, z) => Math.max(-0.42, land.floor(x, z)) : land.floor;
 }
 /** Water at -0.15, pale where it is shallow. Its own mesh, because it breathes. */
-export function sea(scene: THREE.Scene, shallow: string, deep: string) {
+export function sea(scene: THREE.Scene, shallow: string, deep: string, foam = 0.55) {
   const g = new THREE.PlaneGeometry(128, 144, 48, 54); g.rotateX(-H); g.translate(0, 0, 8); const p = g.attributes.position, c = new Float32Array(p.count * 3), s = new THREE.Color(shallow), d = new THREE.Color(deep), w = new THREE.Color('#e9f7f2'), q = new THREE.Color();
-  for (let i = 0; i < p.count; i++) { const y = land.floor(p.getX(i), p.getZ(i)); q.copy(s).lerp(d, Math.min(1, Math.max(0, (-y - 0.3) / 1.8))); if (y > -0.35) q.lerp(w, 0.55); q.toArray(c, i * 3); }
+  for (let i = 0; i < p.count; i++) { const y = land.floor(p.getX(i), p.getZ(i)); q.copy(s).lerp(d, Math.min(1, Math.max(0, (-y - 0.3) / 1.8))); if (y > -0.35) q.lerp(w, foam); q.toArray(c, i * 3); }
   g.setAttribute('color', new THREE.BufferAttribute(c, 3)); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); m.receiveShadow = true; m.position.y = -0.15;
   const far = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshLambertMaterial({ color: deep })); far.rotation.x = -H; far.position.y = -0.22; scene.add(m, far); return m;
 }
