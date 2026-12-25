@@ -134,7 +134,7 @@ export function makeGoose(mat: THREE.Material, scale = 1) {
   return r.build(mat, scale).lock();
 }
 
-export interface ManLook { shirt: string; pants: string; skin?: string; hair?: string; hat?: 'non' | 'cap' | 'bun' | 'none'; hold?: 'broom' | 'phone' | 'tray' | 'fan' | 'gift'; cap?: string; mask?: boolean; back?: string; belly?: number; scale?: number }
+export interface ManLook { shirt: string; pants: string; skin?: string; hair?: string; hat?: 'non' | 'cap' | 'bun' | 'none'; hold?: 'broom' | 'phone' | 'tray' | 'fan' | 'gift' | 'net' | 'tickets'; cap?: string; mask?: boolean; back?: string; belly?: number; scale?: number }
 
 export function makeMan(mat: THREE.Material, L: ManLook) {
   const r = new Rig(), sk = L.skin ?? '#d99a6c', hair = L.hair ?? '#241a18', b = L.belly ?? 1;
@@ -168,6 +168,8 @@ export function makeMan(mat: THREE.Material, L: ManLook) {
   if (L.mask) { r.ball('head', '#17171b', 0, 0.1, 0.012, 0.194, 0.105, 0.187, undefined, 12); r.box('head', '#17171b', 0, 0.12, 0.17, 0.12, 0.09, 0.09); }
   if (L.back) { r.box('body', L.back, 0, 0.34, -0.32, 0.44, 0.44, 0.34); r.box('body', '#fff6d8', 0, 0.36, -0.495, 0.3, 0.14, 0.01); }
   if (L.hold === 'gift') { r.box('foreL', '#d5402b', 0, -0.32, 0.05, 0.2, 0.17, 0.2); r.box('foreL', '#f2c23c', 0, -0.32, 0.05, 0.04, 0.175, 0.205); r.box('foreL', '#f2c23c', 0, -0.32, 0.05, 0.205, 0.175, 0.04); }
+  if (L.hold === 'net') { r.cyl('foreR', '#c9a15a', 0, -0.2, 0.45, 0.018, 0.018, 1.2, [1.45, 0, 0], 5); r.part('foreR', new THREE.TorusGeometry(0.27, 0.02, 5, 14), '#d5402b', 0, -0.27, 1.28, [1, 1, 1], [Math.PI / 2, 0, 0]); r.cyl('foreR', '#e9f1ee', 0, -0.45, 1.28, 0.05, 0.25, 0.36, undefined, 9); }
+  if (L.hold === 'tickets') { r.box('foreL', '#fff6d8', 0, -0.25, 0.1, 0.24, 0.02, 0.32, [0.5, 0, 0]); for (let i = 0; i < 6; i++) r.box('foreL', ['#e0487f', '#2f7fb0', '#3f9a5a'][i % 3], (i % 2 ? 0.055 : -0.055), -0.235 - Math.floor(i / 2) * -0.045, 0.02 + Math.floor(i / 2) * 0.09, 0.09, 0.012, 0.07, [0.5, 0, 0]); }
   if (L.hold === 'phone') r.box('foreR', '#20242c', 0, -0.25, 0.05, 0.08, 0.02, 0.15);
   if (L.hold === 'fan') r.ball('foreR', '#d9b56a', 0, -0.33, 0.06, 0.13, 0.13, 0.012);
   if (L.hold === 'tray') { r.cyl('body', '#b9884c', 0, 0.3, 0.44, 0.27, 0.3, 0.07, undefined, 12); for (let i = 0; i < 7; i++) r.ball('body', '#d98a32', Math.cos(i * 0.9) * (i ? 0.17 : 0), 0.36, 0.44 + Math.sin(i * 0.9) * (i ? 0.17 : 0), 0.06, 0.05, 0.06); }

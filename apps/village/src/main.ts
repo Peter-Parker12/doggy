@@ -9,7 +9,8 @@ import * as THREE from 'three';
 import { isMuted, pauseAudio, setMuted, sfx, startAudio } from './audio';
 import { fakeStick, initInput, input, readInput } from './input';
 import { muteIcon, banner, clearFloats, el, sheet, tickFloats } from './ui';
-import { Game } from './game';
+import { Game, goTo, savedMap } from './game';
+import { Hem } from './hem';
 import { Minimap } from './minimap';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#c')!;
@@ -18,9 +19,10 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.NoToneMapping;
 let ratio = Math.min(devicePixelRatio, 2);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 260);
-const game = new Game(camera, renderer);
+const saigon = savedMap() === 'saigon', game = new (saigon ? Hem : Game)(camera, renderer);
+if (saigon) { document.title = 'Doggy: Hẻm Sài Gòn'; el.title.querySelector('.logo p')!.textContent = 'Mực lên phố tìm Vện'; el.map.querySelector('li:last-child')!.lastChild!.textContent = 'Mì Gói'; }
 
-const map = new Minimap(el.map, el.map.querySelector('canvas')!);
+const map = new Minimap(el.map, el.map.querySelector('canvas')!, game.mapArt());
 let W = 0, H = 0;
 function resize() {
   W = innerWidth; H = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(W, H, false);
@@ -33,6 +35,8 @@ el.how.textContent = touch ? 'Ngón trái để chạy và rẽ, vuốt nửa ph
 const pickView = (fps: boolean) => { game.fps = fps; for (const b of el.pick.querySelectorAll('button')) b.setAttribute('aria-checked', String((b.dataset.v === '1') === fps)); };
 for (const b of el.pick.querySelectorAll('button')) b.onclick = () => pickView(b.dataset.v === '1');
 pickView(game.fps);
+if (!location.pathname.startsWith('/village')) el.title.querySelector('a')!.remove(); // the way back to the online maps, only where they are
+for (const b of el.where.querySelectorAll('button')) { const on = b.dataset.m === savedMap(); b.setAttribute('aria-checked', String(on)); b.onclick = () => { if (!on) goTo(b.dataset.m as 'xomque' | 'saigon'); }; }
 muteIcon(false);
 el.mute.onclick = () => { setMuted(!isMuted()); muteIcon(isMuted()); };
 /** The big map stops the clock while it is open. */
@@ -83,7 +87,7 @@ function frame(now: number) {
   // Drop resolution on phones that cannot keep up.
   if (game.started && !game.paused && ++frames > 40) { slow = slow * 0.97 + (real > 1 / 34 ? 1 : 0) * 0.03; if (slow > 0.6 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.78); slow = 0; frames = 0; resize(); } }
 }
-document.fonts.ready.then(() => { el.go.disabled = false; el.go.textContent = game.hasSave() ? 'Quậy tiếp' : 'Vào xóm'; });
+document.fonts.ready.then(() => { el.go.disabled = false; el.go.textContent = game.hasSave() ? 'Quậy tiếp' : saigon ? 'Vào hẻm' : 'Vào xóm'; });
 requestAnimationFrame(frame);
 
 // Hook for the automated play-through in tools/ (step the clock by hand, no waiting).

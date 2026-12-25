@@ -47,3 +47,27 @@ export const NIGHT: { who: number; kind: 'ship' | 'khach' | 'trom'; say: string[
 ];
 export const RANKS: [number, string][] = [[0, 'Chó vô danh'], [18, 'Chó có tiếng'], [38, 'Chó đầu ngõ'], [60, 'Chó gộc'], [82, 'Đại ca xóm']];
 export const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+/** Map 2: what changes in the alley. Anything not listed here is said the same way in both maps. */
+export const HEM_L: Partial<typeof L> = {
+  startle: ['Trời đất ơi!', 'Hết hồn hà!', 'Con chó này!', 'Giật mình muốn xỉu!', 'Ủa gì vậy?!'],
+  chase: ['Đứng lại coi!', 'Chó nhà ai vậy nè?', 'Trả đây!', 'Bắt nó lại!'],
+  giveUp: ['Thôi bỏ đi...', 'Mệt quá, về.', 'Chạy gì lẹ dữ.', 'Bữa sau biết tay.'],
+  slip: ['Á á á!', 'Trời ơi cái lưng!', 'Đứa nào ị ở đây?!'],
+  caught: ['Bắt được rồi nha!', 'Cho chừa nghe chưa!', 'Hết chạy rồi hả?'],
+  beg: ['Rồi rồi, nè con.', 'Nhìn cái mặt thấy thương ghê.', 'Ăn đi, ăn lẹ đi.'],
+  begNo: ['Hết rồi con ơi.', 'Mới ăn đó mà!', 'Để người ta còn bán.'],
+  chorus: ['Khuya rồi, để người ta ngủ!', 'Nguyên hẻm loạn hết rồi!', 'Chó nhà ai dữ vậy?'],
+  driver: ['Bin bin! Coi chừng!', 'Né né né!', 'Ủa, chó cũng qua đường hả?', 'Từ từ em ơi!'],
+  driverPass: ['Rồi, qua đi cưng.', 'Lịch sự ghê ta.'],
+  rival: ['Cột này của hẻm 47.', 'Đè lên nè!', 'Hôi quá, để tao sửa.'],
+  rivalRun: ['Ẳng! Đi liền, đi liền!', 'Giỡn chút mà!', 'Thôi cho xin!'],
+  lu: ['Khò...', 'Ở đây mười năm chưa ngủ đủ giấc.', 'Né ra, che nắng của bác.'],
+  vangStart: ['Hẻm 47 có luật của hẻm 47!', 'Chó quê mà đòi giành cột hả?', 'Biết tao là ai không?'],
+  gooseStart: ['Chợ này ai cho mày vô?', 'Muốn hỏi chuyện thì đánh thắng tao đã!', 'Nhỏ xíu mà gan dữ!'],
+  goose: ['Chợ này tao coi.', 'Nhìn gì? Mua gì không?', 'Đi chỗ khác chơi.'],
+  gooseLost: ['Thôi thôi, tao thua! Mày muốn hỏi gì?', 'Đại ca ăn xương không, em để dành.', 'Ai ăn hiếp đại ca thì nói em.'],
+  foeWin: ['Về quê đi em!', 'Tập thêm rồi quay lại nha!'],
+  foeBored: ['Ủa, chạy hả?', 'Nhát dữ!'],
+};
+/** Mì Gói, the street dog who knows every alley. One hint per mission. */
+export const MIGOI: Record<string, string> = { den: 'Ê, chó lạ! Lại đây coi.', gam: 'Cứ đi thẳng vô gầm xe, khỏi suy nghĩ.', quan: 'Bà Sáu dễ. Chú Tám phải quen mặt. Cô Hai thì cần người rao.', qua: 'Đi đều chân. Xe tự né mày, đừng né xe!', bat: 'Thấy vợt là chui gầm xe liền nha!', cot: 'Thằng Ki hay quay lại tè đè. Sủa hai nhịp là nó chạy.', ki: 'Nó gừ là sắp lao. Né cái đã rồi hẵng cắn!', trum: 'Sẹo húc bể cả thùng xốp. Chui gầm xe tải cho nó húc xe!', vet: 'Nó thua rồi đó. Hỏi nó về Vện đi.', tudo: 'Hẻm này giờ của mày rồi, đại ca.' };

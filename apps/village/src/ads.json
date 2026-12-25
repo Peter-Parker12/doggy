@@ -1,9 +1,15 @@
 {
-  "ghiChu": "Mỗi vị trí là một chỗ bán quảng cáo. Đổi chữ và màu ở đây, không cần sửa code. Hiện là thương hiệu hư cấu.",
+  "ghiChu": "Mỗi vị trí là một chỗ bán quảng cáo (slots: Xóm quê, saigon: Hẻm Sài Gòn). Đổi chữ và màu ở đây, không cần sửa code. Hiện là thương hiệu hư cấu.",
   "slots": [
     { "id": "bien_cong_lang", "brand": "XƯƠNG VIP", "line": "Gặm một miếng, quên lối về", "bg": "#c8321f", "fg": "#ffe9b0" },
     { "id": "bang_ron_ngo", "brand": "SPA BỐN CHÂN", "line": "Tắm khô cho chó sợ nước", "bg": "#1f5f8b", "fg": "#ffffff" },
     { "id": "bien_tap_hoa", "brand": "TẠP HOÁ CÔ BA", "line": "Có bán pate, có cho nợ", "bg": "#f2b92c", "fg": "#4a1a10" },
     { "id": "bien_cho", "brand": "THÚ Y BÁC SĨ MÈO", "line": "Chích nhẹ, sủa ít", "bg": "#2f7d4f", "fg": "#fff6d8" }
+  ],
+  "saigon": [
+    { "id": "sg_dau_hem", "brand": "XƯƠNG VIP", "line": "Lên phố rồi vẫn gặm", "bg": "#c8321f", "fg": "#ffe9b0" },
+    { "id": "sg_mat_duong", "brand": "SPA BỐN CHÂN", "line": "Tắm xong thơm cả hẻm", "bg": "#1f5f8b", "fg": "#ffffff" },
+    { "id": "sg_quan_com", "brand": "PET SHOP GÂU GÂU", "line": "Đồ chó xịn, giá chó thường", "bg": "#f2b92c", "fg": "#4a1a10" },
+    { "id": "sg_cho_dem", "brand": "THÚ Y BÁC SĨ MÈO", "line": "Mở tới khuya, chích vẫn nhẹ", "bg": "#2f7d4f", "fg": "#fff6d8" }
   ]
 }

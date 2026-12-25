@@ -6,7 +6,7 @@ import { Batch, makeMaterials, rnd, rr } from './build';
  * Xóm quê Bắc Bộ, modelled after Đường Lâm: laterite walls, a house-shaped village gate, banyan + pond,
  * communal house, well, brick lanes, soy-sauce jars. x = east, z = south, metres.
  */
-export interface Box { x0: number; z0: number; x1: number; z1: number; h: number }
+export interface Box { x0: number; z0: number; x1: number; z1: number; h: number; /** Something parked: Mực can crawl under it, nobody else can. */ low?: boolean }
 export interface Round { x: number; z: number; r: number; h?: number }
 export interface Mark { x: number; z: number; r: number; name: string; pts: number; mine: boolean; say?: string }
 export const boxes: Box[] = [];
@@ -16,6 +16,8 @@ export const yards: { x0: number; z0: number; x1: number; z1: number }[] = [];
 export const rounds: Round[] = [];
 export const marks: Mark[] = [];
 export const pond = { x: -17, z: 41, r: 7.5 };
+/** Where to drink. */
+export const WATER = [{ x: pond.x, z: pond.z, r: pond.r + 1.1 }, { x: 10.6, z: -10.6, r: 1.3 }];
 export const HAY = { x: -20.5, z: 25 };
 export const BOWL = { x: -9, z: 16.2 };
 export const BED = { x: -13.5, z: 16.4 };
@@ -25,18 +27,19 @@ export const RICE = { x: -9.4, z: 21, w: 4.6, d: 3.4 };
 export const NEST = { x: 17.5, z: 23.4 };
 /** Chase view: whatever stands between the camera and Mực is cut open, so the camera never has to move. */
 export const cutaway = {
-  uCam: { value: new THREE.Vector3() }, uDog: { value: new THREE.Vector3() }, mats: [] as THREE.Material[],
+  uCam: { value: new THREE.Vector3() }, uDog: { value: new THREE.Vector3() }, /** 1 while the camera is inside a building: everything in front of Mực opens up. */ uIn: { value: 0 }, mats: [] as THREE.Material[],
   add(m: THREE.Material) {
     this.mats.push(m); m.defines = m.defines ?? {};
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uCam = this.uCam; sh.uniforms.uDog = this.uDog;
+      sh.uniforms.uCam = this.uCam; sh.uniforms.uDog = this.uDog; sh.uniforms.uIn = this.uIn;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n#ifdef CUTAWAY\nvarying vec3 vWP;\n#endif').replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef CUTAWAY\nvec4 cw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ncw = instanceMatrix * cw;\n#endif\nvWP = (modelMatrix * cw).xyz;\n#endif');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#ifdef CUTAWAY\nvarying vec3 vWP; uniform vec3 uCam; uniform vec3 uDog;\n#endif').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#ifdef CUTAWAY\nvarying vec3 vWP; uniform vec3 uCam; uniform vec3 uDog; uniform float uIn;\n#endif').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         #ifdef CUTAWAY
         { vec3 ab = uDog - uCam; float t = dot(vWP - uCam, ab) / dot(ab, ab);
+          float dith = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           if (t < 0.93 && vWP.y > 0.12 + uDog.y - 0.5) { float r = distance(vWP, uCam + ab * t) / max(0.02, t * 2.3 + 0.25);
-            float dith = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-            if (r < 0.8 + 0.2 * dith) discard; } }
+            if (r < 0.8 + 0.2 * dith) discard; }
+          if (uIn > dith && vWP.y > 0.12 + uDog.y - 0.5 && dot(vWP.xz - uCam.xz, ab.xz) < 0.82 * dot(ab.xz, ab.xz)) discard; }
         #endif`);
     };
   },
@@ -45,8 +48,8 @@ export const cutaway = {
 export const LIMIT = { x0: -49, x1: 49, z0: -50, z1: 56 };
 
 const LAT = '#dd9d62', LAT2 = '#d08c55', ROOF = '#bd6844', WOOD = '#7d4a2e', DARK = '#553221', BRICK = '#d69a78', LANE = '#d2b092', LEAF = '#5f8f3a', GOLD = '#dfb24e';
-const solid = (x: number, z: number, w: number, d: number, h = 2) => boxes.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h });
-const mark = (x: number, z: number, r: number, name: string, pts: number, say?: string) => marks.push({ x, z, r, name, pts, mine: false, say });
+export const solid = (x: number, z: number, w: number, d: number, h = 2) => boxes.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h });
+export const mark = (x: number, z: number, r: number, name: string, pts: number, say?: string) => marks.push({ x, z, r, name, pts, mine: false, say });
 
 export const onLane = (x: number, z: number) => (Math.abs(x) < 2.4 && z > -30 && z < 54) || (Math.abs(z - 4) < 2.2 && Math.abs(x) < 48);
 export function groundY(x: number, z: number) {
@@ -141,19 +144,19 @@ const bamboo = (b: Batch, x: number, z: number) => {
     b.ball(X + lx * 0.5, h * 0.62, Z + lz * 0.5, rr(0.8, 1.2), 0.6, rr(0.8, 1.2), '#5d8736', { det: 0, ry: rnd() * 3, jit: 0.03 });
   }
 };
-const pole = (b: Batch, x: number, z: number) => {
+export const pole = (b: Batch, x: number, z: number) => {
   b.box(x, 0, z, 0.26, 6.6, 0.26, '#a9a49a').box(x, 5.9, z, 1.2, 0.12, 0.12, '#6b665e').box(x + 0.2, 4.4, z, 0.36, 0.5, 0.26, '#7f8b8c');
   rounds.push({ x, z, r: 0.22 });
   mark(x, z, 1.5, 'cột điện', 20);
 };
-const wire = (b: Batch, a: number[], c: number[]) => {
+export const wire = (b: Batch, a: number[], c: number[]) => {
   for (const [o, sag] of [[-0.5, 0.7], [0, 1.05], [0.5, 0.8]]) {
     let p = [a[0] + o, 6, a[1]];
     for (let i = 1; i <= 5; i++) { const t = i / 5, q = [a[0] + (c[0] - a[0]) * t + o, 6 - sag * 4 * t * (1 - t), a[1] + (c[1] - a[1]) * t]; b.bar(p, q, 0.018, '#2a2523', 3); p = q; }
   }
 };
 
-const tree = (b: Batch, x: number, z: number, h = 2.6, fruit = '') => {
+export const tree = (b: Batch, x: number, z: number, h = 2.6, fruit = '') => {
   b.cyl(x, 0, z, 0.2, 0.13, h, 6, '#7d6248');
   for (let i = 0; i < 5; i++) { const a = i * 1.26, r = i ? 0.95 : 0; b.ball(x + Math.cos(a) * r, h + 0.6 + (i ? 0 : 0.65), z + Math.sin(a) * r, 1.15, 0.85, 1.15, i % 2 ? '#5b8f39' : '#6ea345', { ry: a, jit: 0.03 }); }
   if (fruit) for (let i = 0; i < 7; i++) { const a = i * 0.9; b.ball(x + Math.cos(a) * 1.7, h + rr(0, 0.7), z + Math.sin(a) * 1.7, 0.16, 0.18, 0.16, fruit, { det: 0 }); }
@@ -303,7 +306,7 @@ export function buildWorld(scene: THREE.Scene) {
   for (let i = 0; i < 9; i++) { const x = -110 + i * 27; b.geo(new THREE.ConeGeometry(rr(20, 30), rr(14, 30), 6), '#7d9fa8', new THREE.Matrix4().makeTranslation(x, 5, -122 + (i % 2) * 8), { jit: 0.02 }); }
 
   // Ad positions (frames only; the text is one texture shared by all signs)
-  const sign = signSheet();
+  const sign = signSheet(ads.slots, [['LÀNG GÂU', '#8f2416'], ['ĐÌNH LÀNG GÂU', '#5a1810']]);
   for (const x of [6.4, 10.6]) b.bar([x, 0, 35.2], [x, 3.7, 35.2], 0.09, '#6a7075'); b.box(8.5, 1.6, 35.2, 4.9, 2.2, 0.1, '#51565a'); rounds.push({ x: 6.4, z: 35.2, r: 0.15 }, { x: 10.6, z: 35.2, r: 0.15 }); mark(6.4, 35.2, 1.3, 'chân biển quảng cáo', 30);
   sign.add(0, 8.5, 2.7, 35.13, 4.7, 2.0, Math.PI); sign.add(0, 8.5, 2.7, 35.27, 4.7, 2.0, 0);
   b.bar([-2.9, 4.5, 0.6], [2.9, 4.5, 0.6], 0.015, '#dddddd', 3); sign.add(1, 0, 3.95, 0.6, 4.6, 0.95, 0); sign.add(1, 0, 3.95, 0.58, 4.6, 0.95, Math.PI);
@@ -320,18 +323,18 @@ export function buildWorld(scene: THREE.Scene) {
   return { mats, nest };
 }
 
-/** One 1024 texture holding every written sign, including the ad slots from ads.json. */
-function signSheet() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 1536;
-  const g = c.getContext('2d')!, H = 256;
+/** One texture holding every written sign: the ad slots first, then plain boards [text, background, letters]. Each is 4 times as wide as high; res = pixels kept. */
+export function signSheet(slots: { brand: string; line: string; bg: string; fg: string }[], boards: string[][], res = 1) {
+  const H = 256, all = (slots.length + boards.length) * H, c = document.createElement('canvas'); c.width = 1024 * res; c.height = all * res;
+  const g = c.getContext('2d')!; g.scale(res, res);
   const fit = (t: string, y: number, max: number, size: number, font: string) => { do { g.font = `${size}px ${font}`; size -= 2; } while (g.measureText(t).width > max); g.fillText(t, 512, y); };
   const paint = () => {
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    ads.slots.forEach((s, i) => {
+    slots.forEach((s, i) => {
       g.fillStyle = s.bg; g.fillRect(0, i * H, 1024, H); g.strokeStyle = s.fg; g.lineWidth = 8; g.strokeRect(14, i * H + 14, 996, H - 28);
       g.fillStyle = s.fg; fit(s.brand, i * H + 112, 900, 150, 'Lalezar'); fit(s.line, i * H + 200, 880, 54, '"Be Vietnam Pro"');
     });
-    [['LÀNG GÂU', '#8f2416'], ['ĐÌNH LÀNG GÂU', '#5a1810']].forEach(([t, bg], k) => { const y = (4 + k) * H; g.fillStyle = bg; g.fillRect(0, y, 1024, H); g.strokeStyle = '#e8bf58'; g.lineWidth = 10; g.strokeRect(12, y + 12, 1000, H - 24); g.fillStyle = '#f5d57a'; fit(t, y + 138, 920, 200, 'Lalezar'); });
+    boards.forEach(([t, bg, ink], k) => { const y = (slots.length + k) * H; g.fillStyle = bg; g.fillRect(0, y, 1024, H); g.strokeStyle = ink ?? '#e8bf58'; g.lineWidth = 10; g.strokeRect(12, y + 12, 1000, H - 24); g.fillStyle = ink ?? '#f5d57a'; fit(t, y + 138, 920, 200, 'Lalezar'); });
   };
   paint();
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
@@ -339,7 +342,7 @@ function signSheet() {
   const p: number[] = [], n: number[] = [], u: number[] = [];
   return {
     add(row: number, x: number, y: number, z: number, w: number, h: number, ry: number) {
-      const cs = Math.cos(ry), sn = Math.sin(ry), v1 = 1 - (row * H) / 1536, v0 = 1 - ((row + 1) * H) / 1536;
+      const cs = Math.cos(ry), sn = Math.sin(ry), v1 = 1 - (row * H) / all, v0 = 1 - ((row + 1) * H) / all;
       const q = (a: number, b: number) => { p.push(x + (cs * a * w) / 2, y + (b * h) / 2, z - (sn * a * w) / 2); n.push(sn, 0, cs); u.push(a > 0 ? 1 : 0, b > 0 ? v1 : v0); };
       q(-1, -1); q(1, -1); q(1, 1); q(-1, -1); q(1, 1); q(-1, 1);
     },
@@ -363,10 +366,10 @@ export function standY(x: number, z: number, y: number) {
 /** The wall (fence height) this spot is on, if any. */
 export const wallAt = (x: number, z: number) => boxes.find((b) => b.h > 1.2 && b.h < 2.2 && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
 /** Push a circle out of walls. Returns true if something was touched. */
-export function collide(p: { x: number; z: number }, r: number, y = 0) {
+export function collide(p: { x: number; z: number; crawl?: boolean }, r: number, y = 0) {
   let hit = false;
   for (const b of boxes) {
-    if (p.x < b.x0 - r || p.x > b.x1 + r || p.z < b.z0 - r || p.z > b.z1 + r) continue;
+    if ((b.low && p.crawl) || p.x < b.x0 - r || p.x > b.x1 + r || p.z < b.z0 - r || p.z > b.z1 + r) continue;
     const cx = Math.max(b.x0, Math.min(p.x, b.x1)), cz = Math.max(b.z0, Math.min(p.z, b.z1)), dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
     if (d >= r || clears(y, b.h)) continue;
     hit = true;

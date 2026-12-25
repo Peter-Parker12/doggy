@@ -186,7 +186,8 @@ function canvasTex(size: number, draw: (g: CanvasRenderingContext2D, s: number) 
 }
 const grey = (v: number) => `rgb(${v},${v},${v})`;
 
-export function makeMaterials(): Record<Tex, THREE.Material> {
+/** city: the same four slots painted as stained plaster, corrugated iron and pavement tiles. */
+export function makeMaterials(city = false): Record<Tex, THREE.Material> {
   // Laterite: big pitted blocks in running bond.
   const stone = canvasTex(256, (g, s) => {
     g.fillStyle = grey(150); g.fillRect(0, 0, s, s);
@@ -220,5 +221,15 @@ export function makeMaterials(): Record<Tex, THREE.Material> {
     }
   });
   const mk = (map?: THREE.Texture) => new THREE.MeshLambertMaterial({ vertexColors: true, map: map ?? null, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide });
+  if (city) {
+    const plaster = canvasTex(256, (g, s) => { // rain streaks and patched corners
+      g.fillStyle = grey(246); g.fillRect(0, 0, s, s);
+      for (let i = 0; i < 46; i++) { const x = rr(0, s), w = rr(2, 9), h = rr(30, 150), q = g.createLinearGradient(0, 0, 0, h), y = rr(0, s - h); q.addColorStop(0, 'rgba(70,62,50,0.13)'); q.addColorStop(1, 'rgba(70,62,50,0)'); g.save(); g.translate(x, y); g.fillStyle = q; g.fillRect(0, 0, w, h); g.restore(); }
+      for (let i = 0; i < 9; i++) { g.fillStyle = `rgba(110,96,80,${rr(0.04, 0.1)})`; g.fillRect(rr(0, s), rr(0, s), rr(14, 50), rr(8, 26)); }
+    });
+    const iron = canvasTex(128, (g, s) => { for (let x = 0; x < s; x++) { g.fillStyle = grey(Math.round(212 + Math.sin((x / s) * Math.PI * 24) * 40)); g.fillRect(x, 0, 1, s); } for (let i = 0; i < 24; i++) { g.fillStyle = `rgba(120,60,20,${rr(0.06, 0.2)})`; g.fillRect(rr(0, s), rr(0, s), rr(1, 4), rr(6, 30)); } });
+    const paving = canvasTex(256, (g, s) => { const n = 4, q = s / n; g.fillStyle = grey(176); g.fillRect(0, 0, s, s); for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { g.fillStyle = grey(rr(222, 252)); g.fillRect(c * q + 1.5, r * q + 1.5, q - 3, q - 3); } });
+    return { plain: mk(), stone: mk(plaster), tile: mk(iron), brick: mk(paving) };
+  }
   return { plain: mk(), stone: mk(stone), tile: mk(tile), brick: mk(brick) };
 }

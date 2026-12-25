@@ -4,18 +4,20 @@ import { BOWL, FEAST, HAY, boxes, eaves, pond, rounds, yards } from './world';
 /** Round minimap (turns with the camera). Tap it for the whole village, north up, with place names. */
 const S = 6, X0 = -56, Z0 = -56, W = 112, H = 118;
 const PLACES: [string, number, number][] = [['Nhà Mực', -14, 20], ['Nhà trưởng thôn', -16, -14], ['Nhà bà Lụa', 14, 20], ['Tạp hoá', 16, -13.6], ['Giếng', 9, -6], ['Đình', 0, -41], ['Cổng làng', 0, 35.5], ['Ao sen', pond.x, pond.z], ['Gốc đa', 11, 45]];
+export interface MapArt { places: [string, number, number][]; paint(box: (x0: number, z0: number, x1: number, z1: number, c: string) => void, dot: (x: number, z: number, r: number, c: string) => void): void }
 const INK = '#2a1510';
 
 export class Minimap {
   big = false;
   private base = document.createElement('canvas'); private g: CanvasRenderingContext2D; private tick = 0;
-  constructor(private btn: HTMLElement, private cv: HTMLCanvasElement) { this.g = cv.getContext('2d')!; this.paintBase(); }
+  constructor(private btn: HTMLElement, private cv: HTMLCanvasElement, private art: MapArt | null = null) { this.g = cv.getContext('2d')!; this.paintBase(); }
 
   /** The village itself never changes: draw it once. */
   private paintBase() {
     this.base.width = W * S; this.base.height = H * S; const g = this.base.getContext('2d')!; g.scale(S, S); g.translate(-X0, -Z0);
     const box = (x0: number, z0: number, x1: number, z1: number, c: string) => { g.fillStyle = c; g.fillRect(x0, z0, x1 - x0, z1 - z0); };
     const dot = (x: number, z: number, r: number, c: string) => { g.fillStyle = c; g.beginPath(); g.arc(x, z, r, 0, 7); g.fill(); };
+    if (this.art) { box(X0, Z0, X0 + W, Z0 + H, '#8d8a84'); this.art.paint(box, dot); return; }
     box(X0, Z0, X0 + W, Z0 + H, '#6f9b3c'); box(-50, -51, 50, 33.5, '#d9c48c'); box(-27, 33, 27, 57, '#d9c48c');
     for (const y of yards) box(y.x0, y.z0, y.x1, y.z1, '#e8b796');
     box(-2.3, -30, 2.3, 62, '#fff3d6'); box(-48, 1.8, 48, 6.2, '#fff3d6');
@@ -36,7 +38,7 @@ export class Minimap {
     const m = game.mapData(), big = this.big, k = big ? Math.min(css / W, cssH / H) : css / 2 / 25; // pixels per metre
     const rot = big ? 0 : -Math.PI / 2 - Math.atan2(Math.cos(m.cam), Math.sin(m.cam)), cx = css / 2, cy = big ? cssH / 2 : css * 0.56, ox = big ? X0 + W / 2 : m.x, oz = big ? Z0 + H / 2 : m.z, c = Math.cos(rot), s = Math.sin(rot);
     const at = (x: number, z: number): [number, number] => { const dx = (x - ox) * k, dz = (z - oz) * k; return [cx + dx * c - dz * s, cy + dx * s + dz * c]; };
-    g.setTransform(q, 0, 0, q, 0, 0); g.fillStyle = '#6f9b3c'; g.fillRect(0, 0, css, cssH);
+    g.setTransform(q, 0, 0, q, 0, 0); g.fillStyle = this.art ? '#8d8a84' : '#6f9b3c'; g.fillRect(0, 0, css, cssH);
     g.save(); g.translate(cx, cy); g.rotate(rot); g.scale(k, k); g.translate(-ox, -oz); g.imageSmoothingEnabled = true; g.drawImage(this.base, X0, Z0, W, H); g.restore();
     const dot = (x: number, z: number, r: number, fill: string, line = 1.5) => { const [a, b] = at(x, z); g.beginPath(); g.arc(a, b, r, 0, 7); g.fillStyle = fill; g.fill(); if (line) { g.lineWidth = line; g.strokeStyle = INK; g.stroke(); } };
     const u = big ? 1.35 : 1;
@@ -47,7 +49,7 @@ export class Minimap {
     for (const d of m.dogs) dot(d.x, d.z, 3.6 * u, d.color);
     if (big) {
       g.font = `800 ${Math.max(11, Math.min(14, css / 28))}px "Be Vietnam Pro", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      for (const [t, x, z] of PLACES) { const [a, b] = at(x, z); g.lineWidth = 4; g.strokeStyle = '#fff8e2'; g.strokeText(t, a, b); g.fillStyle = INK; g.fillText(t, a, b); }
+      for (const [t, x, z] of this.art?.places ?? PLACES) { const [a, b] = at(x, z); g.lineWidth = 4; g.strokeStyle = '#fff8e2'; g.strokeText(t, a, b); g.fillStyle = INK; g.fillText(t, a, b); }
     }
     if (m.goal) { // keep the goal on the rim when it is out of range
       let [a, b] = at(m.goal.x, m.goal.z); if (!big) { const dx = a - css / 2, dy = b - css / 2, e = Math.hypot(dx, dy), R = css / 2 - 9; if (e > R) { a = css / 2 + (dx / e) * R; b = css / 2 + (dy / e) * R; } }

@@ -7,7 +7,7 @@ Bản chơi thử đang chạy: https://claude.ai/artifact/KV8XbXBvwCaov3cJyxg1B
 
 ## Đang ở đâu
 
-Giai đoạn 2 đã làm xong phần code (ngày 25/12/2026), **chờ Paul cho người lạ chơi thử hết map trên điện thoại thật**. Mọi việc mới nằm trong `apps/village`, trên nhánh `claude/project-thread-8fx7bx`.
+Giai đoạn 2 đã làm xong phần code (ngày 25/12/2026), **chờ Paul cho người lạ chơi thử hết map trên điện thoại thật**. Cùng ngày Paul bảo làm luôn map Sài Gòn: đã có map 2 chơi một mình trong `apps/village` (nhánh `claude/project-thread-9b3qzu`), phần chơi chung nhiều người chưa làm.
 
 | Giai đoạn | Nội dung | Cổng duyệt |
 |---|---|---|
@@ -28,7 +28,7 @@ pnpm install
 pnpm --filter @dog/village dev        # http://localhost:5173, điện thoại cùng Wi-Fi mở địa chỉ Network
 pnpm --filter @dog/village typecheck
 pnpm --filter @dog/village build      # ra đúng một file apps/village/dist/index.html
-pnpm --filter @dog/village playtest   # build trước; tự chơi bằng Chrome, chụp ảnh vào playtest/shots (ONLY=phase2 để chạy riêng giai đoạn 2)
+pnpm --filter @dog/village playtest   # build trước; tự chơi bằng Chrome, chụp ảnh vào playtest/shots (ONLY=phase2 hoặc ONLY=saigon để chạy riêng một phần)
 ```
 
 Sau mỗi thay đổi: typecheck, build, playtest, rồi **mở ảnh ra xem**. Lỗi ở game này chủ yếu nhìn mới thấy. Đồng hồ trong playtest chạy bằng tay qua `__doggy.run(giây)`, nên đừng dùng `setTimeout` cho luật chơi.
@@ -40,14 +40,16 @@ Sau mỗi thay đổi: typecheck, build, playtest, rồi **mở ảnh ra xem**. 
 - `game.ts`: luật chơi, nhiệm vụ (`missions`, mỗi cái có `id`), người, xe, cốt truyện, camera. Mốc quan trọng: `context()` quyết định nút vàng, `stepAct()` chạy từng hành động, `stepMan()` là hành vi người, `stepFoe()` là đánh nhau (Vàng, ngỗng), `cheer()` và `love` là tán Bông, `stepGuard()` và `react()` là trông nhà ban đêm, `enter()` dựng cảnh cho nhiệm vụ. Hẹn giờ trong luật chơi dùng `later()`.
 - `world.ts`: dựng xóm, va chạm (`boxes`, `rounds`, có chiều cao để nhảy qua hoặc đứng lên), chỗ tè được (`marks`), khoét vật chắn (`cutaway`).
 - `build.ts`: gộp khối tĩnh thành vài lệnh vẽ. `rig.ts`, `anim.ts`: chó và người, mỗi nhân vật một lệnh vẽ, dáng tạo bằng công thức.
-- `lines.ts`: toàn bộ lời thoại. `ads.json`: bốn biển quảng cáo.
+- `lines.ts`: toàn bộ lời thoại. `ads.json`: bốn biển quảng cáo mỗi map.
+- `hem.ts`, `hemworld.ts`: map 2 Hẻm Sài Gòn. `class Hem extends Game`, chỉ ghi đè chỗ khác map 1 (`place`, `cast`, `traffic`, `jobs`, `stepBike`...). Hàm dựng của `Game` gọi các hàm này, nên trường của `Hem` phải `declare` và gán trong `cast()`. `hides` là xe chui gầm được, `Box.low` cho phép chui.
+- Mỗi lần tải trang chỉ dựng một map (`savedMap`, `goTo`, khoá `doggy.map`).
 - `ui.ts`, `input.ts`, `minimap.ts`, `audio.ts` (âm thanh tổng hợp, không có file), `style.css`.
 
 ## Quy tắc đã chốt với Paul
 
 - **Điện thoại trước.** Dưới 150.000 tam giác và 100 lệnh vẽ mỗi khung hình. Không tải thêm file ngoài. Nút phải bấm được ở màn hình rộng 360 px, cả dọc lẫn ngang.
 - **Hai góc nhìn:** nhìn từ sau thì camera **khoá cứng**, không tự xoay, không zoom, không rung (`CHASE`); FPS nhìn từ mắt chó (`stepEye`). Hai góc lái giống nhau.
-- **Đừng làm mất tiến trình đã lưu.** Khoá `doggy.xomque.v1` lưu theo `id` nhiệm vụ, danh sách việc đã xong nằm trong `did`. Thêm nhiệm vụ thì đặt `id` mới, đừng đổi `id` cũ.
+- **Đừng làm mất tiến trình đã lưu.** Khoá `doggy.xomque.v1` (map 1) và `doggy.saigon.v1` (map 2) lưu theo `id` nhiệm vụ, danh sách việc đã xong nằm trong `did`. Thêm nhiệm vụ thì đặt `id` mới, đừng đổi `id` cũ.
 - **Hài nhưng không tục:** tán gái chỉ ám chỉ (bụi rơm rung, tim bay, bà chủ xách chổi), không vẽ cảnh thật. Không máu me, không có cảnh chó bị hại, kể cả bọn trộm chó.
 - **Nhân vật riêng.** Không dùng tên, hình, lời thoại của series "8 Lạng Nửa Cân"; chỉ lấy tinh thần chó quê lên phố.
 - **Mỗi vùng một kiểu chó:** tập tính, tuyệt chiêu và nhiệm vụ viết riêng, không sinh từ khuôn mẫu. Map dựng theo địa điểm thật (map 1: làng cổ Đường Lâm). Không đùa trên giọng nói hay phong tục.

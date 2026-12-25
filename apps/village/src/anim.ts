@@ -1,6 +1,6 @@
 import type { Rig } from './rig';
 
-export type DogMode = 'idle' | 'move' | 'eat' | 'pee' | 'poop' | 'sleep' | 'beg' | 'sit' | 'hit' | 'howl' | 'drink' | 'jump' | 'lick' | 'nuzzle' | 'groom' | 'growl' | 'lunge' | 'dazed';
+export type DogMode = 'idle' | 'move' | 'eat' | 'pee' | 'poop' | 'sleep' | 'beg' | 'sit' | 'hit' | 'howl' | 'drink' | 'jump' | 'lick' | 'nuzzle' | 'groom' | 'growl' | 'lunge' | 'dazed' | 'crawl';
 export interface DogPose { mode: DogMode; t: number; phase: number; speed: number; bark: number; look: number; happy: number; vy: number; land: number; tilt: number }
 export const newPose = (): DogPose => ({ mode: 'idle', t: 0, phase: 0, speed: 0, bark: 0, look: 0, happy: 1, vy: 0, land: 0, tilt: 0 });
 
@@ -45,6 +45,10 @@ export function poseDog(r: Rig, p: DogPose, dt: number) {
   }
   if (p.mode === 'growl') { k = 22; y = -0.07 + s(t * 45) * 0.006; r.set('body', 0.2, s(t * 45) * 0.02); r.set('neck', 0.3); r.set('head', -0.35); r.set('jaw', 0.35); r.set('tail', -0.7); r.set('FL', -0.5); r.set('FR', -0.5); r.set('BL', -0.3); r.set('BR', -0.3); r.set('earL', -0.8, 0, 0.3); r.set('earR', -0.8, 0, -0.3); }
   if (p.mode === 'lunge') { k = 40; y = 0.05; r.set('body', -0.12); r.set('neck', 0.25); r.set('head', -0.25); r.set('jaw', 0.85 * Math.abs(s(t * 11))); for (const n of ['FL', 'FR']) r.set(n, -1.1); for (const n of ['BL', 'BR']) r.set(n, 0.95); r.set('tail', -0.7); }
+  if (p.mode === 'crawl') { // belly to the ground, under a parked car
+    k = 26; p.phase += dt * (1 + p.speed * 3.2); const a = s(p.phase); y = -0.2; r.set('body', 0.03, a * 0.1); r.set('neck', 0.95); r.set('head', -0.85); r.set('tail', 1.2); r.set('earL', -0.7); r.set('earR', -0.7);
+    for (const [n, o] of [['FL', 1], ['BR', 1], ['FR', -1], ['BL', -1]] as const) { const f = n[0] === 'F'; r.set(n, (f ? -1.1 : -1) + a * o * 0.4, 0, (n[1] === 'L' ? 1 : -1) * 0.35); r.set(n + '2', f ? 0.2 : 1.4); }
+  }
   if (p.mode === 'hit') { r.set('body', 0, 0, s(t * 30) * 0.18); r.set('head', 0, s(t * 26) * 0.5, 0); r.set('tail', 1.1); y = -0.1; for (const n of ['FL', 'FR', 'BL', 'BR']) r.set(n, 0, 0, n[1] === 'L' ? 0.25 : -0.25); }
   if (p.bark > 0) { p.bark -= dt; const b = Math.max(0, p.bark) / 0.22; r.set('neck', -0.45 * b); r.set('head', -0.15); r.set('jaw', 0.85 * b); y += 0.05 * b; k = 40; }
   r.ease(dt, k);
