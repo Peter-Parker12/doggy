@@ -20,6 +20,9 @@ export const ICON: Record<string, string> = {
   heart: svg('<path d="M20 33C8 25 5 19 5 14c0-8 11-10 15-2 4-8 15-6 15 2 0 5-3 11-15 19z"/>'),
   photo: svg('<path d="M5 13h8l3-5h8l3 5h8v20H5z"/><circle cx="20" cy="22" r="6"/>'),
   talk: svg('<path d="M6 8h28v18H19l-8 7v-7H6z"/>'),
+  sniff: svg('<path d="M9 14c0-6 22-6 22 0 0 9-6 12-11 12S9 23 9 14zM15 16h.1M25 16h.1M7 34c3-4 5 1 8-3M33 34c-3-4-5 1-8-3"/>'),
+  dig: svg('<path d="M4 31c6 0 7-11 16-11s10 11 16 11zM14 14l-3-7M20 13V5M26 14l3-7"/>'),
+  howl: svg('<path d="M10 34c0-10 2-15 8-19L30 6l-4 12c3 3 3 9 3 16M32 14c3 2 4 5 3 9"/>'),
 };
 const fillIcon = { on: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9zM17 8c2 2 2 6 0 8l1.4 1.4c3-3 3-8 0-11z"/></svg>', off: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9zM16 9l5 6M21 9l-5 6" stroke="#2a1510" stroke-width="2.4"/></svg>', view: '<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.7 9.5 1.5 12c1.2 2.5 5 7 10.500 7s9.300-4.500 10.500-7C21.300 9.500 17.500 5 12 5z"/><circle cx="12" cy="12" r="4.200" fill="#ffeec2"/><circle cx="12" cy="12" r="2"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' };
 for (const k of ['bark', 'pee', 'poop', 'lick', 'jump', 'dash'] as const) el[k].querySelector('.ic')!.innerHTML = ICON[k];

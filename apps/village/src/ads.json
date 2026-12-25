@@ -1,5 +1,5 @@
 {
-  "ghiChu": "Mỗi vị trí là một chỗ bán quảng cáo (slots: Xóm quê, saigon: Hẻm Sài Gòn). Đổi chữ và màu ở đây, không cần sửa code. Hiện là thương hiệu hư cấu.",
+  "ghiChu": "Mỗi vị trí là một chỗ bán quảng cáo (slots: Xóm quê, saigon: Hẻm Sài Gòn, các mục sau theo mã map). Đổi chữ và màu ở đây, không cần sửa code. Hiện là thương hiệu hư cấu.",
   "slots": [
     { "id": "bien_cong_lang", "brand": "XƯƠNG VIP", "line": "Gặm một miếng, quên lối về", "bg": "#c8321f", "fg": "#ffe9b0" },
     { "id": "bang_ron_ngo", "brand": "SPA BỐN CHÂN", "line": "Tắm khô cho chó sợ nước", "bg": "#1f5f8b", "fg": "#ffffff" },
@@ -11,5 +11,29 @@
     { "id": "sg_mat_duong", "brand": "SPA BỐN CHÂN", "line": "Tắm xong thơm cả hẻm", "bg": "#1f5f8b", "fg": "#ffffff" },
     { "id": "sg_quan_com", "brand": "PET SHOP GÂU GÂU", "line": "Đồ chó xịn, giá chó thường", "bg": "#f2b92c", "fg": "#4a1a10" },
     { "id": "sg_cho_dem", "brand": "THÚ Y BÁC SĨ MÈO", "line": "Mở tới khuya, chích vẫn nhẹ", "bg": "#2f7d4f", "fg": "#fff6d8" }
+  ],
+  "langchai": [
+    {"id": "lc_cho_ca", "brand": "XƯƠNG VIP", "line": "Nay có vị cá nục", "bg": "#c8321f", "fg": "#ffe9b0"},
+    {"id": "lc_duong", "brand": "SPA BỐN CHÂN", "line": "Gội sạch muối biển", "bg": "#1f5f8b", "fg": "#ffffff"},
+    {"id": "lc_quan", "brand": "PET SHOP GÂU GÂU", "line": "Áo phao cho chó sợ sóng", "bg": "#f2b92c", "fg": "#4a1a10"},
+    {"id": "lc_cau_tau", "brand": "THÚ Y BÁC SĨ MÈO", "line": "Gỡ xương cá, khỏi la", "bg": "#2f7d4f", "fg": "#fff6d8"}
+  ],
+  "phuquoc": [
+    {"id": "pq_cau_go", "brand": "PET SHOP GÂU GÂU", "line": "Phao bơi bốn chân", "bg": "#f2b92c", "fg": "#4a1a10"},
+    {"id": "pq_nha_be", "brand": "XƯƠNG VIP", "line": "Gặm ngoài biển vẫn giòn", "bg": "#c8321f", "fg": "#ffe9b0"},
+    {"id": "pq_vuon_tieu", "brand": "THÚ Y BÁC SĨ MÈO", "line": "Hắt hơi vì tiêu? Ghé đây", "bg": "#2f7d4f", "fg": "#fff6d8"},
+    {"id": "pq_nha_thung", "brand": "SPA BỐN CHÂN", "line": "Khử mùi nước mắm trong ngày", "bg": "#1f5f8b", "fg": "#ffffff"}
+  ],
+  "taynguyen": [
+    {"id": "tn_cong_buon", "brand": "XƯƠNG VIP", "line": "Đủ cho cả bầy", "bg": "#c8321f", "fg": "#ffe9b0"},
+    {"id": "tn_ray", "brand": "SPA BỐN CHÂN", "line": "Chuyên trị đất đỏ dính lông", "bg": "#1f5f8b", "fg": "#ffffff"},
+    {"id": "tn_duong", "brand": "THÚ Y BÁC SĨ MÈO", "line": "Hú một tiếng là tới", "bg": "#2f7d4f", "fg": "#fff6d8"},
+    {"id": "tn_suoi", "brand": "PET SHOP GÂU GÂU", "line": "Vòng cổ phát sáng đi đêm", "bg": "#f2b92c", "fg": "#4a1a10"}
+  ],
+  "dongvan": [
+    {"id": "dv_cho", "brand": "PET SHOP GÂU GÂU", "line": "Áo ấm cho chó vùng cao", "bg": "#f2b92c", "fg": "#4a1a10"},
+    {"id": "dv_deo", "brand": "THÚ Y BÁC SĨ MÈO", "line": "Đèo cao mấy cũng tới", "bg": "#2f7d4f", "fg": "#fff6d8"},
+    {"id": "dv_ban", "brand": "XƯƠNG VIP", "line": "Gặm cho ấm bụng", "bg": "#c8321f", "fg": "#ffe9b0"},
+    {"id": "dv_mom", "brand": "SPA BỐN CHÂN", "line": "Tắm nước nóng, khỏi run", "bg": "#1f5f8b", "fg": "#ffffff"}
   ]
 }

@@ -3,11 +3,12 @@ import { newPose, poseDog, poseGoose, poseMan, type DogMode, type ManMode } from
 import { sfx } from './audio';
 import { Batch, type Tex } from './build';
 import { input } from './input';
+import { MAPS, type MapId } from './maps';
 import type { MapArt } from './minimap';
 import { BONG, BONG_YES, L, NIGHT, RANKS, VEN, pick } from './lines';
 import { makeDog, makeGoose, makeMan, type DogLook, type ManLook, type Rig } from './rig';
 import { banner, bar, clearFloats, el, job, pop, say, setAct, sheet, talk } from './ui';
-import { BED, BOWL, FEAST, HAY, LIMIT, NEST, RICE, WATER, blocked, buildWorld, cutaway, collide, groundY, standY, wallAt, marks, motorbike, onLane, pond, type Mark } from './world';
+import { BED, BOWL, FEAST, HAY, LIMIT, NEST, RICE, WATER, blocked, buildWorld, cutaway, collide, groundY, standY, wallAt, land, marks, motorbike, onLane, pond, type Mark } from './world';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -16,8 +17,8 @@ export const dist = (a: { x: number; z: number }, b: { x: number; z: number }) =
 export const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const KEY = 'doggy.xomque.v1';
 /** Which map the page opens with. Changing it reloads the page: only one map is ever built. */
-export const savedMap = () => { try { return localStorage.getItem('doggy.map') === 'saigon' ? 'saigon' : 'xomque'; } catch { return 'xomque'; } };
-export const goTo = (map: 'xomque' | 'saigon') => { try { localStorage.setItem('doggy.map', map); } catch { /* private mode */ } location.reload(); };
+export const savedMap = (): MapId => { try { const m = localStorage.getItem('doggy.map'); return MAPS.find((q) => q.id === m)?.id ?? 'xomque'; } catch { return 'xomque'; } };
+export const goTo = (map: MapId) => { try { localStorage.setItem('doggy.map', map); } catch { /* private mode */ } location.reload(); };
 /** The chase camera's fixed offset from Mực, in metres. */
 const CHASE = { back: 3.7, up: 2.55, ahead: 0.9, aim: 0.72 };
 export type P2 = { x: number; z: number };
@@ -31,7 +32,7 @@ const OUTLINE: Partial<Record<DogMode, number[][]>> = {
 };
 
 export class Dog {
-  pose = newPose(); /** Fits under parked cars and carts. */ crawl = false; x = 0; z = 0; y = 0; yaw = 0; v = 0; dog = true; name: string; rig: Rig; hidden = false;
+  pose = newPose(); /** Fits under parked cars and carts. */ crawl = false; x = 0; z = 0; y = 0; yaw = 0; v = 0; dog = true; name: string; rig: Rig; hidden = false; /** What it sounds like in a fight. */ voice: 'dog' | 'goose' | 'cat' | 'pig' | 'man' = 'dog';
   constructor(name: string, look: DogLook, mat: THREE.Material, x: number, z: number, yaw = 0, rig = makeDog(mat, look)) { this.name = name; this.thick = look.thin ?? 1; this.rig = rig; this.x = x; this.z = z; this.yaw = yaw; }
   pos = () => V(this.x, this.y + 1.12 + this.tall, this.z);
   /** Extra height for speech bubbles: long necks. */
@@ -42,16 +43,16 @@ export class Dog {
   turn(yaw: number, dt: number, k = 11) { this.yaw += wrap(yaw - this.yaw) * ease(k, dt); }
 }
 export class Goose extends Dog {
-  constructor(mat: THREE.Material, x: number, z: number) { super('Ngỗng đầu làng', { fur: '', belly: '', accent: '', collar: '' }, mat, x, z, 0.4, makeGoose(mat, 1.35)); this.tall = 0.45; }
+  constructor(mat: THREE.Material, x: number, z: number) { super('Ngỗng đầu làng', { fur: '', belly: '', accent: '', collar: '' }, mat, x, z, 0.4, makeGoose(mat, 1.35)); this.tall = 0.45; this.voice = 'goose'; }
   override sync(dt: number) { const g = this.rig.group; poseGoose(this.rig, this.pose, dt); g.position.set(this.x, this.y, this.z); g.rotation.y = this.yaw; }
 }
 /** A fight. eye = circling, wind = about to charge, rush = charging, daze = missed (bite now!), reel = just got bitten. gan = how many hits Mực can still take. */
 export interface Foe { q: Dog; hp: number; max: number; gan: number; top: number; st: 'eye' | 'wind' | 'rush' | 'daze' | 'reel'; t: number; daze: number; dir: number; hit: boolean; again: boolean }
 export interface ManDef { name: string; look: ManLook; x: number; z: number; yaw?: number; rest: ManMode; route?: number[][]; gives?: number; angry?: boolean; lick: string; lines?: string[] }
 export class Man {
-  mode: ManMode; t = 0; phase = 0; speed = 0; hold?: string; rig: Rig; x: number; z: number; yaw: number; home: P2; wp = 0; wait = 0; scare = 0; chase = 0; trail = 0; toss = 0; stuck = 0; back = false; after = 0; gives: number; friend = false; licked = -99; begged = -99; hidden = false; path: P2[] = [];
+  mode: ManMode; t = 0; phase = 0; speed = 0; hold?: string; rig: Rig; x: number; z: number; yaw: number; home: P2; wp = 0; wait = 0; scare = 0; chase = 0; trail = 0; toss = 0; y = 0; stuck = 0; back = false; after = 0; gives: number; friend = false; licked = -99; begged = -99; hidden = false; path: P2[] = [];
   constructor(public d: ManDef, mat: THREE.Material) { this.rig = makeMan(mat, d.look); this.x = d.x; this.z = d.z; this.home = { x: d.x, z: d.z }; this.yaw = d.yaw ?? 0; this.mode = d.rest; this.hold = d.look.hold; this.gives = d.gives ?? 0; }
-  pos = () => V(this.x, (this.d.look.scale ?? 1) * (this.mode === 'sit' ? 1.5 : this.mode === 'slip' ? 1 : 1.88), this.z);
+  pos = () => V(this.x, this.y + (this.d.look.scale ?? 1) * (this.mode === 'sit' ? 1.5 : this.mode === 'slip' ? 1 : 1.88), this.z);
   go(mode: ManMode) { if (this.mode !== mode) { this.mode = mode; this.t = 0; } }
 }
 export interface Food { x: number; z: number; y: number; kind: string; val: number; back: number; steal?: boolean; drop?: boolean; /** Whose food it is (index in men). */ by?: number }
@@ -59,12 +60,22 @@ interface Poop { x: number; z: number; y: number; t: number }
 interface Bike { mesh: THREE.Mesh; s: number; v: number; wait: number; off: number; offT: number; delay: number; asleep: boolean; honked: number; x: number; z: number; yaw: number }
 export interface Mission { id: string; note?: string; title: string; text: () => string; prog: () => string; done: () => boolean; at?: () => P2 | null; start?: () => void; sky: number }
 
+/** Noises of a fight: start, about to charge, charging, bitten, shrugging a bite off. */
+export function cry(q: Dog, k: 'start' | 'wind' | 'rush' | 'hurt' | 'tough') {
+  if (q.voice === 'goose') return k === 'wind' ? sfx.hissGoose() : sfx.honkGoose(k === 'hurt' ? 0.5 : k === 'tough' ? 0.6 : 1);
+  if (q.voice === 'cat') return k === 'wind' ? sfx.hissGoose() : sfx.meow(k === 'hurt' ? 1.4 : 0.7);
+  if (q.voice === 'pig') return sfx.oink(k === 'hurt' ? 1.6 : 0.8);
+  if (q.voice === 'man') return k === 'hurt' ? sfx.slap() : k === 'rush' ? sfx.whoosh() : sfx.grr(0.4);
+  if (k === 'rush') sfx.bark(0.8, 0.8); else if (k === 'hurt') sfx.yelp(); else sfx.grr();
+}
 export const shape = (f: (b: Batch) => void) => { const b = new Batch(); f(b); return b.single(); };
 const SKY = [
   { top: '#4aa3dd', low: '#ffeec4', fog: '#e6e6cf', sun: '#ffe2ad', si: 2.9, hemi: '#f4f6ff', gnd: '#b59a70', hi: 2.15, dir: [38, 34, 26] }, // morning
   { top: '#3f97d3', low: '#d3ecf2', fog: '#cfe4e4', sun: '#fff2d6', si: 3.1, hemi: '#ffffff', gnd: '#b8a274', hi: 2.1, dir: [18, 52, 16] }, // noon
   { top: '#5a86c4', low: '#ffbb74', fog: '#f0c696', sun: '#ffab5c', si: 3.1, hemi: '#ffe6d2', gnd: '#a07c58', hi: 1.85, dir: [-46, 24, 18] }, // afternoon
   { top: '#101b3e', low: '#3c4a7c', fog: '#26325c', sun: '#a9bdff', si: 1.5, hemi: '#9fb0f0', gnd: '#3c3c5a', hi: 1.6, dir: [26, 40, 22] }, // night
+  { top: '#54679f', low: '#ffb9a0', fog: '#dcb0a8', sun: '#ffc6a0', si: 2.2, hemi: '#cfd4f2', gnd: '#8a7a78', hi: 1.8, dir: [52, 16, 34] }, // first light
+  { top: '#c3ccd0', low: '#dfe5e4', fog: '#d5dcdc', sun: '#f0f4f4', si: 1.2, hemi: '#ffffff', gnd: '#a8aca6', hi: 2.5, dir: [18, 52, 16], far: 34 }, // mountain mist
 ];
 
 export class Game {
@@ -88,10 +99,10 @@ export class Game {
   guard = { i: 0, m: null as Man | null, wait: 0, wp: 0, go: 'in' as 'in' | 'back' | 'home', talk: 0 }; protected guests: Man[] = [];
   /** Things that happen a moment later, on the game's own clock. */
   protected soon: { t: number; f: () => void }[] = [];
-  protected act: { type: string; t: number; dur: number; to?: Food | Man | Dog; mark?: Mark; fired?: boolean } | null = null;
+  protected act: { type: string; t: number; dur: number; to?: Food | Man | Dog; mark?: Mark; fired?: boolean; /** What happens when it is over (maps 3 to 6). */ then?: () => void } | null = null;
   protected men: Man[] = []; protected foods: Food[] = []; protected poops: Poop[] = []; protected bikes: Bike[] = []; protected hens: { x: number; z: number; yaw: number; v: number; t: number; y: number; vy: number; home: P2; duck?: boolean }[] = [];
   protected shoes: { m: THREE.Mesh; v: THREE.Vector3; on: boolean; from?: Man }[] = [];
-  protected carry: '' | 'gio' | 'bone' = ''; protected gioMesh: THREE.Mesh; protected boneMesh: THREE.Mesh; protected winded = false;
+  protected carry = ''; protected gioMesh: THREE.Mesh; protected boneMesh: THREE.Mesh; protected winded = false;
   protected chain = 0; protected barkAt = -9; protected chorusAt = -99; protected trail: P2[] = [];
   protected inst: Record<string, THREE.InstancedMesh> = {}; protected bits: { p: THREE.Vector3; v: THREE.Vector3; t: number; life: number; s: number; g: number; c: THREE.Color }[] = []; protected bitI = 0;
   camYaw = 0; protected camPos = V(); protected aim = V(); protected shake = 0;
@@ -241,7 +252,7 @@ export class Game {
     const s = SKY[this.skyTo], k = this.skyK, m = (n: 'top' | 'low' | 'fog' | 'sun' | 'hemi' | 'gnd') => new THREE.Color(s[n]).lerp(this.skyFrom[n], 1 - k);
     const top = m('top'), low = m('low'), pos = this.dome.geometry.attributes.position, col = this.dome.geometry.attributes.color, c = new THREE.Color();
     for (let i = 0; i < pos.count; i++) { const h = Math.max(0, pos.getY(i) / 200); c.copy(low).lerp(top, Math.pow(h, 0.55)); col.setXYZ(i, c.r, c.g, c.b); } col.needsUpdate = true;
-    (this.scene.fog as THREE.Fog).color.copy(m('fog')); this.sun.color.copy(m('sun')); this.sun.intensity = s.si; this.hemi.color.copy(m('hemi')); this.hemi.groundColor.copy(m('gnd')); this.hemi.intensity = s.hi;
+    const fog = this.scene.fog as THREE.Fog, far = (s as { far?: number }).far; fog.color.copy(m('fog')); fog.near = far ? 4 : 45; fog.far = far ?? 175; this.sun.color.copy(m('sun')); this.sun.intensity = s.si; this.hemi.color.copy(m('hemi')); this.hemi.groundColor.copy(m('gnd')); this.hemi.intensity = s.hi;
   }
 
   // ------------------------------------------------------------------ save
@@ -285,6 +296,9 @@ export class Game {
   }
   protected gainOai(n: number) { const a = this.rank(); this.oai = Math.max(0, Math.min(100, this.oai + n)); const b = this.rank(); if (n > 0 && a !== b) { banner(b, 'Cả xóm bắt đầu nể'); sfx.win(); } }
   burst(p: THREE.Vector3, color: string, n: number, sp = 2, size = 0.06, g = 9, life = 0.7, up = 1) { for (let i = 0; i < n; i++) { const b = this.bits[this.bitI++ % this.bits.length]; b.p.copy(p); b.v.set(rand(-1, 1) * sp, rand(0.3, 1) * sp * up, rand(-1, 1) * sp); b.t = 0; b.life = life * rand(0.7, 1.2); b.s = size * rand(0.6, 1.3); b.g = g; b.c.set(color); } }
+  /** How high Mực is above the ground, wherever the ground is. */
+  get lift() { const d = this.dog; return d.y - (land.y ? groundY(d.x, d.z) : 0); }
+  protected low(q: { x: number; z: number; y: number }) { return q.y - (land.y ? groundY(q.x, q.z) : 0) < 0.3; }
   protected fwd(d = 1) { return V(this.dog.x + Math.sin(this.dog.yaw) * d, 0, this.dog.z + Math.cos(this.dog.yaw) * d); }
 
   // ------------------------------------------------------------------ main step
@@ -360,17 +374,17 @@ export class Game {
     if (!this.air) { if (g < d.y - 0.3) { this.air = true; this.vy = 0; } else d.y += (g - d.y) * ease(14, dt); return; }
     this.vy -= 14 * dt; d.y += this.vy * dt; if (wallAt(d.x, d.z)) this.overWall = true;
     if (this.hopCd <= 0) {
-      const m = this.men.find((q) => dist(q, d) < 0.95 && d.y > (q.mode === 'sit' ? 1.2 : 1.45) * (q.d.look.scale ?? 1)), b = this.bikes.find((q) => q.mesh.visible && dist(q, d) < 1.2 && d.y > 0.9);
+      const m = this.men.find((q) => dist(q, d) < 0.95 && this.lift > (q.mode === 'sit' ? 1.2 : 1.45) * (q.d.look.scale ?? 1)), b = this.bikes.find((q) => q.mesh.visible && dist(q, d) < 1.2 && this.lift > 0.9);
       if (m) { this.hopCd = 1.5; this.add(100, `Bay qua đầu\n${m.d.name}!`, d.pos(), 'big'); this.gainOai(4); if (m.chase <= 0 && m.mode !== 'sit' && m.mode !== 'slip') { m.go('startle'); m.after = 0.9; } say(m, pick(L.startle)); }
       else if (b) { this.hopCd = 1.5; this.add(80, 'Nhảy qua xe!', d.pos(), 'big'); this.gainOai(3); sfx.honk(0.6); }
     }
     if (this.vy > 0 || d.y > g) return;
     d.y = g; this.air = false; d.pose.land = 0.13; sfx.land(Math.min(1, -this.vy / 8)); this.vy = 0; this.burst(V(d.x, g + 0.05, d.z), '#d9b98c', 6, 1.5, 0.08, 4);
-    if (g < -0.1) { sfx.splash(); this.burst(V(d.x, 0, d.z), '#cfe8ee', 22, 3); this.add(15, 'Tõm!', d.pos()); }
+    if (g < -0.1 && land.floor(d.x, d.z) < 0.1) { sfx.splash(); this.burst(V(d.x, 0, d.z), '#cfe8ee', 22, 3); this.add(15, 'Tõm!', d.pos()); }
     if (this.overWall && !wallAt(d.x, d.z)) { this.n.hop++; this.add(35, 'Vượt tường!', d.pos()); this.overWall = false; }
     if (g > 0.4 && g < 0.6 && dist(d, FEAST) < 2 && this.feastT <= 0) { this.feastT = 25; this.add(70, 'Nhảy lên mâm cỗ!', d.pos(), 'big'); this.anger(this.men[1], 'Xuống ngay! Cỗ của ông!'); }
   }
-  protected hold(k: '' | 'gio' | 'bone') { this.carry = k; this.gioMesh.visible = k === 'gio'; this.boneMesh.visible = k === 'bone'; }
+  protected hold(k: string) { this.carry = k; this.gioMesh.visible = k === 'gio'; this.boneMesh.visible = k === 'bone'; }
   protected endAct() { if (this.act?.type === 'hay') this.outOfHay(); this.act = null; this.dog.pose.mode = 'idle'; }
 
   protected context(): { label: string; icon: string; hot: boolean; run: () => void } {
@@ -396,7 +410,7 @@ export class Game {
 
   protected bark() {
     const d = this.dog; if (this.act && !['sleep'].includes(this.act.type)) return; if (this.act) this.endAct();
-    if (this.carry) { pop(this.carry === 'bone' ? 'Mồm đang ngậm xương!' : 'Mồm đang ngậm giò!', d.pos(), 'bad'); return; }
+    if (this.carry) { pop(this.carry === 'bone' ? 'Mồm đang ngậm xương!' : this.carry === 'gio' ? 'Mồm đang ngậm giò!' : 'Mồm đang ngậm đồ!', d.pos(), 'bad'); return; }
     const gap = this.time - this.barkAt; if (gap < 0.2) return; this.chain = gap > 0.4 && gap < 0.86 ? Math.min(5, this.chain + 1) : 1; this.barkAt = this.time; this.n.bark++;
     const c = this.chain, R = 3.5 + c * 2.3; d.pose.bark = 0.22; sfx.bark(1.05 - c * 0.05, 0.6 + c * 0.1); this.shake = 0.02 * c; pop(['Gâu!', 'Gâu gâu!', 'GÂU!', 'GÂU GÂU!', 'GẤUUU!'][c - 1], d.pos().add(this.fwd(0.4).sub(V(d.x, 0, d.z))), c > 2 ? 'big' : '');
     let hit = 0; for (const m of this.men) if (dist(m, d) < R && m.scare <= 0 && m.mode !== 'slip' && m.mode !== 'sit') { m.scare = 5; if (m.chase <= 0) { m.go('startle'); m.after = 0.9; say(m, pick(L.startle)); hit++; if (m.hold === 'tray') this.dropCakes(m); } }
@@ -428,7 +442,7 @@ export class Game {
 
   /** One button: whoever is next to you, or yourself. */
   protected lick() {
-    const d = this.dog; if (this.carry) { pop(this.carry === 'bone' ? 'Mồm đang ngậm xương!' : 'Mồm đang ngậm giò!', d.pos(), 'bad'); return; }
+    const d = this.dog; if (this.carry) { pop(this.carry === 'bone' ? 'Mồm đang ngậm xương!' : this.carry === 'gio' ? 'Mồm đang ngậm giò!' : 'Mồm đang ngậm đồ!', d.pos(), 'bad'); return; }
     const m = [...this.men, ...(this.guard.m && this.guard.go === 'in' ? [this.guard.m] : [])].filter((q) => dist(q, d) < (q.chase > 0 ? 1.9 : 1.75)).sort((a, b) => dist(a, d) - dist(b, d))[0], o = this.dogs.filter((q) => q !== d && !q.hidden && dist(q, d) < 1.6).sort((a, b) => dist(a, d) - dist(b, d))[0], wash = this.mid === 'tan' && this.love.step === 3, to: Man | Dog | undefined = wash ? undefined : m && o ? (dist(m, d) < dist(o, d) ? m : o) : m ?? o;
     if (!to) { this.act = { type: 'groom', t: 0, dur: 2.4 }; say(d, pick(L.groom)); return; }
     d.yaw = Math.atan2(to.x - d.x, to.z - d.z); const e = dist(to, d) || 1, w = to instanceof Man ? (to.mode === 'slip' ? 0.8 : 0.62) : 0.78; d.x = to.x + ((d.x - to.x) / e) * w; d.z = to.z + ((d.z - to.z) / e) * w;
@@ -496,15 +510,15 @@ export class Game {
       if (at(1.05)) { this.rude(); const q = this.fwd(-0.42); this.poops.push({ x: q.x, z: q.z, y: standY(q.x, q.z, d.y), t: 0 }); if (this.poops.length > 24) this.poops.shift(); this.ammo--; sfx.plop(); const D = this.gate, gate = dist(q, D) < 2.6; this.add(gate ? 90 : 20, gate ? D.label : 'Đặt mìn!', d.pos()); if (gate) this.anger(this.men[D.who], D.cry); }
     }
     if (a.type === 'sleep') { this.snore -= dt; if (this.snore < 0) { this.snore = 1.9; sfx.snore(); pop('Z', d.pos().add(V(rand(-0.2, 0.3), -0.3, 0))); } if (a.t > 2.2 && a.t - dt <= 2.2) { this.n.sleep++; this.save(); if (dist(d, BED) < 1.4) this.add(15, 'Ổ rơm êm quá', d.pos()); } }
-    if (a.t >= a.dur) this.endAct();
+    if (a.t >= a.dur) { this.endAct(); a.then?.(); }
   }
 
   // ------------------------------------------------------------------ people
   protected anger(m: Man, line?: string) { if (m.mode === 'slip' || m.chase > 0) return; m.chase = 16; m.toss = 1.8; m.go('startle'); m.after = 1.15; m.path = []; m.back = false; let b = this.trail.length - 1, bd = 1e9; this.trail.forEach((q, i) => { const e = dist(q, m); if (e < bd) { bd = e; b = i; } }); m.trail = b; say(m, line ?? pick(L.chase), 2.4); }
   protected quit(m: Man) { m.chase = 0; m.go('idle'); m.wait = 1.6; m.back = true; m.stuck = 0; m.path = this.trail.slice(Math.max(0, m.trail - 60), m.trail).filter((_, i) => i % 2 === 0).reverse(); }
-  protected see(a: P2, b: P2) { const n = Math.ceil(dist(a, b) / 0.5); for (let i = 1; i < n; i++) if (blocked(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n, 1.2)) return false; return true; }
+  protected see(a: P2, b: P2) { const n = Math.ceil(dist(a, b) / 0.5); for (let i = 1; i < n; i++) if (blocked(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n, 1.2 + (land.y ? groundY(a.x, a.z) : 0))) return false; return true; }
   /** Nobody walks through the player. */
-  protected apart(q: P2, r: number) { const d = this.dog, dx = q.x - d.x, dz = q.z - d.z, e = Math.hypot(dx, dz); if (e < r && e > 1e-4 && d.y < 1) { q.x = d.x + (dx / e) * r; q.z = d.z + (dz / e) * r; collide(q, 0.28); } }
+  protected apart(q: P2, r: number) { const d = this.dog, dx = q.x - d.x, dz = q.z - d.z, e = Math.hypot(dx, dz); if (e < r && e > 1e-4 && this.lift < 1) { q.x = d.x + (dx / e) * r; q.z = d.z + (dz / e) * r; collide(q, 0.28); } }
   protected outline(o: Dog) { const s = o.rig.group.scale.x, w = Math.max(1, o.thick); return (OUTLINE[o.pose.mode] ?? STAND).map(([f, r]) => ({ x: o.x + Math.sin(o.yaw) * f * s, z: o.z + Math.cos(o.yaw) * f * s, r: r * s * w })); }
   /** Deepest overlap of q with another dog, and the way out. */
   protected overlap(q: Dog) {
@@ -530,15 +544,15 @@ export class Game {
     if (m.mode === 'startle' || m.mode === 'throw' || m.mode === 'laugh') { m.after -= dt; if (m.after <= 0) m.go(m.chase > 0 ? 'chase' : 'idle'); return; }
     if (m.mode === 'slip') { if (m.t > 2.5) { m.go('idle'); m.wait = 1.4; say(m, pick(L.giveUp)); m.back = true; m.path = []; } return; }
     if (m.mode === 'walk' || m.mode === 'chase') {
-      const i = this.poops.findIndex((q) => q.t > 0.8 && q.y < 0.3 && dist(q, m) < 0.46);
+      const i = this.poops.findIndex((q) => q.t > 0.8 && this.low(q) && dist(q, m) < 0.46);
       if (i >= 0) { const q = this.poops.splice(i, 1)[0]; const was = m.chase > 0; m.chase = 0; m.go('slip'); sfx.slip(); say(m, pick(L.slip), 2.2); this.burst(V(q.x, 0.15, q.z), '#7a4a26', 14, 2.4, 0.06); this.n.slip++; this.shake = 0.12; this.add(was ? 220 : 160, was ? 'Hạ gục truy binh!' : 'Vồ ếch!', m.pos(), 'big'); this.gainOai(7); if (m.hold === 'tray') this.dropCakes(m); return; }
     }
     if (m.chase > 0) {
       m.chase -= dt; m.toss -= dt; const clear = this.see(m, d);
       if (clear) m.trail = this.trail.length - 1; else while (m.trail < this.trail.length - 1 && dist(this.trail[m.trail], m) < 0.8) m.trail++;
       this.walk(m, clear ? d : this.trail[m.trail] ?? d, m.d.look.scale ? 4.2 : 5.15, dt);
-      if (dd < 0.75 && d.y < 1 && !this.safe()) { sfx.slap(); sfx.yelp(); say(m, pick(L.caught)); this.hurt(m, 7); this.quit(m); return; }
-      if (clear && dd < 12 && dd > 1.6 && m.toss <= 0) { const s = this.shoes.find((q) => !q.on); if (s) { m.toss = rand(2, 3); m.go('throw'); m.after = 0.5; const T = Math.max(0.45, dd / 9), lead = 0.75; s.on = true; s.from = m; s.m.visible = true; s.m.position.set(m.x, 1.5, m.z); const tx = d.x + Math.sin(d.yaw) * d.v * T * lead + rand(-0.4, 0.4), tz = d.z + Math.cos(d.yaw) * d.v * T * lead + rand(-0.4, 0.4); s.v.set((tx - m.x) / T, (0.3 - 1.5 + 4.9 * T * T) / T, (tz - m.z) / T); sfx.whoosh(); } }
+      if (dd < 0.75 && this.lift < 1 && !this.safe()) { sfx.slap(); sfx.yelp(); say(m, pick(L.caught)); this.hurt(m, 7); this.quit(m); return; }
+      if (clear && dd < 12 && dd > 1.6 && m.toss <= 0) { const s = this.shoes.find((q) => !q.on); if (s) { m.toss = rand(2, 3); m.go('throw'); m.after = 0.5; const T = Math.max(0.45, dd / 9), lead = 0.75; s.on = true; s.from = m; s.m.visible = true; s.m.position.set(m.x, m.y + 1.5, m.z); const tx = d.x + Math.sin(d.yaw) * d.v * T * lead + rand(-0.4, 0.4), tz = d.z + Math.cos(d.yaw) * d.v * T * lead + rand(-0.4, 0.4); s.v.set((tx - m.x) / T, (d.y + 0.3 - (m.y + 1.5) + 4.9 * T * T) / T, (tz - m.z) / T); sfx.whoosh(); } }
       if (dd > 17 || m.chase <= 0 || m.stuck > 2.5) { say(m, pick(L.giveUp)); if (dd > 6) this.add(40, 'Cắt đuôi!', d.pos()); this.quit(m); }
       return;
     }
@@ -561,12 +575,12 @@ export class Game {
 
   protected vangRun = 0; protected vangTo: Mark | null = null; protected vangT = 9;
   protected stepNpc(dt: number) {
-    const d = this.dog; for (const m of this.men) if (!m.hidden) this.stepMan(m, dt);
+    const d = this.dog; for (const m of this.men) if (!m.hidden) { this.stepMan(m, dt); if (land.y) m.y = groundY(m.x, m.z); }
     this.foeCd -= dt; this.stepFoe(dt); this.stepGoose(dt); this.stepBong(dt); this.stepPups(dt); this.stepGuard(dt); if (this.skyI === 3 && !this.cut && Math.random() < dt * 0.7) sfx.cricket();
     for (const f of this.foods) if (f.back > 0 && f.back < 1e6) f.back -= dt;
     for (const p of this.poops) p.t += dt;
     // Slippers in the air
-    for (const s of this.shoes) if (s.on) { s.v.y -= 9.8 * dt; s.m.position.addScaledVector(s.v, dt); s.m.rotation.x += dt * 14; s.m.rotation.y += dt * 5; const q = s.m.position; if (Math.hypot(q.x - d.x, q.z - d.z) < 0.42 && !this.safe() && q.y < d.y + 0.95 && q.y > d.y - 0.12) { s.on = false; s.m.visible = false; sfx.slap(); sfx.yelp(); this.hurt(s.from, 3); } else if (q.y < 0.05) { s.on = false; s.m.visible = false; if (Math.hypot(q.x - d.x, q.z - d.z) < 3.5) this.add(25, 'Né dép!', d.pos()); this.burst(q.clone().setY(0.1), '#d9b98c', 5, 1); } }
+    for (const s of this.shoes) if (s.on) { s.v.y -= 9.8 * dt; s.m.position.addScaledVector(s.v, dt); s.m.rotation.x += dt * 14; s.m.rotation.y += dt * 5; const q = s.m.position; if (Math.hypot(q.x - d.x, q.z - d.z) < 0.42 && !this.safe() && q.y < d.y + 0.95 && q.y > d.y - 0.12) { s.on = false; s.m.visible = false; sfx.slap(); sfx.yelp(); this.hurt(s.from, 3); } else if (q.y < 0.05 + (land.y ? groundY(q.x, q.z) : 0)) { s.on = false; s.m.visible = false; if (Math.hypot(q.x - d.x, q.z - d.z) < 3.5) this.add(25, 'Né dép!', d.pos()); this.burst(q.clone().setY(q.y + 0.1), '#d9b98c', 5, 1); } }
     // Chickens and ducks
     for (const h of this.hens) {
       h.t -= dt; if (h.duck) { if (h.t < 0) { h.t = rand(1, 3); h.yaw += rand(-1, 1); } if (Math.hypot(h.x - pond.x, h.z - pond.z) > pond.r - 1.3) h.yaw = Math.atan2(pond.x - h.x, pond.z - h.z); h.x += Math.sin(h.yaw) * 0.35 * dt; h.z += Math.cos(h.yaw) * 0.35 * dt; h.y = -0.17 + Math.sin(this.time * 2 + h.home.x + h.yaw) * 0.015; continue; }
@@ -596,7 +610,7 @@ export class Game {
   // ------------------------------------------------------------------ biting: no blood, only pride
   protected startFoe(q: Dog, hp: number) {
     const top = 4 + this.soft; this.foe = { q, hp, max: hp, gan: top, top, st: 'eye', t: 1.2, daze: 0, dir: Math.random() < 0.5 ? 1 : -1, hit: false, again: false };
-    el.foe.hidden = false; el.foe.children[0].textContent = q instanceof Goose ? 'Ngỗng' : q.name; if (q instanceof Goose) { sfx.honkGoose(); say(q, pick(L.gooseStart), 1.3); } else { sfx.grr(); say(q, pick(q === this.goose ? L.gooseStart : L.vangStart), 1.3); }
+    el.foe.hidden = false; el.foe.children[0].textContent = q instanceof Goose ? 'Ngỗng' : q.name; cry(q, 'start'); say(q, pick(q === this.goose ? L.gooseStart : L.vangStart), 1.3);
   }
   /** Out of everybody's reach (under a car). */
   protected safe() { return false; }
@@ -610,12 +624,12 @@ export class Game {
     if (to instanceof Man) { this.react('bite'); return; }
     if (!this.foe) this.startFoe(to, to === this.goose ? this.bossHp : this.mid === 'tan' ? 6 : 8);
     const f = this.foe!; if (f.st === 'rush') { pop('Cắn hụt!', d.pos()); return; }
-    if (to === this.goose && f.st !== 'daze' && !(f.st === 'reel' && f.daze > 0)) { if (to instanceof Goose) sfx.honkGoose(0.6); else sfx.grr(); pop(this.tough, d.pos(), 'bad'); d.v = -6; to.pose.bark = 0.2; return; }
+    if (to === this.goose && f.st !== 'daze' && !(f.st === 'reel' && f.daze > 0)) { cry(to, 'tough'); pop(this.tough, d.pos(), 'bad'); d.v = -6; to.pose.bark = 0.2; return; }
     if (f.st === 'eye' || f.st === 'wind') this.maul(1, 'Ngoạm!', false); else this.maul(1, 'Ngoạm!');
   }
   /** The other one takes a hit; reel = it loses its balance for a moment. */
   protected maul(n: number, label: string, reel = true) {
-    const f = this.foe!, q = f.q; f.hp -= n; this.add(15 * n, label, q.pos()); this.burst(q.pos().setY(0.7), q === this.goose ? '#ffffff' : '#dca445', 9, 1.8, 0.06, 3); if (q instanceof Goose) sfx.honkGoose(0.5); else sfx.yelp();
+    const f = this.foe!, q = f.q; f.hp -= n; this.add(15 * n, label, q.pos()); this.burst(q.pos().setY(0.7), q === this.goose ? '#ffffff' : '#dca445', 9, 1.8, 0.06, 3); cry(q, 'hurt');
     if (f.hp <= 0) return this.wonFoe(); if (reel) { if (f.st === 'daze') f.daze = Math.max(0, f.t - 0.3); f.st = 'reel'; f.t = 0.3; }
   }
   protected wonFoe() {
@@ -631,15 +645,15 @@ export class Game {
     const f = this.foe; if (!f) return; const q = f.q, d = this.dog, p = q.pose, g = q === this.goose, e = dist(q, d), mad = 1 + (1 - f.hp / f.max) * 0.3, to = Math.atan2(d.x - q.x, d.z - q.z); f.t -= dt; p.happy = 0;
     if (e > (g ? 21 : 15)) { say(q, pick(L.foeBored)); this.endFoe(); this.foeCd = 1.5; return; }
     const go = (yaw: number, sp: number) => { q.x += Math.sin(yaw) * sp * dt; q.z += Math.cos(yaw) * sp * dt; const hit = collide(q, 0.32); this.unmix(q, dt * (sp + 5)); q.y = groundY(q.x, q.z); return hit; };
-    const wind = (t: number) => { f.st = 'wind'; f.t = t; pop('!', q.pos(), 'bad big'); if (q instanceof Goose) sfx.hissGoose(); else sfx.grr(); };
+    const wind = (t: number) => { f.st = 'wind'; f.t = t; pop('!', q.pos(), 'bad big'); cry(q, 'wind'); };
     if (f.st === 'eye') {
       const far = g ? 3.6 : 2.3; q.turn(to, dt, 8); if (e > far + 0.5) go(to, 3 * mad); else if (e < far - 0.5) go(to + Math.PI, 1.7); else go(to + (Math.PI / 2) * f.dir, 1.1); p.mode = 'move'; p.speed = 1.6;
       if (f.t < 0 && e < (g ? 6.5 : 4.2)) { f.again = false; wind(g ? 0.8 : 0.7); }
-    } else if (f.st === 'wind') { p.mode = 'growl'; if (f.t > 0.2) q.turn(to, dt, 10); if (f.t < 0) { f.st = 'rush'; f.t = g ? 0.75 : 0.4; f.hit = false; if (q instanceof Goose) sfx.honkGoose(); else sfx.bark(0.8, 0.8); } }
+    } else if (f.st === 'wind') { p.mode = 'growl'; if (f.t > 0.2) q.turn(to, dt, 10); if (f.t < 0) { f.st = 'rush'; f.t = g ? 0.75 : 0.4; f.hit = false; cry(q, 'rush'); } }
     else if (f.st === 'rush') {
-      p.mode = 'lunge'; const wall = go(q.yaw, (g ? 8.6 : 8) * mad), i = this.poops.findIndex((k) => k.y < 0.3 && k.t > 0.5 && dist(k, q) < 0.7);
+      p.mode = 'lunge'; const wall = go(q.yaw, (g ? 8.6 : 8) * mad), i = this.poops.findIndex((k) => this.low(k) && k.t > 0.5 && dist(k, q) < 0.7);
       if (i >= 0) { const k = this.poops.splice(i, 1)[0]; sfx.slip(); this.burst(V(k.x, 0.15, k.z), '#7a4a26', 14, 2.4, 0.06); this.n.slip++; f.st = 'daze'; f.t = 2.8; this.maul(3, 'Giẫm mìn!'); return; }
-      if (dist(q, d) < (g ? 1.65 : 1.45) && d.y < 0.5 && !this.safe()) { // got him
+      if (dist(q, d) < (g ? 1.65 : 1.45) && this.lift < 0.5 && !this.safe()) { // got him
         f.st = 'eye'; f.t = 1.5; f.gan--; this.hurt(undefined, 3); this.mdir = q.yaw; d.v = 5; say(q, pick(L.foeHit), 1.4);
         if (f.gan <= 0) { this.endFoe(); this.foeCd = 4; this.soft = Math.min(3, this.soft + 1); this.gainOai(-4); pop('Cụp đuôi chạy!', d.pos().add(V(0, 0.5, 0)), 'bad big'); say(q, pick(L.foeWin), 2.6); }
         return;
@@ -819,7 +833,7 @@ export class Game {
     const d = this.dog; this.camYaw += input.look; input.look = input.lookY = 0; this.shake = 0;
     const fx = Math.sin(this.camYaw), fz = Math.cos(this.camYaw), c = this.camera; this.camY += (d.y - this.camY) * ease(10, dt);
     c.position.set(d.x - fx * CHASE.back, this.camY + CHASE.up, d.z - fz * CHASE.back); c.lookAt(d.x + fx * CHASE.ahead, this.camY + CHASE.aim, d.z + fz * CHASE.ahead);
-    this.camPos.copy(c.position); this.aim.set(d.x, 0.8, d.z); this.setFov(c.aspect < 1 ? 72 : 52); cutaway.uIn.value += ((blocked(c.position.x, c.position.z, c.position.y) ? 1 : 0) - cutaway.uIn.value) * ease(12, dt); cutaway.uCam.value.copy(c.position); cutaway.uDog.value.set(d.x, d.y + 0.5, d.z);
+    this.camPos.copy(c.position); this.aim.set(d.x, 0.8, d.z); this.setFov(c.aspect < 1 ? 72 : 52); cutaway.uIn.value += ((blocked(c.position.x, c.position.z, c.position.y) || (land.y && groundY(c.position.x, c.position.z) > c.position.y - 0.15) ? 1 : 0) - cutaway.uIn.value) * ease(12, dt); cutaway.uCam.value.copy(c.position); cutaway.uDog.value.set(d.x, d.y + 0.5, d.z);
   }
   protected stepHud(dt: number) {
     if ((this.hintT -= dt) < 0) {
@@ -832,16 +846,16 @@ export class Game {
     if (this.foe) { const f = this.foe, b = el.foe.querySelectorAll('u'); b[0].style.width = `${(f.hp / f.max) * 100}%`; b[1].style.width = `${(f.gan / f.top) * 100}%`; }
     // Goal marker, or an arrow at the screen edge
     const at = this.jobDone > 0 ? null : this.missions[this.mi].at?.() ?? null; this.goal = at; this.arrow.visible = !!at; if (!at) { el.edge.style.display = 'none'; return; }
-    const y = 1.7 + Math.sin(this.time * 4) * 0.16; this.arrow.position.set(at.x, y + 0.3, at.z); this.arrow.rotation.y = this.time * 2; const far = dist(at, this.dog), q = this.arrow.position.clone().project(this.camera), W = innerWidth, H = innerHeight, off = q.z > 1 || Math.abs(q.x) > 0.92 || Math.abs(q.y) > 0.9; this.arrow.scale.setScalar(Math.max(this.fps ? 0.6 : 1, Math.min(2.4, far / 11))); if (this.fps && far < 2.4) this.arrow.visible = false;
+    const y = 1.7 + (land.y ? groundY(at.x, at.z) : 0) + Math.sin(this.time * 4) * 0.16; this.arrow.position.set(at.x, y + 0.3, at.z); this.arrow.rotation.y = this.time * 2; const far = dist(at, this.dog), q = this.arrow.position.clone().project(this.camera), W = innerWidth, H = innerHeight, off = q.z > 1 || Math.abs(q.x) > 0.92 || Math.abs(q.y) > 0.9; this.arrow.scale.setScalar(Math.max(this.fps ? 0.6 : 1, Math.min(2.4, far / 11))); if (this.fps && far < 2.4) this.arrow.visible = false;
     const edge = off && far > 3.5; el.edge.style.display = edge ? 'block' : 'none'; if (edge) { let dx = q.x, dy = -q.y; if (q.z > 1) { dx = -dx; dy = 1; } const a = Math.atan2(dy * H, dx * W), rx = W / 2 - 40, ry = H / 2 - (W < H ? 230 : 110), k = Math.min(rx / Math.abs(Math.cos(a) || 1e-6), ry / Math.abs(Math.sin(a) || 1e-6)); el.edge.style.transform = `translate(${W / 2 + Math.cos(a) * k}px,${H / 2 + Math.sin(a) * k}px)`; (el.edge.firstElementChild as HTMLElement).style.transform = `rotate(${a + Math.PI / 2}rad)`; el.edge.querySelector('span')!.textContent = `${Math.round(far)} m`; }
   }
   protected M = new THREE.Matrix4(); protected Q = new THREE.Quaternion(); protected E = new THREE.Euler(); protected ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
   protected put(k: string, i: number, x: number, y: number, z: number, ry = 0, s = 1, sy = s, rx = 0) { this.M.compose(V(x, y, z), this.Q.setFromEuler(this.E.set(rx, ry, 0)), V(s, sy, s)); this.inst[k].setMatrixAt(i, this.M); }
   protected syncAll(dt: number) {
-    for (const d of this.dogs) d.sync(dt); for (const d of this.pups) d.sync(dt); for (const m of [...this.men, ...this.guests]) { m.rig.group.visible = !m.hidden && !this.cut; if (m.hidden) continue; poseMan(m.rig, m, dt); m.rig.group.position.set(m.x, 0, m.z); m.rig.group.rotation.y = m.yaw; }
-    const c: Record<string, number> = {}; let ring = 0; for (const f of this.foods) { const i = (c[f.kind] = (c[f.kind] ?? -1) + 1); if (f.back > 0) { this.inst[f.kind].setMatrixAt(i, this.ZERO); continue; } this.put(f.kind, i, f.x, f.y, f.z, f.x * 3); if (dist(f, this.dog) < 16) this.put('ring', ring++, f.x, f.y > 0.3 ? f.y + 0.01 : 0.04, f.z, 0, (f.steal ? 0.55 : 1) * (1 + Math.sin(this.time * 5) * 0.12)); } this.inst.ring.count = ring; for (const k of ['bowl', 'bone', 'banhmi', 'gio', 'ga', 'ran']) this.inst[k].count = (c[k] ?? -1) + 1;
-    let k = 0; for (const d of [...this.dogs, ...this.pups]) { const g = d === this.dog ? standY(d.x, d.z, d.y) : 0; if (!d.hidden && d.y > -0.1 && (d === this.dog || d.y < 0.5) && g > -0.1) this.put('blob', k++, d.x, g + 0.045, d.z, d.yaw, 0.36 * Math.min(1, d.rig.group.scale.x) / (1 + (d.y - g) * 0.35)); } for (const m of [...this.men, ...this.guests]) if (!m.hidden) this.put('blob', k++, m.x, 0.045, m.z, 0, 0.38); for (const b of this.bikes) if (b.mesh.visible) this.put('blob', k++, b.x, 0.045, b.z, 0, 0.6); if (this.thief.visible) this.put('blob', k++, this.thief.position.x, 0.045, this.thief.position.z, 0, 0.7); this.inst.blob.count = k;
-    let q = 0; for (const m of marks) if (m.mine) { const a = Math.atan2(-m.x * 0.3 + 1, 1), r = m.r * 0.8; this.put('puddle', q, m.x + Math.sin(a) * r, 0.05, m.z + Math.cos(a) * r, 0, 0.5); this.put('flag', q, m.x + Math.sin(a) * (r + 0.1), 0, m.z + Math.cos(a) * (r + 0.1), Math.sin(this.time * 1.5 + m.x) * 0.5, 1.15); q++; } this.inst.puddle.count = this.inst.flag.count = q;
+    for (const d of this.dogs) d.sync(dt); for (const d of this.pups) d.sync(dt); for (const m of [...this.men, ...this.guests]) { m.rig.group.visible = !m.hidden && !this.cut; if (m.hidden) continue; poseMan(m.rig, m, dt); m.rig.group.position.set(m.x, m.y, m.z); m.rig.group.rotation.y = m.yaw; }
+    const c: Record<string, number> = {}; let ring = 0; for (const f of this.foods) { const i = (c[f.kind] = (c[f.kind] ?? -1) + 1); if (f.back > 0) { this.inst[f.kind].setMatrixAt(i, this.ZERO); continue; } this.put(f.kind, i, f.x, f.y, f.z, f.x * 3); if (dist(f, this.dog) < 16) this.put('ring', ring++, f.x, this.low(f) ? (land.y ? groundY(f.x, f.z) : 0) + 0.04 : f.y + 0.01, f.z, 0, (f.steal ? 0.55 : 1) * (1 + Math.sin(this.time * 5) * 0.12)); } this.inst.ring.count = ring; for (const k of new Set(['bowl', 'bone', 'banhmi', 'gio', 'ga', 'ran', ...Object.keys(c)])) this.inst[k].count = (c[k] ?? -1) + 1;
+    let k = 0; for (const d of [...this.dogs, ...this.pups]) { const g = d === this.dog ? standY(d.x, d.z, d.y) : land.y ? groundY(d.x, d.z) : 0; if (!d.hidden && (d.y > -0.1 || land.floor(d.x, d.z) > 0) && (d === this.dog || d.y - g < 0.5) && g > -0.1) this.put('blob', k++, d.x, g + 0.045, d.z, d.yaw, 0.36 * Math.min(1, d.rig.group.scale.x) / (1 + (d.y - g) * 0.35)); } for (const m of [...this.men, ...this.guests]) if (!m.hidden) this.put('blob', k++, m.x, m.y + 0.045, m.z, 0, 0.38); for (const b of this.bikes) if (b.mesh.visible) this.put('blob', k++, b.x, 0.045, b.z, 0, 0.6); if (this.thief.visible) this.put('blob', k++, this.thief.position.x, 0.045, this.thief.position.z, 0, 0.7); this.inst.blob.count = k;
+    let q = 0; for (const m of marks) if (m.mine) { const a = Math.atan2(-m.x * 0.3 + 1, 1), r = m.r * 0.8, y = land.y ? groundY(m.x + Math.sin(a) * r, m.z + Math.cos(a) * r) : 0; this.put('puddle', q, m.x + Math.sin(a) * r, y + 0.05, m.z + Math.cos(a) * r, 0, 0.5); this.put('flag', q, m.x + Math.sin(a) * (r + 0.1), y, m.z + Math.cos(a) * (r + 0.1), Math.sin(this.time * 1.5 + m.x) * 0.5, 1.15); q++; } this.inst.puddle.count = this.inst.flag.count = q;
     this.poops.forEach((p, i) => { const s = Math.min(1, p.t * 6); this.put('poop', i, p.x, p.y + 0.03, p.z, p.x * 5, s * 1.25); }); this.inst.poop.count = this.poops.length;
     let h = 0, u = 0; for (const n of this.hens) if (n.duck) this.put('duck', u++, n.x, n.y, n.z, n.yaw); else { const bob = n.v > 0.1 ? Math.abs(Math.sin(this.time * 12 + n.home.x)) * 0.03 : 0; this.put('hen', h++, n.x, n.y + bob, n.z, n.yaw, 1.15, 1.15, n.v < 0.1 && Math.sin(this.time * 3 + n.home.x) > 0.4 ? 0.7 : 0); } this.inst.hen.count = h; this.inst.duck.count = u;
     this.bits.forEach((b, i) => { if (b.t >= b.life) this.inst.bit.setMatrixAt(i, this.ZERO); else { this.put('bit', i, b.p.x, b.p.y, b.p.z, 0, b.s * (1 - (b.t / b.life) * 0.6)); this.inst.bit.setColorAt(i, b.c); } });

@@ -6,7 +6,7 @@ import { Batch, makeMaterials, rnd, rr } from './build';
  * Xóm quê Bắc Bộ, modelled after Đường Lâm: laterite walls, a house-shaped village gate, banyan + pond,
  * communal house, well, brick lanes, soy-sauce jars. x = east, z = south, metres.
  */
-export interface Box { x0: number; z0: number; x1: number; z1: number; h: number; /** Something parked: Mực can crawl under it, nobody else can. */ low?: boolean }
+export interface Box { x0: number; z0: number; x1: number; z1: number; h: number; /** Something parked: Mực can crawl under it, nobody else can. */ low?: boolean; /** Ground it stands on, where the land is not flat (h is always counted from zero). */ y0?: number }
 export interface Round { x: number; z: number; r: number; h?: number }
 export interface Mark { x: number; z: number; r: number; name: string; pts: number; mine: boolean; say?: string }
 export const boxes: Box[] = [];
@@ -52,7 +52,10 @@ export const solid = (x: number, z: number, w: number, d: number, h = 2) => boxe
 export const mark = (x: number, z: number, r: number, name: string, pts: number, say?: string) => marks.push({ x, z, r, name, pts, mine: false, say });
 
 export const onLane = (x: number, z: number) => (Math.abs(x) < 2.4 && z > -30 && z < 54) || (Math.abs(z - 4) < 2.2 && Math.abs(x) < 48);
+/** Maps 3 to 6 are not flat: y is where paws stand (never lower than wading depth), floor is the real bottom of the water. */
+export const land: { y: ((x: number, z: number) => number) | null; floor: (x: number, z: number) => number } = { y: null, floor: () => 0 };
 export function groundY(x: number, z: number) {
+  if (land.y) return land.y(x, z);
   const d = Math.hypot(x - pond.x, z - pond.z);
   if (d < pond.r) return -0.42 * Math.min(1, (pond.r - d) / 1.2);
   return 0;
@@ -107,11 +110,11 @@ function house(b: Batch, cx: number, cz: number, w: number, d: number, front: 1 
   eaves.push({ x0: cx - w / 2 - 0.6, x1: cx + w / 2 + 0.6, z0: cz - d / 2 - 0.8, z1: cz + d / 2 + 0.8, h: 5 });
 }
 
-const jar = (b: Batch, x: number, z: number, s = 1) => {
+export const jar = (b: Batch, x: number, z: number, s = 1) => {
   b.cyl(x, 0, z, 0.24 * s, 0.4 * s, 0.4 * s, 9, '#7a4a33').cyl(x, 0.4 * s, z, 0.4 * s, 0.26 * s, 0.32 * s, 9, '#8b5539').cyl(x, 0.72 * s, z, 0.34 * s, 0.05, 0.22 * s, 9, '#5c4335');
   rounds.push({ x, z, r: 0.4 * s, h: 0.8 * s });
 };
-const palm = (b: Batch, x: number, z: number, h = 7) => {
+export const palm = (b: Batch, x: number, z: number, h = 7) => {
   b.cyl(x, 0, z, 0.15, 0.1, h, 6, '#a79c84').cyl(x, h, z, 0.12, 0.1, 0.7, 6, '#7da04a');
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * 6.283 + h, c = Math.cos(a), s = Math.sin(a), up = 0.7 + (i % 2) * 0.35;
@@ -120,7 +123,7 @@ const palm = (b: Batch, x: number, z: number, h = 7) => {
   }
   rounds.push({ x, z, r: 0.2 });
 };
-const banana = (b: Batch, x: number, z: number) => {
+export const banana = (b: Batch, x: number, z: number) => {
   for (let k = 0; k < 3; k++) {
     const X = x + rr(-0.7, 0.7), Z = z + rr(-0.7, 0.7), h = rr(1.4, 2.2);
     b.cyl(X, 0, Z, 0.14, 0.09, h, 6, '#8fa35a');
@@ -131,12 +134,12 @@ const banana = (b: Batch, x: number, z: number) => {
   }
   rounds.push({ x, z, r: 0.5 });
 };
-const hay = (b: Batch, x: number, z: number) => {
+export const hay = (b: Batch, x: number, z: number) => {
   b.cyl(x, 0, z, 1.5, 1.65, 1.2, 12, '#d9b04a').cyl(x, 1.2, z, 1.65, 0.12, 1.9, 12, '#e6c25c').cyl(x, 3, z, 0.05, 0.05, 0.7, 5, '#8c6a3a');
   for (let i = 0; i < 12; i++) { const a = rnd() * 6.28, r = rr(1.6, 2.3); b.box(x + Math.cos(a) * r, 0, z + Math.sin(a) * r, 0.6, 0.05, 0.06, '#e6c25c', { ry: rnd() * 3 }); }
   rounds.push({ x, z, r: 1.6 });
 };
-const bamboo = (b: Batch, x: number, z: number) => {
+export const bamboo = (b: Batch, x: number, z: number) => {
   for (let i = 0; i < 6; i++) {
     const X = x + rr(-1.3, 1.3), Z = z + rr(-1.1, 1.1), h = rr(5, 8), lx = rr(-1.1, 1.1), lz = rr(-0.9, 0.9);
     b.bar([X, 0, Z], [X + lx * 0.4, h * 0.6, Z + lz * 0.4], 0.07, '#86a04a', 5).bar([X + lx * 0.4, h * 0.6, Z + lz * 0.4], [X + lx * 1.6, h, Z + lz * 1.6], 0.055, '#9ab35a', 5, 0.02);
@@ -359,12 +362,12 @@ const clears = (y: number, h: number) => h > 0.2 && y > h - STEP;
 /** Height of whatever is under this spot for something at height y: ground, a wall top, a table... */
 export function standY(x: number, z: number, y: number) {
   let g = groundY(x, z);
-  for (const b of boxes) if (b.h < 3 && b.h > g && clears(y, b.h) && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) g = b.h;
+  for (const b of boxes) if (b.h - (b.y0 ?? 0) < 3 && b.h > g && clears(y, b.h) && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) g = b.h;
   for (const c of rounds) if (c.h && c.h > g && clears(y, c.h) && Math.hypot(x - c.x, z - c.z) < c.r) g = c.h;
   return g;
 }
 /** The wall (fence height) this spot is on, if any. */
-export const wallAt = (x: number, z: number) => boxes.find((b) => b.h > 1.2 && b.h < 2.2 && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
+export const wallAt = (x: number, z: number) => boxes.find((b) => b.h - (b.y0 ?? 0) > 1.2 && b.h - (b.y0 ?? 0) < 2.2 && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
 /** Push a circle out of walls. Returns true if something was touched. */
 export function collide(p: { x: number; z: number; crawl?: boolean }, r: number, y = 0) {
   let hit = false;

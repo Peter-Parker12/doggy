@@ -1,6 +1,6 @@
 // Plays the built game by itself and checks the things that are easy to break.
 //   pnpm --filter @dog/village build && pnpm --filter @dog/village playtest
-// ONLY=saigon or ONLY=phase2 runs one part.
+// ONLY=saigon, phase2, wide, langchai, phuquoc, taynguyen or dongvan runs one part.
 // Uses the Chrome installed on this computer (set CHROME=/path/to/chrome to use another one).
 // Pictures land in apps/village/playtest/shots: look at them, most bugs here are visual.
 import { chromium } from 'playwright-core';
@@ -76,6 +76,8 @@ const fight = () => { const D = __doggy, G = D.game, d = G.dog; D.duel = (each) 
   D.run(1 / 30); } return { t, lost }; }; };
 const base = { score: 2000, oai: 32, belly: 60, bladder: 80, ammo: 2, n: { eat: 2 } };
 
+await (await import('./maps.mjs')).default({ open, shot, check, badButtons, fight }); // maps 3 to 6
+if (['langchai', 'phuquoc', 'taynguyen', 'dongvan'].includes(process.env.ONLY)) { await browser.close(); process.exit(failed ? 1 : 0); }
 if (!process.env.ONLY || process.env.ONLY === 'saigon') { // Map 2: Hẻm Sài Gòn
   const base2 = { score: 2000, oai: 32, belly: 60, bladder: 90, ammo: 2, n: { eat: 2 } }, order = ['den', 'gam', 'quan', 'qua', 'checkin', 'cuoi', 'bat', 'cot', 'ki', 'trum', 'vet'], at2 = (id, more) => ({ ...base2, id, did: order.slice(0, order.indexOf(id) < 0 ? 11 : order.indexOf(id)), ...more });
   { // The title screen: pick the other map, and come back
@@ -138,7 +140,7 @@ if (!process.env.ONLY || process.env.ONLY === 'saigon') { // Map 2: Hẻm Sài G
 
   for (const view of [3, 1]) { p = await open({ map: 'saigon', w: view === 1 ? 844 : 390, h: view === 1 ? 390 : 844, view, save: at2('vet') });
     await p.evaluate(() => { const D = __doggy, G = D.game; D.go(12.2, -20, 1); D.tp(12.2, -23.4); D.press('act'); D.run(8); }); await shot(p, `30-ask-view${view}`); await p.evaluate(() => { __doggy.run(13); }); await shot(p, `31-lorry-view${view}`);
-    r = await p.evaluate(() => { const D = __doggy, G = D.game; D.run(7); const o = { over: G.over, sheet: !document.querySelector('#sheet').hidden, saved: JSON.parse(localStorage.getItem('doggy.saigon.v1')).did.includes('vet'), village: localStorage.getItem('doggy.xomque.v1') }; document.querySelector('#sheet button').click(); D.run(2); return { ...o, mid: G.mid, y: G.dog.y }; }); check(`the ending plays through, then free play (view ${view})`, r.over && r.sheet && r.saved && r.mid === 'tudo' && r.y < 0.1 && r.village === null, r); await p.context().close(); }
+    r = await p.evaluate(() => { const D = __doggy, G = D.game; D.run(7); const o = { over: G.over, sheet: !document.querySelector('#sheet').hidden, saved: JSON.parse(localStorage.getItem('doggy.saigon.v1')).did.includes('vet'), village: localStorage.getItem('doggy.xomque.v1') }; [...document.querySelectorAll('#sheet button')].find((b) => b.textContent.startsWith('Quậy tiếp')).click(); D.run(2); return { ...o, mid: G.mid, y: G.dog.y }; }); check(`the ending plays through, then free play (view ${view})`, r.over && r.sheet && r.saved && r.mid === 'tudo' && r.y < 0.1 && r.village === null, r); await p.context().close(); }
   for (const view of [1, 3]) { // A random player in the alleys
     p = await open({ map: 'saigon', view, save: at2('tudo') });
     r = await p.evaluate(() => { const D = __doggy, G = D.game; let s = 7, bad = 0, calls = 0, tris = 0, stuck = 0; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, L = [];

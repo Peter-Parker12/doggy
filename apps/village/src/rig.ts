@@ -69,10 +69,10 @@ export class Rig {
   lock() { for (const n in this.bones) { this.localY[n] = this.bones[n].position.y; this.localZ[n] = this.bones[n].position.z; } return this; }
 }
 
-export interface DogLook { fur: Col; belly: string; accent: string; collar: string; floppy?: boolean; scale?: number; thin?: number; bow?: string }
+export interface DogLook { fur: Col; belly: string; accent: string; collar: string; floppy?: boolean; scale?: number; thin?: number; bow?: string; /** Same bones, other animal. */ kind?: 'cat' | 'boar'; /** Phú Quốc: hair growing the wrong way along the back. */ ridge?: string; /** H'Mông: born with a stump for a tail. */ bob?: boolean; /** Bắc Hà: long coat. */ shaggy?: boolean }
 
 export function makeDog(mat: THREE.Material, L: DogLook) {
-  const r = new Rig(), t = L.thin ?? 1;
+  const r = new Rig(), t = L.thin ?? 1, cat = L.kind === 'cat', pig = L.kind === 'boar';
   r.bone('root', null, 0, 0, 0).bone('body', 'root', 0, 0.42, 0).bone('neck', 'body', 0, 0.1, 0.24).bone('head', 'neck', 0, 0.2, 0.1)
     .bone('jaw', 'head', 0, -0.05, 0.12).bone('lid', 'head', 0, 0, 0).bone('face', 'head', 0, 0, 0).bone('tongue', 'jaw', 0, 0.012, 0.08).bone('earL', 'head', 0.09, 0.12, -0.02).bone('earR', 'head', -0.09, 0.12, -0.02)
     .bone('tail', 'body', 0, 0.1, -0.3).bone('tail2', 'tail', 0, 0.13, -0.09);
@@ -83,12 +83,16 @@ export function makeDog(mat: THREE.Material, L: DogLook) {
   r.ball('body', L.fur, 0, 0.03, 0.15, 0.185 * t, 0.205 * t, 0.2, undefined, 12);
   r.ball('body', L.belly, 0, -0.03, 0.25, 0.125, 0.15, 0.12);
   r.cyl('neck', L.fur, 0, 0.08, 0.03, 0.12, 0.1, 0.24, [0.5, 0, 0], 9);
-  r.cyl('neck', L.collar, 0, 0.07, 0.03, 0.128, 0.122, 0.055, [0.5, 0, 0], 10);
-  r.ball('neck', '#f2c23c', 0, 0.0, 0.15, 0.032);
+  if (L.shaggy) r.ball('neck', L.fur, 0, 0.05, 0.01, 0.19, 0.19, 0.15).ball('body', L.fur, 0, -0.06, -0.02, 0.17, 0.17, 0.3).ball('body', L.belly, 0, -0.03, 0.27, 0.15, 0.18, 0.12);
+  if (L.ridge) r.ball('body', L.ridge, 0, 0.17, -0.08, 0.032, 0.035, 0.27).ball('body', L.ridge, 0, 0.2, 0.14, 0.06, 0.03, 0.06);
+  if (pig) for (let i = 0; i < 6; i++) r.box('body', L.accent, 0, 0.2 - Math.abs(i - 3) * 0.012, 0.24 - i * 0.09, 0.03, 0.13, 0.08, [-0.5, 0, 0]);
+  if (L.collar) r.cyl('neck', L.collar, 0, 0.07, 0.03, 0.128, 0.122, 0.055, [0.5, 0, 0], 10);
+  if (L.collar) r.ball('neck', '#f2c23c', 0, 0.0, 0.15, 0.032);
   // Head: large and readable on a small screen
   r.ball('face', L.fur, 0, 0.05, 0.02, 0.165, 0.15, 0.16, undefined, 14);
-  r.ball('head', L.accent, 0, -0.005, 0.16, 0.085, 0.066, 0.12, undefined, 10);
-  r.ball('head', '#17120f', 0, 0.035, 0.27, 0.038, 0.03, 0.028);
+  if (cat) { r.ball('head', L.accent, 0, 0.005, 0.135, 0.075, 0.05, 0.06, undefined, 10).ball('head', '#e58a8a', 0, 0.035, 0.192, 0.02, 0.015, 0.014); for (const s of [1, -1]) for (const q of [-0.2, 0.1]) r.box('head', '#f4f0e6', s * 0.13, 0.005 + q * 0.06, 0.15, 0.16, 0.006, 0.006, [0, s * 0.4, s * q]); }
+  else if (pig) { r.cyl('head', L.fur, 0, 0, 0.2, 0.105, 0.07, 0.26, [Math.PI / 2, 0, 0], 9).cyl('head', '#b98078', 0, 0, 0.335, 0.075, 0.072, 0.03, [Math.PI / 2, 0, 0], 9); for (const s of [1, -1]) r.cyl('head', '#fff6de', s * 0.09, 0.0, 0.24, 0.02, 0.004, 0.14, [-0.3, 0, -s * 0.5], 5).ball('head', '#4a2a28', s * 0.028, 0, 0.352, 0.014, 0.02, 0.008); }
+  else { r.ball('head', L.accent, 0, -0.005, 0.16, 0.085, 0.066, 0.12, undefined, 10); r.ball('head', '#17120f', 0, 0.035, 0.27, 0.038, 0.03, 0.028); }
   r.ball('jaw', L.accent, 0, -0.012, 0.03, 0.066, 0.03, 0.1);
   r.ball('jaw', '#e8697a', 0, 0.006, 0.06, 0.036, 0.013, 0.085);
   r.ball('tongue', '#f0788a', 0, 0, 0.09, 0.042, 0.014, 0.11); r.box('tongue', '#cf5468', 0, 0.013, 0.08, 0.008, 0.004, 0.15);
@@ -97,15 +101,21 @@ export function makeDog(mat: THREE.Material, L: DogLook) {
     r.ball('face', '#17120f', s * 0.07, 0.082, 0.163, 0.025, 0.03, 0.016, undefined, 8);
     r.ball('face', L.accent, s * 0.07, 0.15, 0.125, 0.034, 0.018, 0.024);
     r.ball('lid', L.fur, s * 0.076, 0.087, 0.14, 0.052, 0.058, 0.042, undefined, 9); r.box('lid', '#17120f', s * 0.074, 0.066, 0.178, 0.06, 0.008, 0.01);
-    const e = s > 0 ? 'earL' : 'earR', flop = L.floppy || s < 0;
+    const e = s > 0 ? 'earL' : 'earR', flop = !cat && !pig && (L.floppy || s < 0);
     if (flop) { r.ball(e, L.fur, s * 0.045, 0.02, 0.02, 0.06, 0.03, 0.05, [0, 0, -s * 0.4]); r.ball(e, L.fur, s * 0.09, -0.035, 0.035, 0.03, 0.075, 0.05, [0, 0, s * 0.35]); }
     else { r.cyl(e, L.fur, s * 0.01, 0.07, 0, 0.062, 0.006, 0.19, [-0.1, 0, -s * 0.18], 5); r.cyl(e, L.accent, s * 0.01, 0.06, 0.018, 0.038, 0.004, 0.13, [-0.02, 0, -s * 0.18], 4); }
   }
   if (L.bow) { for (const s of [1, -1]) r.ball('head', L.bow, s * 0.055, 0.215, 0.03, 0.055, 0.038, 0.025, [0, 0, s * 0.45]); r.ball('head', '#f2c23c', 0, 0.21, 0.045, 0.022); }
-  // Curled tail
-  r.cyl('tail', L.fur, 0, 0.06, -0.05, 0.045, 0.04, 0.17, [-0.6, 0, 0]);
-  r.ball('tail2', L.fur, 0, 0.02, 0.0, 0.045, 0.075, 0.045);
-  r.ball('tail2', L.belly, 0, 0.085, 0.045, 0.036, 0.04, 0.06);
+  if (L.bob) r.ball('tail', L.fur, 0, 0.02, -0.03, 0.05, 0.05, 0.05);
+  else if (cat) r.cyl('tail', L.fur, 0, 0.09, -0.07, 0.034, 0.03, 0.24, [-0.6, 0, 0]).cyl('tail2', L.fur, 0, 0.17, -0.05, 0.03, 0.024, 0.28, [0.05, 0, 0]).ball('tail2', L.belly, 0, 0.32, -0.045, 0.03, 0.05, 0.03);
+  else if (pig) r.cyl('tail', L.fur, 0, 0, -0.09, 0.02, 0.012, 0.2, [-1.9, 0, 0], 5);
+  else {
+    // Curled tail
+    r.cyl('tail', L.fur, 0, 0.06, -0.05, 0.045, 0.04, 0.17, [-0.6, 0, 0]);
+    r.ball('tail2', L.fur, 0, 0.02, 0.0, 0.045, 0.075, 0.045);
+    r.ball('tail2', L.belly, 0, 0.085, 0.045, 0.036, 0.04, 0.06);
+    if (L.shaggy) r.ball('tail2', L.fur, 0, 0.04, 0.02, 0.09, 0.12, 0.12);
+  }
   for (const n of ['FL', 'FR', 'BL', 'BR']) {
     const back = n[0] === 'B';
     r.ball(n, L.fur, 0, -0.06, 0, back ? 0.072 : 0.058, 0.13, back ? 0.095 : 0.065);
@@ -134,7 +144,7 @@ export function makeGoose(mat: THREE.Material, scale = 1) {
   return r.build(mat, scale).lock();
 }
 
-export interface ManLook { shirt: string; pants: string; skin?: string; hair?: string; hat?: 'non' | 'cap' | 'bun' | 'none'; hold?: 'broom' | 'phone' | 'tray' | 'fan' | 'gift' | 'net' | 'tickets'; cap?: string; skirt?: string; mask?: boolean; back?: string; belly?: number; scale?: number }
+export interface ManLook { shirt: string; pants: string; skin?: string; hair?: string; hat?: 'non' | 'cap' | 'bun' | 'scarf' | 'none'; hold?: 'broom' | 'phone' | 'tray' | 'fan' | 'gift' | 'net' | 'tickets' | 'gong' | 'torch'; /** Woven skirt. */ wrap?: string; /** Coloured bands on hem, cuffs and waist. */ trim?: string; cap?: string; skirt?: string; mask?: boolean; back?: string; belly?: number; scale?: number }
 
 export function makeMan(mat: THREE.Material, L: ManLook) {
   const r = new Rig(), sk = L.skin ?? '#d99a6c', hair = L.hair ?? '#241a18', b = L.belly ?? 1;
@@ -171,6 +181,11 @@ export function makeMan(mat: THREE.Material, L: ManLook) {
   if (L.hold === 'gift') { r.box('foreL', '#d5402b', 0, -0.32, 0.05, 0.2, 0.17, 0.2); r.box('foreL', '#f2c23c', 0, -0.32, 0.05, 0.04, 0.175, 0.205); r.box('foreL', '#f2c23c', 0, -0.32, 0.05, 0.205, 0.175, 0.04); }
   if (L.hold === 'net') { r.cyl('foreR', '#c9a15a', 0, -0.2, 0.45, 0.018, 0.018, 1.2, [1.45, 0, 0], 5); r.part('foreR', new THREE.TorusGeometry(0.27, 0.02, 5, 14), '#d5402b', 0, -0.27, 1.28, [1, 1, 1], [Math.PI / 2, 0, 0]); r.cyl('foreR', '#e9f1ee', 0, -0.45, 1.28, 0.05, 0.25, 0.36, undefined, 9); }
   if (L.hold === 'tickets') { r.box('foreL', '#fff6d8', 0, -0.25, 0.1, 0.24, 0.02, 0.32, [0.5, 0, 0]); for (let i = 0; i < 6; i++) r.box('foreL', ['#e0487f', '#2f7fb0', '#3f9a5a'][i % 3], (i % 2 ? 0.055 : -0.055), -0.235 - Math.floor(i / 2) * -0.045, 0.02 + Math.floor(i / 2) * 0.09, 0.09, 0.012, 0.07, [0.5, 0, 0]); }
+  if (L.hat === 'scarf') { r.cyl('head', L.cap ?? '#26324a', 0, 0.3, -0.015, 0.205, 0.215, 0.12, undefined, 12); if (L.trim) r.cyl('head', L.trim, 0, 0.27, -0.015, 0.214, 0.216, 0.03, undefined, 12); }
+  if (L.wrap) { r.cyl('body', L.wrap, 0, -0.2, 0, 0.27, 0.185, 0.5, undefined, 12); if (L.trim) r.cyl('body', L.trim, 0, -0.4, 0, 0.274, 0.262, 0.07, undefined, 12); }
+  if (L.trim) { r.cyl('body', L.trim, 0, 0.03, 0, 0.208, 0.212, 0.06, undefined, 12); for (const f of ['foreL', 'foreR']) r.cyl(f, L.trim, 0, -0.02, 0, 0.052, 0.056, 0.05); }
+  if (L.hold === 'gong') r.cyl('foreL', '#c08a3a', 0, -0.32, 0.08, 0.2, 0.2, 0.05, [Math.PI / 2, 0, 0], 14).ball('foreL', '#e0b050', 0, -0.32, 0.12, 0.06, 0.06, 0.04);
+  if (L.hold === 'torch') r.cyl('foreR', '#2c3138', 0, -0.24, 0.1, 0.035, 0.05, 0.26, [Math.PI / 2, 0, 0], 8).cyl('foreR', '#fff3b0', 0, -0.24, 0.235, 0.052, 0.052, 0.02, [Math.PI / 2, 0, 0], 8);
   if (L.hold === 'phone') r.box('foreR', '#20242c', 0, -0.25, 0.05, 0.08, 0.02, 0.15);
   if (L.hold === 'fan') r.ball('foreR', '#d9b56a', 0, -0.33, 0.06, 0.13, 0.13, 0.012);
   if (L.hold === 'tray') { r.cyl('body', '#b9884c', 0, 0.3, 0.44, 0.27, 0.3, 0.07, undefined, 12); for (let i = 0; i < 7; i++) r.ball('body', '#d98a32', Math.cos(i * 0.9) * (i ? 0.17 : 0), 0.36, 0.44 + Math.sin(i * 0.9) * (i ? 0.17 : 0), 0.06, 0.05, 0.06); }

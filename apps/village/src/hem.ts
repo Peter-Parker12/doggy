@@ -301,9 +301,9 @@ export class Hem extends Game {
   }
   protected override finish() {
     this.cut = null; this.over = true; for (const m of this.men) m.rig.group.visible = true; this.score += 1000; this.best = Math.max(this.best, this.score); sfx.gong(); this.did.add('vet'); this.mi = this.next(); this.save();
-    sheet({ title: 'Tạm biệt hẻm', lead: 'Vện theo xe cá về làng chài miền Trung. Hẹn gặp ở map 3.', rows: this.summary(), buttons: [['Quậy tiếp trong hẻm', () => {
+    sheet({ title: 'Tạm biệt hẻm', lead: 'Vện theo xe cá về làng chài miền Trung.', rows: this.summary(), buttons: [['Xuống biển tìm Vện', () => goTo('langchai')], ['Quậy tiếp trong hẻm', () => {
       sheet(null); this.over = false; el.hud.hidden = false; this.lorry.visible = false; Object.assign(this.dog, { x: 0, z: 28.6, y: 0, v: 0, yaw: Math.PI }); this.trail = []; const m = this.enter(); this.camYaw = this.mdir = this.dog.yaw; this.setView(this.fps); clearFloats(); banner(m.title, 'Cắm cờ hết khu Bàn Cờ');
-    }], ['Về Xóm quê', () => goTo('xomque')], ['Chơi lại từ đầu', () => this.reset()]] });
+    }], ['Chơi lại từ đầu', () => this.reset()]] });
   }
 
   override mapArt(): MapArt {
