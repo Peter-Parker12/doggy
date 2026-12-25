@@ -18,6 +18,7 @@ export const ICON: Record<string, string> = {
   wake: svg('<circle cx="20" cy="20" r="7"/><path d="M20 4v4M20 32v4M4 20h4M32 20h4M9 9l3 3M28 28l3 3M31 9l-3 3M12 28l-3 3"/>'),
   bite: svg('<path d="M5 12c9-6 21-6 30 0l-4 8-4-6-4 7-3-7-3 7-4-7-4 6zM8 29c8 6 16 6 24 0l-4-5-4 4-4-4-4 4-4-4z"/>'),
   heart: svg('<path d="M20 33C8 25 5 19 5 14c0-8 11-10 15-2 4-8 15-6 15 2 0 5-3 11-15 19z"/>'),
+  photo: svg('<path d="M5 13h8l3-5h8l3 5h8v20H5z"/><circle cx="20" cy="22" r="6"/>'),
   talk: svg('<path d="M6 8h28v18H19l-8 7v-7H6z"/>'),
 };
 const fillIcon = { on: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9zM17 8c2 2 2 6 0 8l1.4 1.4c3-3 3-8 0-11z"/></svg>', off: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9zM16 9l5 6M21 9l-5 6" stroke="#2a1510" stroke-width="2.4"/></svg>', view: '<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.7 9.5 1.5 12c1.2 2.5 5 7 10.500 7s9.300-4.500 10.500-7C21.300 9.500 17.500 5 12 5z"/><circle cx="12" cy="12" r="4.200" fill="#ffeec2"/><circle cx="12" cy="12" r="2"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' };
@@ -58,6 +59,8 @@ export function tickFloats(dt: number, cam: THREE.Camera, w: number, h: number) 
 let bt = 0;
 export function banner(a: string, b: string, ms = 1900) { const n = $('#banner'); n.querySelector('b')!.textContent = a; n.querySelector('span')!.textContent = b; (n.querySelector('span') as HTMLElement).hidden = !b; n.classList.add('on'); clearTimeout(bt); bt = window.setTimeout(() => n.classList.remove('on'), ms); }
 export function talk(who: string, text: string) { el.talk.classList.toggle('on', !!text); if (text) { el.talk.querySelector('b')!.textContent = who; el.talk.querySelector('p')!.textContent = text; } }
+/** White flash, then a postcard frame around the picture; null takes it away. */
+export function postcard(name: string | null) { const n = $('#postcard'); n.classList.toggle('on', name !== null); if (name !== null) n.querySelector('b')!.textContent = name; }
 let shownAt = 0;
 el.job.onclick = () => { shownAt = el.job.classList.contains('min') ? performance.now() : 0; };
 /** On a phone the explanation folds away after a while, or at once in a fight; tap the card to read it again. */

@@ -1,16 +1,28 @@
 import * as THREE from 'three';
 import ads from './ads.json';
 import { Batch, makeMaterials, rnd, rr } from './build';
+import { benThanh, buuDien, ducBa, skyline } from './landmarks';
 import { BED, FEAST, LIMIT, WATER, boxes, cutaway, marks, motorbike, pond, rounds, signSheet, type Box } from './world';
 
 /**
  * Hẻm Sài Gòn, modelled after Bàn Cờ (old District 3): alleys crossing like a chessboard, tube houses, tangled wires,
- * the market inside the alley, the old Nguyễn Thiện Thuật flats, and one busy street. x = east, z = south, metres.
+ * the market inside the alley, the old Nguyễn Thiện Thuật flats, and one busy street.
+ * Across the street, moved here from District 1: one square with Bến Thành market, Nhà thờ Đức Bà and the Post Office. x = east, z = south, metres.
  */
 export const ROAD = { z0: 31, z1: 41 };
 export const RIVAL = { x: 24, z0: -38, z1: 27 };
 export const COM = { x: -14.6, z: 3.6 };
 export const MARKET = { x: 12.2, z: -25.5 };
+/** The square across the street: x0..x1, from the kerb to the fronts of the landmarks. */
+export const SQUARE = { x0: -46, x1: 46, z: 62 };
+export const CHURCH = { x: -30, z: 54 };
+/** Yellow rings: stand here for a picture. cam = where the camera is, to = the landmark, pitch in degrees, side = which side of the frame Mực sits on. */
+export const SPOTS = [
+  { name: 'Chợ Bến Thành', x: 0, z: 46.4, cam: [-1.7, 41.6], to: [0.3, 62], pitch: 8, fov: 54, side: 1 },
+  { name: 'Nhà thờ Đức Bà', x: -29, z: 46.2, cam: [-31.4, 40.8], to: [-30, 62], pitch: 12, fov: 64, side: 1 },
+  { name: 'Tháp Bitexco', x: 18.4, z: 48.4, cam: [17.5, 43.6], to: [17.5, 90], pitch: 9.5, fov: 58, side: 1 },
+  { name: 'Landmark 81', x: 0, z: 53, cam: [0.4, 57.8], to: [0, 0], pitch: 8, fov: 56, side: 1 },
+] as const;
 /** Parked things big enough to hide under. */
 export const hides: (Box & { name: string })[] = [];
 type R4 = [number, number, number, number];
@@ -98,14 +110,36 @@ function row(b: Batch, glow: Batch, a: number, c: number, fixed: number, ry: num
   for (let i = 0; i < n; i++) { const q = a + w * (i + 0.5), x = alongX ? q : fixed, z = alongX ? fixed : q, end = i === 0 ? -1 : i === n - 1 ? 1 : 0; tube(b, glow, x, z, w, depth, ry, (end * flip) as -1 | 0 | 1); fronts.push({ x, z, w, ry }); }
 }
 
+/** Cyclo: one seat in front, the driver's saddle behind. Low enough to crawl under. */
+function cyclo(b: Batch, x: number, z: number, ry: number, c: string) {
+  b.at(x, 0, z, ry); for (const s of [-1, 1]) b.cyl(s * 0.55, 0.3, 0.55, 0.36, 0.36, 0.06, 14, '#1c1c1f', { rz: H }).cyl(s * 0.56, 0.3, 0.55, 0.28, 0.28, 0.07, 14, '#c9ced4', { rz: H }); b.cyl(0, 0.3, -1.15, 0.36, 0.36, 0.06, 14, '#1c1c1f', { rz: H }).cyl(0, 0.3, -1.15, 0.28, 0.28, 0.07, 14, '#c9ced4', { rz: H });
+  b.box(0, 0.62, 0.55, 0.9, 0.14, 0.75, c).box(0, 0.76, 0.2, 0.9, 0.62, 0.12, c).box(0, 0.5, 1.15, 0.8, 0.06, 0.45, '#8d9296'); for (const s of [-1, 1]) { b.box(s * 0.47, 0.76, 0.5, 0.06, 0.24, 0.6, '#f2c23c').bar([s * 0.45, 0.62, 0.9], [s * 0.4, 0.5, 1.3], 0.025, '#c9ced4', 4).bar([s * 0.45, 0.9, 0.16], [s * 0.45, 1.75, 0.2], 0.02, '#c9ced4', 4); }
+  b.box(0, 1.7, 0.5, 1, 0.05, 1, c).box(0, 1.52, 1, 1, 0.2, 0.03, '#f2c23c'); b.bar([0, 0.34, -1.1], [0, 0.95, -0.85], 0.03, '#c9ced4').bar([0, 0.34, -1.1], [0, 0.6, 0.2], 0.03, '#c9ced4').box(0, 0.95, -0.88, 0.24, 0.08, 0.3, '#26201e').bar([-0.45, 1.05, 0.1], [0.45, 1.05, 0.1], 0.025, '#c9ced4', 4).origin(); parked('xích lô', x, z, 1.15, 2.6, 1.8, ry);
+}
+/** City bus, Sài Gòn green. */
+function bus(b: Batch, x: number, z: number, ry: number) {
+  b.at(x, 0, z, ry); wheels(b, 0.98, 2.6, 0.46); b.box(0, 0.62, 0, 2.2, 1, 8.4, '#2f9a5f').box(0, 1.62, 0, 2.16, 0.85, 8.3, '#27343c').box(0, 2.47, 0, 2.2, 0.42, 8.4, '#e9f1ee').box(0, 1, 0, 2.23, 0.14, 8.42, '#f2c23c');
+  for (const s of [-1, 1]) { for (let i = 0; i < 7; i++) b.box(s * 1.08, 1.62, -3.9 + i * 1.3, 0.06, 0.85, 0.12, '#e9f1ee'); b.box(s * 0.75, 0.8, 4.21, 0.36, 0.2, 0.04, '#fff3c4').box(s * 0.8, 0.8, -4.21, 0.3, 0.2, 0.04, '#c8321f'); } b.box(0, 2.52, 4.22, 1.5, 0.28, 0.04, '#1d1d22').origin(); parked('xe buýt', x, z, 2.25, 8.5, 2.9, ry);
+}
+/** Everything standing on the square. */
+function square(b: Batch) {
+  for (const s of SPOTS) b.cyl(s.x, 0, s.z, 1, 1, 0.025, 26, '#f2c23c').cyl(s.x, 0, s.z, 0.78, 0.78, 0.032, 26, '#fff3d6');
+  for (const [x, z, w, d] of [[-11, 56.4, 5, 2.4], [11, 56.4, 5, 2.4], [31.4, 53.6, 9, 3], [-40, 57.4, 4.4, 3], [-20, 57.4, 4.4, 3]]) { // flower beds
+    b.box(x, 0, z, w, 0.3, d, '#cfc4b0').box(x, 0.3, z, w - 0.3, 0.06, d - 0.3, '#5b8f39'); solid(x, z, w, d, 0.36); for (let i = 0; i < Math.round(w * 2); i++) b.ball(x + rr(-w / 2 + 0.4, w / 2 - 0.4), 0.42, z + rr(-d / 2 + 0.4, d / 2 - 0.4), 0.26, 0.2, 0.26, ['#e0487f', '#f2c23c', '#d5402b', '#fff6e0'][i % 4], { det: 0, jit: 0.05 }); }
+  for (const [x, z] of [[-12.4, 52], [-42, 50], [42.4, 50.4], [-20, 60.4], [-41.6, 60.6]]) shade(b, x, z, rr(5.2, 6.4));
+  cyclo(b, 14.2, 47.4, -1.57, '#a5231c'); cyclo(b, 10.6, 47.4, -1.57, '#2f6fae'); bus(b, 30.6, 42.7, H); b.bar([24.4, 0, 43.9], [24.4, 3.2, 43.9], 0.05, '#8d9296'); rounds.push({ x: 24.4, z: 43.9, r: 0.1 });
+  // Cà phê bệt: iced coffee, sitting on newspaper in front of the church
+  cart(b, -20.4, 46.1, 0, '#8a5a34', '#5a3420', '#4a2a1c'); for (const [x, z, a] of [[-22.6, 49.4, 0.3], [-20.8, 50.6, 1.1], [-24, 51.2, 0.7], [-18.8, 49, 0.1]]) { b.box(x, 0.012, z, 1.1, 0.012, 0.8, '#eceae2', { ry: a }).box(x + 0.1, 0.022, z, 0.5, 0.01, 0.3, '#b9b6ad', { ry: a }); for (const q of [-0.25, 0.3]) b.cyl(x + q, 0.02, z + q * 0.5, 0.06, 0.08, 0.17, 8, '#8a5a34').cyl(x + q, 0.19, z + q * 0.5, 0.082, 0.082, 0.02, 8, '#fff6e0').bar([x + q, 0.2, z + q * 0.5], [x + q + 0.04, 0.34, z + q * 0.5], 0.01, '#d5402b', 4); }
+}
+
 export function buildHem(scene: THREE.Scene) {
   const mats = makeMaterials(true); for (const m of Object.values(mats)) cutaway.add(m);
   const b = new Batch(40), glow = new Batch(), fronts: { x: number; z: number; w: number; ry: number }[] = [];
-  Object.assign(LIMIT, { x0: -45, x1: 45, z0: -45, z1: 45.2 }); pond.x = FEAST.x = 999; pond.r = 0; Object.assign(BED, { x: -19.8, z: -1.6 });
+  Object.assign(LIMIT, { x0: -45, x1: 45, z0: -45, z1: 61.2 }); pond.x = FEAST.x = 999; pond.r = 0; Object.assign(BED, { x: -19.8, z: -1.6 });
   WATER.splice(0, 9, { x: -20.6, z: 4.8, r: 1.6 }, { x: 20.6, z: -17.4, r: 1.6 }, { x: 16, z: 43.6, r: 1.6 });
 
   // Ground
-  b.floor(-150, -150, 150, 150, -0.05, '#9a958c'); b.floor(-46, -46, 46, 26.5, 0, '#cdbda4', 'brick'); b.floor(-46, 26.5, 46, ROAD.z0, 0.01, '#d8c3a8', 'brick'); b.floor(-46, ROAD.z1, 46, 47, 0.01, '#d8c3a8', 'brick'); b.floor(-150, ROAD.z0, 150, ROAD.z1, 0, '#62666b');
+  b.floor(-150, -150, 150, 150, -0.05, '#9a958c'); b.floor(-46, -46, 46, 26.5, 0, '#cdbda4', 'brick'); b.floor(-46, 26.5, 46, ROAD.z0, 0.01, '#d8c3a8', 'brick'); b.floor(-54, ROAD.z1, 54, 64, 0.01, '#e0cfb2', 'brick'); b.floor(-150, ROAD.z0, 150, ROAD.z1, 0, '#62666b');
   for (const z of [ROAD.z0, ROAD.z1]) b.floor(-150, z - 0.15, 150, z + 0.15, 0.03, '#ece7da'); for (let x = -66; x < 66; x += 4) b.floor(x, 35.92, x + 2, 36.08, 0.012, '#f2e9c8'); for (let i = 0; i < 9; i++) b.floor(-2, ROAD.z0 + 0.55 + i * 1.05, 2, ROAD.z0 + 1.05 + i * 1.05, 0.014, '#f2efe6');
   for (let z = -40; z < 26; z += 6) b.floor(-0.35, z, 0.35, z + 0.7, 0.012, '#7f7a72'); // drain covers
   b.floor(2.3, -34.2, 22.2, -15.8, 0.012, '#c2b196', 'brick'); b.floor(-22.2, -3.4, -2.3, 6.2, 0.012, '#c2b196', 'brick');
@@ -120,14 +154,17 @@ export function buildHem(scene: THREE.Scene) {
   for (const z of [8, -14, -36]) for (const s of [-1, 1]) { tube(b, glow, s * 45.4, z, 3.6, 5, s > 0 ? -H : H, 0); solid(s * 47, z, 3, 4, 10); }
   for (const x of [-24, 0, 24]) { tube(b, glow, x, -45.4, x ? 3.6 : 4.6, 5, 0, 0); solid(x, -47, 6, 3, 10); }
 
-  // South side of the street: shops, then the old flats
-  row(b, glow, 2, 46, 46, Math.PI, 8, fronts); row(b, glow, -46, -34, 46, Math.PI, 8, fronts); boxes.push({ x0: -60, x1: 60, z0: 45.5, z1: 60, h: 14 });
-  b.box(-16, 0, 50, 35.6, 16.4, 8, '#e3cf9c', { tex: 'stone' });
-  for (let f = 0; f < 5; f++) { const y = f * 3.2 + 0.1; b.box(-16, y + 3, 45.7, 35.6, 0.2, 1.3, '#cdb988'); if (f) b.box(-16, y - 0.1, 45.1, 35.6, 0.9, 0.08, f % 2 ? '#d9c28c' : '#cfe0c8', { tex: 'stone' }); for (let i = 0; i < 9; i++) { const x = -31.8 + i * 3.95; b.box(x - 0.8, y, 45.98, 0.95, 2.2, 0.08, ['#4f7f96', '#3f7d63', '#a9573f'][(i + f) % 3]).box(x + 0.7, y + 1, 45.98, 1.1, 1.1, 0.08, '#40555f'); if (rnd() < 0.45) glow.box(x + 0.7, y + 1, 45.95, 1.1, 1.1, 0.08, '#ffd98a'); b.box(x + 1.95, y, 45.15, 0.22, 3, 0.22, '#cdb988'); if (f && rnd() < 0.6) for (let k = 0; k < 3; k++) b.box(x - 1 + k * 0.62, y + 0.75, 44.98, 0.5, 0.7, 0.03, ['#d5402b', '#f6f0e2', '#3d6fa5', '#efb63a', '#e0487f', '#5b8f39'][Math.floor(rnd() * 6)]); } }
+  // South side of the street: the square with the landmarks, the old flats at one end, shops at the other
+  row(b, glow, 46.5, 62, 46, -H, 8, fronts); boxes.push({ x0: -60, x1: 60, z0: SQUARE.z - 0.3, z1: 90, h: 14 }, { x0: 45.6, x1: 60, z0: 46, z1: 90, h: 14 }, { x0: -60, x1: -45.6, z0: 46, z1: 90, h: 14 });
+  benThanh(b, glow, 0, SQUARE.z, Math.PI); ducBa(b, glow, CHURCH.x, SQUARE.z, Math.PI); buuDien(b, glow, 31.4, SQUARE.z, Math.PI); for (let i = 0; i < 12; i++) b.box(-51 + i * 9, 0, 92, 8.8, rr(6, 11), 7, PAINT[Math.floor(rnd() * 10)], { tex: 'stone' }); square(b);
+  b.at(-46, 0, 54.5, H); glow.at(-46, 0, 54.5, H);
+  b.box(0, 0, -4, 15.8, 16.4, 8, '#e3cf9c', { tex: 'stone' });
+  for (let f = 0; f < 5; f++) { const y = f * 3.2 + 0.1; b.box(0, y + 3, 0.3, 15.8, 0.2, 1.3, '#cdb988'); if (f) b.box(0, y - 0.1, 0.9, 15.8, 0.9, 0.08, f % 2 ? '#d9c28c' : '#cfe0c8', { tex: 'stone' }); for (let i = 0; i < 4; i++) { const x = -6.2 + i * 3.95; b.box(x - 0.8, y, 0.02, 0.95, 2.2, 0.08, ['#4f7f96', '#3f7d63', '#a9573f'][(i + f) % 3]).box(x + 0.7, y + 1, 0.02, 1.1, 1.1, 0.08, '#40555f'); if (rnd() < 0.45) glow.box(x + 0.7, y + 1, 0.05, 1.1, 1.1, 0.08, '#ffd98a'); b.box(x + 1.95, y, 0.85, 0.22, 3, 0.22, '#cdb988'); if (f && rnd() < 0.6) for (let k = 0; k < 3; k++) b.box(x - 1 + k * 0.62, y + 0.75, 1.02, 0.5, 0.7, 0.03, ['#d5402b', '#f6f0e2', '#3d6fa5', '#efb63a', '#e0487f', '#5b8f39'][Math.floor(rnd() * 6)]); } }
+  b.origin(); glow.origin();
 
   // The street goes on both ways, with towers far behind
-  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) for (const z of [21, 51]) b.box(s * (49 + i * 6), 0, z, 5.9, rr(7, 14), 11, PAINT[Math.floor(rnd() * 10)], { tex: 'stone' });
-  for (const [x, z, h, w] of [[-80, -110, 46, 14], [-44, -125, 62, 12], [-8, -118, 40, 18], [26, -128, 84, 11], [58, -112, 52, 15], [92, -104, 38, 16]]) b.box(x, 0, z, w, h, w, '#a9bccb').box(x, h, z, w * 0.6, h * 0.16, w * 0.6, '#9db3c4');
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) for (const z of [21, 51]) b.box(s * (49 + i * 6 + (z > 41 ? 9 : 0)), 0, z, 5.9, rr(7, 14), 11, PAINT[Math.floor(rnd() * 10)], { tex: 'stone' });
+  const lights = skyline(scene, { bitexco: [17.5, 120], lm81: [0, -80] });
 
   // Bà Sáu's broken-rice corner on the empty lot, and the parked things Mực crawls under
   b.box(COM.x, 0, COM.z, 1.5, 0.7, 0.55, '#6b6f73').box(COM.x, 0.7, COM.z, 1.4, 0.03, 0.45, '#d9582b'); for (let i = 0; i < 9; i++) b.box(COM.x - 0.62 + i * 0.155, 0.73, COM.z, 0.02, 0.02, 0.55, '#2a2523'); solid(COM.x, COM.z, 1.5, 0.55, 0.73);
@@ -151,8 +188,8 @@ export function buildHem(scene: THREE.Scene) {
   // Pavements: bánh mì cart, xe ôm corner, guitars, snails across the street
   cart(b, 6.4, 28.8, Math.PI, '#f2c23c', '#d5402b', '#dc9440'); umbrella(b, 8.6, 29.2, '#f2b92c', 1.7); table(b, 11.6, 29, '#2f7fb0'); table(b, -34, 28.8, '#d5402b'); table(b, -21, 28.6, '#2f7fb0');
   bike(b, -5.2, 29.6, 1.1, '#2f7d4f'); solid(-5.2, 29.6, 1.6, 1.1, 0.76); mark(-5.2, 29.6, 1.5, 'xe ôm anh Năm', 70, 'Xe này chở đất của anh'); for (let i = 0; i < 5; i++) bike(b, 27 + i * 0.95, 28.2, 0.2, ['#1d1d22', '#a5231c', '#2f6fae', '#e9e4d8', '#7b8a92'][i]); solid(28.9, 28.2, 5, 1.7, 0.76); mark(26.4, 28.2, 1.2, 'bãi giữ xe', 60);
-  cart(b, 11, 44.2, 0, '#3f7d63', '#2f7fb0', '#6b5a48'); table(b, 7.4, 43.4, '#d5402b'); table(b, 13.9, 43.2, '#d5402b', 2); b.cyl(16, 0, 43.6, 0.36, 0.45, 0.26, 12, '#d5402b').cyl(16, 0.2, 43.6, 0.41, 0.41, 0.02, 12, '#8fd0de'); mark(4.6, 43, 1.4, 'gốc cây bên kia đường', 60, 'Qua đường chỉ để làm việc này');
-  for (const x of [-40, -26, -12, 18, 38]) { shade(b, x, 29.8, rr(5, 6.2)); mark(x, 29.8, 1.4, 'gốc cây vỉa hè', 25); } for (const x of [-38, -22, -6, 4.6, 24, 38]) shade(b, x, 43, rr(5, 6.2));
+  cart(b, 11, 44.2, 0, '#3f7d63', '#2f7fb0', '#6b5a48'); table(b, 7.4, 43.4, '#d5402b'); table(b, 13.9, 43.2, '#d5402b', 2); b.cyl(16, 0, 43.6, 0.36, 0.45, 0.26, 12, '#d5402b').cyl(16, 0.2, 43.6, 0.41, 0.41, 0.02, 12, '#8fd0de'); shade(b, 7.6, 46.6, 5.6); mark(7.6, 46.6, 1.4, 'gốc cây bên kia đường', 60, 'Qua đường chỉ để làm việc này');
+  for (const x of [-40, -26, -12, 18, 38]) { shade(b, x, 29.8, rr(5, 6.2)); mark(x, 29.8, 1.4, 'gốc cây vỉa hè', 25); } for (const x of [-38, -22, -11, 24, 38]) shade(b, x, 43, rr(5, 6.2));
   for (const [x, z] of [[-1.9, 24.5], [1.9, 12], [-1.9, 11], [-1.9, -8], [1.9, -11], [-1.9, -30], [-25.4, 14], [-22.7, -4], [25.4, 16], [25.5, -9], [22.6, -30], [-30, 9.4], [-36, -15.4], [32, -12.6], [38, 9.4], [-8, 6.5]]) pot(b, x, z, rr(0.85, 1.25));
 
   // Poles and their nests of cable
@@ -161,15 +198,19 @@ export function buildHem(scene: THREE.Scene) {
   const S = [-44, -30, -16, -3, 13, 30, 44]; S.forEach((x) => { b.cyl(x, 0, 30.6, 0.17, 0.13, 7, 7, '#b0aba0').box(x, 6.1, 30.6, 0.1, 0.1, 1.1, '#6b665e'); rounds.push({ x, z: 30.6, r: 0.2 }); mark(x, 30.6, 1.4, 'cột điện mặt đường', 30); }); for (let i = 0; i < 6; i++) wires(b, [S[i], 30.6], [S[i + 1], 30.6], 5);
 
   // Written signs: four ad slots, then boards
-  const N = ads.saigon.length, sign = signSheet(ads.saigon, [['CƠM TẤM BÀ SÁU', '#c8321f', '#fff3c4'], ['HỦ TIẾU GÕ', '#1f5f8b', '#ffffff'], ['BÁNH MÌ CÔ HAI', '#f2b92c', '#8f2416'], ['CHỢ BÀN CỜ', '#8f2416', '#f5d57a'], ['HẺM 51', '#1f4f9b', '#ffffff'], ['HẺM 47', '#1f4f9b', '#ffffff'], ['ĐÀN GHI-TA', '#4a2a1c', '#f5d57a'], ['HỚT TÓC NAM', '#f6f0e2', '#1f5f8b'], ['SỬA XE', '#f6f0e2', '#c8321f'], ['ỐC ĐÊM', '#2f7d4f', '#fff3c4'], ['TRÀ ĐÁ', '#2f7fb0', '#ffffff'], ['TẠP HOÁ', '#3f9a5a', '#fff6d8']], 0.5);
+  const N = ads.saigon.length, sign = signSheet(ads.saigon, [['CƠM TẤM BÀ SÁU', '#c8321f', '#fff3c4'], ['HỦ TIẾU GÕ', '#1f5f8b', '#ffffff'], ['BÁNH MÌ CÔ HAI', '#f2b92c', '#8f2416'], ['CHỢ BÀN CỜ', '#8f2416', '#f5d57a'], ['HẺM 51', '#1f4f9b', '#ffffff'], ['HẺM 47', '#1f4f9b', '#ffffff'], ['ĐÀN GHI-TA', '#4a2a1c', '#f5d57a'], ['HỚT TÓC NAM', '#f6f0e2', '#1f5f8b'], ['SỬA XE', '#f6f0e2', '#c8321f'], ['ỐC ĐÊM', '#2f7d4f', '#fff3c4'], ['TRÀ ĐÁ', '#2f7fb0', '#ffffff'], ['TẠP HOÁ', '#3f9a5a', '#fff6d8'], ['CHỢ BẾN THÀNH', '#f3dfae', '#b3321f'], ['BƯU ĐIỆN', '#f0c050', '#5a3420'], ['CÀ PHÊ BỆT', '#5a3420', '#fff3c4'], ['XE BUÝT', '#2f7d4f', '#ffffff'], ['KHOAN CẮT BÊ TÔNG', '#cfc7b6', '#8a4a3a']], 0.5);
   const board = (i: number, x: number, y: number, z: number, w: number, ry: number) => { sign.add(i, x + Math.sin(ry) * 0.05, y, z + Math.cos(ry) * 0.05, w, w / 4, ry); b.at(x, 0, z, ry).box(0, y - w / 8 - 0.04, 0, w + 0.1, w / 4 + 0.08, 0.06, '#3a3432').origin(); };
   board(N, -10.2, 2.35, 1.1, 3.4, 0); board(N + 1, 8.4, 2.5, -17.72, 2.4, 0); board(N + 2, 6.4, 2.5, 28.1, 2.4, Math.PI); board(N + 2, 6.4, 2.5, 29.5, 2.4, 0); board(N + 3, 12.2, 4.15, -16, 5, 0); board(N + 9, 11, 2.5, 43.5, 2.4, Math.PI);
   for (const x of [-2.3, 2.3]) b.bar([x, 0, 26.6], [x, 4.2, 26.6], 0.05, '#7f8b8c'); board(N + 4, 0, 4.1, 26.6, 3.4, 0); for (const x of [22.2, 25.8]) b.bar([x, 0, 26.6], [x, 4.2, 26.6], 0.05, '#7f8b8c'); board(N + 5, 24, 4.1, 26.6, 2.8, 0);
+  board(N + 12, 0, 5.36, SQUARE.z - 1.02, 6.2, Math.PI); board(N + 13, 31.4, 5.5, SQUARE.z - 0.88, 4.6, Math.PI); board(N + 14, -20.4, 2.5, 46.7, 2.4, Math.PI); board(N + 15, 24.4, 2.9, 43.9, 1.7, Math.PI); // names of the landmarks and the corners of the square
+  for (const [x, z, ry] of [[-2.24, 14.6, H], [2.24, -5, -H], [-25.74, 22, H], [22.26, 6.4, H], [-22.26, -7, -H]]) sign.add(N + 16, x, 1.35, z, 1.5, 0.38, ry); // stencilled on every wall in town
   // Ads hang where people look: over the street, at the market, by the crossing
   board(0, -8, 5.2, 26.7, 6, 0); board(1, 33, 5.2, 26.7, 6, 0); board(2, 2.36, 3.7, 3.2, 3, -H); board(3, 12.2, 4.6, -34.05, 5.4, 0);
   const extra = [6, 7, 8, 10, 11]; let e = 0; fronts.forEach((f, i) => { if (i % 4 !== 1 || (f.z > 26 && Math.abs(f.x) < 14 && f.z < 27)) return; board(N + extra[e++ % 5], f.x + Math.sin(f.ry) * 0.12, 2.95, f.z + Math.cos(f.ry) * 0.12, Math.min(3, f.w - 0.7), f.ry); });
 
   for (const m of b.meshes(mats)) scene.add(m); scene.add(sign.mesh());
-  const night = new THREE.Mesh(glow.single(), new THREE.MeshBasicMaterial({ vertexColors: true })); cutaway.add(night.material); night.visible = false; scene.add(night);
-  return { mats, night };
+  const night = new THREE.Mesh(glow.single(), new THREE.MeshBasicMaterial({ vertexColors: true })); cutaway.add(night.material); scene.add(night); // both switched on by setSky
+  // New posts go last: saves remember them by number
+  mark(14.2, 47.4, 1.5, 'xích lô', 60, 'Khách sộp đây'); mark(24.4, 43.9, 1.4, 'trạm xe buýt', 60, 'Bến này từ nay là bến chó'); mark(-12.4, 52, 1.6, 'cây dầu quảng trường', 60, 'Trung tâm thành phố luôn');
+  return { mats, night: [night, lights] };
 }

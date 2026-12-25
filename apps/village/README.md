@@ -16,6 +16,7 @@ pnpm --filter @dog/village playtest # tự chơi thử bằng Chrome, ảnh ở 
 | `src/rig.ts`, `src/anim.ts` | Chó và người: mỗi nhân vật là một lưới có xương, một lệnh vẽ |
 | `src/game.ts` | Luật chơi chung và map 1: nhiệm vụ, người, xe, cốt truyện, camera |
 | `src/hemworld.ts`, `src/hem.ts` | Map 2: dựng khu hẻm Bàn Cờ; người, chó, nhiệm vụ, chui gầm xe, xe cộ, chú Lưới, trùm Sẹo |
+| `src/landmarks.ts` | Chợ Bến Thành, Nhà thờ Đức Bà, Bưu điện, Bitexco, Landmark 81 (thu nhỏ, gom quanh một quảng trường) |
 | `src/lines.ts` | Toàn bộ lời thoại |
 | `src/ads.json` | Bốn vị trí biển quảng cáo mỗi map: đổi chữ và màu ở đây |
 | `src/minimap.ts` | Bản đồ nhỏ và bản đồ cả xóm |

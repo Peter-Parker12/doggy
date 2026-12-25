@@ -134,7 +134,7 @@ export function makeGoose(mat: THREE.Material, scale = 1) {
   return r.build(mat, scale).lock();
 }
 
-export interface ManLook { shirt: string; pants: string; skin?: string; hair?: string; hat?: 'non' | 'cap' | 'bun' | 'none'; hold?: 'broom' | 'phone' | 'tray' | 'fan' | 'gift' | 'net' | 'tickets'; cap?: string; mask?: boolean; back?: string; belly?: number; scale?: number }
+export interface ManLook { shirt: string; pants: string; skin?: string; hair?: string; hat?: 'non' | 'cap' | 'bun' | 'none'; hold?: 'broom' | 'phone' | 'tray' | 'fan' | 'gift' | 'net' | 'tickets'; cap?: string; skirt?: string; mask?: boolean; back?: string; belly?: number; scale?: number }
 
 export function makeMan(mat: THREE.Material, L: ManLook) {
   const r = new Rig(), sk = L.skin ?? '#d99a6c', hair = L.hair ?? '#241a18', b = L.belly ?? 1;
@@ -165,6 +165,7 @@ export function makeMan(mat: THREE.Material, L: ManLook) {
     r.cyl(n, L.pants, 0, -0.3, 0, 0.07, 0.09, 0.56); r.ball(n, sk, 0, -0.62, 0.03, 0.055, 0.05, 0.08); r.box(n, '#2e6da4', 0, -0.69, 0.04, 0.11, 0.035, 0.23);
   }
   if (L.hold === 'broom') { r.cyl('foreR', '#a97b45', 0, -0.2, 0.25, 0.016, 0.016, 1.1, [1.25, 0, 0], 5); r.cyl('foreR', '#d8b365', 0, -0.4, 0.86, 0.13, 0.04, 0.36, [1.25 + Math.PI, 0, 0], 7); }
+  if (L.skirt) { r.cyl('body', L.skirt, 0, -0.27, 0, 0.42, 0.17, 0.78, undefined, 14); r.cyl('head', '#f4f4f8', 0, -0.02, -0.19, 0.24, 0.1, 0.62, [0.12, 0, 0], 10); }
   if (L.mask) { r.ball('head', '#17171b', 0, 0.1, 0.012, 0.194, 0.105, 0.187, undefined, 12); r.box('head', '#17171b', 0, 0.12, 0.17, 0.12, 0.09, 0.09); }
   if (L.back) { r.box('body', L.back, 0, 0.34, -0.32, 0.44, 0.44, 0.34); r.box('body', '#fff6d8', 0, 0.36, -0.495, 0.3, 0.14, 0.01); }
   if (L.hold === 'gift') { r.box('foreL', '#d5402b', 0, -0.32, 0.05, 0.2, 0.17, 0.2); r.box('foreL', '#f2c23c', 0, -0.32, 0.05, 0.04, 0.175, 0.205); r.box('foreL', '#f2c23c', 0, -0.32, 0.05, 0.205, 0.175, 0.04); }

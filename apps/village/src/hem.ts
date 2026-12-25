@@ -1,30 +1,38 @@
 import * as THREE from 'three';
 import { sfx } from './audio';
-import { clearFloats, el, banner, pop, say, sheet, talk } from './ui';
+import { clearFloats, el, banner, pop, postcard, say, sheet, talk } from './ui';
 import { Dog, Game, Man, V, dist, ease, goTo, rand, shape, wrap, type Food, type ManDef, type Mission } from './game';
-import { COM, MARKET, RIVAL, ROAD, blocks, buildHem, hides, lorry } from './hemworld';
+import { CHURCH, COM, MARKET, RIVAL, ROAD, SPOTS, SQUARE, blocks, buildHem, hides, lorry } from './hemworld';
 import { input } from './input';
 import { HEM_L, L, MIGOI, RANKS, VEN, pick } from './lines';
 import type { MapArt } from './minimap';
 import { boxes, cutaway, marks, motorbike, type Box, type Mark } from './world';
 
 const H = Math.PI / 2;
+interface Bird { x: number; z: number; y: number; yaw: number; home: { x: number; z: number }; r: number; t: number; /** 0 on the ground, else how far along its flight (0..1). */ fly: number; from: { x: number; z: number }; to: { x: number; z: number }; v: number }
 /** Who is who in `men`. */
-const SAU = 0, TAM = 1, HAI = 2, NAM = 3, LUOI = 8, BAY = 9;
-type Extra = { hi: number; hide: number; dish: number; cross: number; bat: number };
+const SAU = 0, TAM = 1, HAI = 2, NAM = 3, LUOI = 8, BAY = 9, CHUP = 10;
+/** pic = which postcards he has (one bit each), wed = good wedding photos. */
+type Extra = { pic: number; wed: number; hi: number; hide: number; dish: number; cross: number; bat: number };
 
 /**
  * Map 2, Hẻm Sài Gòn. Same dog, same buttons; what is new is the city: crawling under parked cars, traffic that flows
- * around a dog who walks steadily, a dogcatcher with a net, three food stalls with three tempers, and a boss who rams things.
+ * around a dog who walks steadily, a dogcatcher with a net, three food stalls with three tempers, a boss who rams things,
+ * and the square with the landmarks: postcards, and pigeons that must fly at the right moment.
  * The base constructor calls place(), cast(), traffic() and jobs(), so fields here are `declare`d and filled in there.
  */
 export class Hem extends Game {
-  declare night: THREE.Mesh; declare lorry: THREE.Mesh;
+  declare night: THREE.Mesh[]; declare lorry: THREE.Mesh;
   /** The parked thing Mực is under now, for how long, and which ones he has done in this mission. */
   declare under: Box | null; declare underT: number; declare tried: Set<Box>;
   declare lanes: { z: number; dir: 1 | -1; v: number }[];
   declare kerb: 'n' | 's'; declare clean: boolean; declare bumpT: number; declare honkT: number;
   declare lostT: number; declare nabbed: boolean; declare huntAt: number;
+  declare birds: Bird[]; declare flock: THREE.InstancedMesh; declare wings: THREE.InstancedMesh;
+  /** The camera is somewhere else for a moment: a postcard, a wedding photo, or the opening flight. Mực cannot be steered meanwhile. */
+  declare card: { t: number; dur: number; cam: THREE.Vector3; aim: THREE.Vector3; fov: number; title: string; fly?: boolean; done?: () => void } | null;
+  /** The photographer's count: seconds since "một", negative = not yet. */
+  declare cue: number;
   get x() { return this.n as typeof this.n & Extra; }
   get x0() { return this.b0 as typeof this.n & Extra; }
   protected override get key() { return 'doggy.saigon.v1'; }
@@ -32,11 +40,11 @@ export class Hem extends Game {
   protected override place() { const { mats, night } = buildHem(this.scene); this.night = night; return mats; }
   protected override cast(mat: THREE.Material) {
     Object.assign(L, HEM_L); Object.assign(VEN, MIGOI); RANKS.splice(0, 9, [0, 'Chó mới lên'], [18, 'Chó quen mặt'], [38, 'Chó đầu hẻm'], [60, 'Chó gộc'], [82, 'Đại ca hẻm']);
-    Object.assign(this.n, { hi: 0, hide: 0, dish: 0, cross: 0, bat: 0 } satisfies Extra);
-    this.under = null; this.underT = 0; this.tried = new Set(); this.kerb = 'n'; this.clean = true; this.bumpT = this.honkT = this.lostT = 0; this.nabbed = false; this.huntAt = 40;
+    Object.assign(this.n, { pic: 0, wed: 0, hi: 0, hide: 0, dish: 0, cross: 0, bat: 0 } satisfies Extra);
+    this.under = null; this.underT = 0; this.tried = new Set(); this.kerb = 'n'; this.clean = true; this.bumpT = this.honkT = this.lostT = 0; this.nabbed = false; this.huntAt = 40; this.card = null; this.cue = -2;
     this.hello = 'Quá giang xe dưa, tới Sài Gòn rồi'; this.tough = 'Da nó dày quá! Né đã.'; this.gate = { x: -11.4, z: 4, label: 'Ngay quán cơm!', who: SAU, cry: 'Trời ơi, chỗ người ta ăn uống!' };
     this.vangWay = [{ x: 23.5, z: 18 }, { x: 23.5, z: 2 }, { x: 23.5, z: -14 }, { x: 23.5, z: -28 }];
-    this.dog = new Dog('Mực', { fur: '#38333c', belly: '#efe0c4', accent: '#c98a4b', collar: '#d5402b' }, mat, 0, 28.6, 0.5);
+    this.dog = new Dog('Mực', { fur: '#38333c', belly: '#efe0c4', accent: '#c98a4b', collar: '#d5402b' }, mat, 0, 30.2, Math.PI);
     this.ven = new Dog('Mì Gói', { fur: (x, _y, z) => (Math.sin(z * 13 + Math.sin(x * 9) * 2) > 0 ? '#e6b45c' : '#f0cf8a'), belly: '#fff3d6', accent: '#e8c07a', collar: '#e0487f', floppy: true, scale: 0.9, thin: 0.92 }, mat, 0.9, 21.6, 0);
     this.vang = new Dog('Ki', { fur: (x, y) => (y > 0.02 ? '#8d5a3c' : '#c99a70'), belly: '#e6cba6', accent: '#5a3626', collar: '#2f7d4f', scale: 1.08, thin: 1.1 }, mat, 23.5, 2);
     this.lu = new Dog('Bác Mập', { fur: '#c9b79a', belly: '#efe6d4', accent: '#a98f70', collar: '#2f6fae', floppy: true, scale: 1.05, thin: 1.4 }, mat, -8.6, -0.2, 0.6);
@@ -55,6 +63,10 @@ export class Hem extends Game {
       { name: 'Ông Chín đánh cờ', look: { shirt: '#f1ece0', pants: '#39424f', hair: '#cfcac2', belly: 1.2 }, x: -4.6, z: 1.9, yaw: 0, rest: 'sit', lick: 'Nó mách nước cho tui đó!', lines: ['Đi lẹ đi cha nội.', 'Nghĩ gì lâu dữ?', 'Ván này tô hủ tiếu nha.'] },
       { name: 'Chú Lưới bắt chó', look: { shirt: '#c9b26a', pants: '#4f5a3a', hat: 'cap', cap: '#4f5a3a', hold: 'net', belly: 1.15 }, x: 0.5, z: -8, rest: 'idle', route: [[-0.6, -13.6], [-0.6, 8], [-14, 8], [-0.6, 8]], lick: 'Ê, đang làm nhiệm vụ nha!', lines: ['Chó thả rông là vô vợt nha.', 'Dây dắt đâu? Rọ mõm đâu?'] },
       { name: 'Dì Bảy bán gà', look: { shirt: '#3f9a5a', pants: '#2a2523', hat: 'non' }, x: 7.1, z: -32.6, yaw: 0, rest: 'idle', gives: 1, angry: true, lick: 'Thôi nha, dì biết mày muốn gì rồi.', lines: ['Gà ta thả vườn đây!', 'Mua mở hàng giùm dì.', 'Canh chừng con chó giùm cái!'] },
+      { name: 'Anh Tí thợ ảnh', look: { shirt: '#2a2a30', pants: '#6b5a48', hat: 'cap', cap: '#d5402b', hold: 'phone' }, x: CHURCH.x, z: 49.6, yaw: 0, rest: 'idle', lick: 'Ê, coi chừng ống kính!', lines: ['Cười lên nào!', 'Cô dâu nhích qua xíu.', 'Phải chi có bồ câu bay ngang.'] },
+      { name: 'Cô dâu', look: { shirt: '#ffffff', pants: '#ffffff', hat: 'bun', hold: 'gift', skirt: '#ffffff' }, x: CHURCH.x + 0.42, z: 57, yaw: Math.PI, rest: 'idle', lick: 'Á, son của em!', lines: ['Nắng quá anh ơi.', 'Chụp nữa hả?'] },
+      { name: 'Chú rể', look: { shirt: '#26324a', pants: '#26324a' }, x: CHURCH.x - 0.42, z: 57, yaw: Math.PI, rest: 'idle', lick: 'Vest đi thuê đó nha!', lines: ['Em đẹp nhất Sài Gòn.', 'Cười mỏi hàm rồi.'] },
+      { name: 'Chị Thu cà phê', look: { shirt: '#c9785a', pants: '#2a2523', hat: 'non' }, x: -20.4, z: 47.5, yaw: 0, rest: 'idle', gives: 2, lick: 'Nhột! Đổ cà phê chị giờ.', lines: ['Cà phê sữa đá hông em?', 'Ngồi bệt mới đúng điệu.', 'Lấy tờ báo lót nè.'] },
     ];
     this.men = men.map((d) => new Man(d, mat)); for (const m of this.men) this.scene.add(m.rig.group);
     const F = (kind: string, x: number, z: number, val: number, y = 0, by?: number) => this.foods.push({ kind, x, z, y, val, back: 0, steal: by !== undefined, by });
@@ -62,6 +74,10 @@ export class Hem extends Game {
     for (const [x, z] of [[-23.6, -22], [36, -13.6], [1, 2.5]]) F('banhmi', x, z, 20);
     for (const [x, z] of [[8.3, -33.2], [9.7, -33.2]]) F('ga', x, z, 28, 0.62, BAY);
     F('ga', -14.9, 3.6, 28, 0.8, SAU);
+    // Pigeons: one flock at the church, two smaller ones along the square
+    this.birds = []; for (const [x, z, n, r] of [[CHURCH.x, CHURCH.z, 18, 2.4], [5, 55.6, 10, 2.6], [26, 50, 10, 2.4]]) for (let i = 0; i < n; i++) { const a = i * 2.4, q = r * Math.sqrt((i + 0.5) / n); this.birds.push({ x: x + Math.cos(a) * q, z: z + Math.sin(a) * q, y: 0, yaw: rand(0, 6), home: { x, z }, r, t: rand(0, 2), fly: 0, from: { x, z }, to: { x, z }, v: 0 }); }
+    const bird = (up: boolean) => new THREE.InstancedMesh(shape((b) => { b.ball(0, 0.13, 0, 0.085, 0.08, 0.15, '#8e9bab', { det: 0 }).ball(0, 0.23, 0.12, 0.05, 0.055, 0.055, '#5d6b80', { det: 0 }).box(0, 0.12, -0.2, 0.09, 0.02, 0.14, '#6f7c8e').box(0, 0.215, 0.18, 0.02, 0.02, 0.05, '#e8a62c'); if (up) for (const s of [-1, 1]) b.quad(V(s * 0.05, 0.16, 0.1), V(s * 0.05, 0.16, -0.1), V(s * 0.42, 0.34, -0.12), V(s * 0.4, 0.34, 0.02), '#dfe5ec'); else for (const s of [-1, 1]) b.box(s * 0.075, 0.12, -0.03, 0.03, 0.07, 0.2, '#b9c3cf'); }), this.mats.plain, this.birds.length);
+    this.flock = bird(false); this.wings = bird(true); for (const m of [this.flock, this.wings]) { m.frustumCulled = false; this.scene.add(m); }
     this.lorry = new THREE.Mesh(shape((b) => { lorry(b, '#2f7fb0', ''); for (let i = 0; i < 3; i++) b.box(-0.45 + i * 0.45, 0.88, 0.6, 0.42, 0.34, 0.7, '#e9f1ee').box(-0.45 + i * 0.45, 1.2, 0.6, 0.36, 0.05, 0.62, '#9fb8c4'); }), this.mats.plain); this.lorry.visible = false; this.scene.add(this.lorry);
   }
   /** Drive on the right: westbound on the near side, eastbound on the far side. */
@@ -79,7 +95,9 @@ export class Hem extends Game {
       { id: 'den', sky: 0, title: 'Lạ nước lạ cái', text: () => 'Đầu hẻm có con chó vàng sọc đang ngó mình. Lại hỏi thăm tin của Vện.', prog: () => '', done: () => x().hi > 0, at: () => this.ven },
       { id: 'gam', sky: 0, title: 'Chui gầm xe', text: () => 'Cứ đi thẳng vào gầm xe đậu, Mực tự nằm rạp xuống. Chui qua ba xe khác nhau.', prog: () => `${Math.min(3, this.tried.size)}/3 xe`, done: () => this.tried.size >= 3, at: near(() => hides.filter((h) => !this.tried.has(h)).map((h) => ({ x: (h.x0 + h.x1) / 2, z: (h.z0 + h.z1) / 2 }))), start: () => this.tried.clear() },
       { id: 'quan', sky: 0, title: 'Ăn ké ba quán', text: () => { const m = stalls.filter((i) => !(x().dish & (1 << i))).sort((a, b) => dist(this.men[a], this.dog) - dist(this.men[b], this.dog))[0]; return m === TAM ? 'Chú Tám hủ tiếu không cho người lạ. Liếm làm quen trước, rồi mới Xin.' : m === HAI ? 'Cô Hai bánh mì đang ế. Đứng cạnh xe, sủa đúng nhịp ba tiếng để rao giùm cô.' : 'Bà Sáu cơm tấm thương chó ngoan. Lại gần rồi bấm Xin.'; }, prog: () => `${stalls.filter((i) => x().dish & (1 << i)).length}/3 quán`, done: () => (x().dish & 7) === 7, at: near(() => stalls.filter((i) => !(x().dish & (1 << i))).map((i) => this.men[i])), start: () => { for (const i of [SAU, HAI]) this.men[i].gives = Math.max(1, this.men[i].gives); } },
-      { id: 'qua', note: 'Buổi trưa', sky: 1, title: 'Qua đường kiểu Sài Gòn', text: () => 'Đi đều chân, xe tự né. Đừng bấm Phi giữa đường. Qua bên kia rồi quay về.', prog: () => `${Math.min(2, x().cross - x0().cross)}/2 lượt`, done: () => x().cross - x0().cross >= 2, at: () => ({ x: 0, z: this.kerb === 'n' ? 43 : 28.6 }) },
+      { id: 'qua', note: 'Buổi trưa', sky: 1, title: 'Qua đường kiểu Sài Gòn', text: () => 'Bên kia đường là chợ Bến Thành. Đi đều chân, xe tự né. Đừng bấm Phi giữa đường.', prog: () => '', done: () => x().cross - x0().cross >= 1, at: () => ({ x: 0, z: this.kerb === 'n' ? 43 : 28.6 }) },
+      { id: 'checkin', sky: 1, title: 'Lên Sài Gòn phải có hình', text: () => 'Đứng vào vòng tròn vàng rồi bấm Chụp. Đủ bốn tấm: chợ Bến Thành, Nhà thờ Đức Bà, Bitexco, Landmark 81.', prog: () => `${SPOTS.filter((_, i) => x().pic & (1 << i)).length}/${SPOTS.length} tấm`, done: () => !this.card && SPOTS.every((_, i) => x().pic & (1 << i)), at: near(() => SPOTS.filter((_, i) => !(x().pic & (1 << i)))) },
+      { id: 'cuoi', sky: 1, title: 'Phá đám cưới', text: () => 'Anh thợ ảnh muốn có bồ câu bay. Đợi anh đếm "Một, hai, BA!" rồi Phi thẳng vào bầy chim. Sớm quá là hỏng hình.', prog: () => `${Math.min(3, x().wed - x0().wed)}/3 tấm đẹp`, done: () => !this.card && x().wed - x0().wed >= 3, at: () => CHURCH, start: () => { this.cue = -2; } },
       { id: 'bat', sky: 1, title: 'Né chú Lưới', text: () => 'Chú Lưới đi bắt chó thả rông. Để chú thấy, rồi chạy: chui gầm xe nằm im một chút là chú mất dấu.', prog: () => (this.men[LUOI].chase > 0 ? (this.safe() ? 'Nằm im...' : 'Chui gầm xe!') : `${Math.min(3, x().bat - x0().bat)}/3 lần thoát`), done: () => x().bat - x0().bat >= 3, at: () => (this.men[LUOI].chase > 0 ? near(() => hides.map((h) => ({ x: (h.x0 + h.x1) / 2, z: (h.z0 + h.z1) / 2 })))() : this.men[LUOI]) },
       { id: 'cot', note: 'Buổi chiều', sky: 2, title: 'Giành cột hẻm 47', text: () => 'Hẻm bên là đất của thằng Ki. Tè lên bốn cột điện bên đó. Nó tới tè đè thì sủa hai nhịp đuổi đi.', prog: () => `${Math.min(4, theirs().filter((m) => m.mine).length)}/4 cột`, done: () => theirs().filter((m) => m.mine).length >= 4, at: near(() => theirs().filter((m) => !m.mine)) },
       { id: 'ki', sky: 2, title: 'Phân xử với Ki', text: () => 'Ki đòi lại cột. Lại gần rồi bấm Cắn. Nó gừ là sắp lao: né ra, đợi nó hụt rồi cắn tiếp.', prog: foe, done: () => this.n.win > this.b0.win, at: () => this.vang, start: () => { this.vangPal = this.vangRun = 0; } },
@@ -91,14 +109,75 @@ export class Hem extends Game {
   protected override enter() {
     const m = super.enter(), c = this.men[LUOI], out = m.id === 'bat' || m.id === 'tudo'; this.kerb = this.dog.z > ROAD.z1 ? 's' : 'n'; this.clean = true; this.huntAt = this.time + 40;
     if (!out) { c.hidden = true; c.x = c.z = 500; c.chase = 0; } // he only works some of the day
-    const w = ({ quan: [-8.4, 6.9], qua: [-2.4, 29], bat: [1.2, 9], cot: [21, 7.2], ki: [21, 7.2], trum: [1.4, -14.8], vet: [1.4, -14.8] } as Record<string, number[]>)[m.id]; if (w && dist(this.ven, this.dog) > 9) { this.ven.x = w[0]; this.ven.z = w[1]; }
+    const w = ({ quan: [-8.4, 6.9], qua: [-2.4, 29], checkin: [3, 46], cuoi: [-25.4, 51.4], bat: [1.2, 9], cot: [21, 7.2], ki: [21, 7.2], trum: [1.4, -14.8], vet: [1.4, -14.8] } as Record<string, number[]>)[m.id]; if (w && dist(this.ven, this.dog) > 9) { this.ven.x = w[0]; this.ven.z = w[1]; }
     return m;
   }
   /** He poses for the title, then turns to face the alley. */
-  override start() { this.dog.yaw = Math.PI; super.start(); }
-  override setSky(i: number, now = false) { super.setSky(i, now); this.night.visible = i === 3; }
+  override start() {
+    const d = this.dog; d.z = 28.6; d.yaw = Math.PI; super.start(); if (this.mi || this.score) return;
+    // First time in town: fly in over the market, turn around to Landmark 81 and land behind Mực. Any button skips it.
+    el.hud.hidden = true; this.card = { t: 0, dur: 6.4, cam: V(-7, 4.6, 35), aim: V(5, 8.5, 62), fov: 60, title: '', fly: true, done: () => { this.camYaw = this.vyaw = this.mdir = d.yaw; } };
+  }
+  /** Mực waits at the crossing with Bến Thành market behind him. */
+  protected override titleCam() {
+    const d = this.dog, port = this.camera.aspect < 1, a = Math.sin(this.time * 0.18), x = port ? -0.5 : -1.1; d.pose.mode = 'sit'; d.pose.look = a * 0.28;
+    this.camPos.set(d.x + x + a * 0.35, 0.72, d.z - (port ? 3.5 : 3.1)); this.aim.set(d.x + (port ? 0.1 : -0.9), port ? 0 : 1.1, d.z + 1); this.camera.position.copy(this.camPos); this.camera.lookAt(this.aim);
+  }
+  override setSky(i: number, now = false) { super.setSky(i, now); for (const m of this.night) m.visible = i === 3; }
   protected override vangReach(m: Mark) { return Math.abs(m.x - RIVAL.x) < 2 && m.z > RIVAL.z0 && m.z < RIVAL.z1; }
   protected override stepBong() { /* no Bông here */ }
+
+  // ------------------------------------------------------------------ postcards and pigeons
+  override step(dt: number) {
+    const c = this.card; if (!c) { super.step(dt); return; }
+    const p = input.press, d = this.dog, t0 = c.t, port = this.camera.aspect < 1; if (c.fly && (input.mag > 0.3 || p.act || p.jump || p.bark || p.dash)) c.t = c.dur; c.t += dt; this.time += dt; this.clearPress(); input.look = input.lookY = 0;
+    d.v = 0; d.inside = false; if (!c.fly && t0 < 0.45 && c.t >= 0.45) { sfx.snap(); postcard(c.title); }
+    this.stepNpc(dt); this.syncAll(dt); if (!c.fly) clearFloats(); this.arrow.visible = false; el.edge.style.display = 'none'; let cam = c.cam, aim = c.aim, fov: number = port ? 74 : c.fov;
+    if (c.fly) { // three key views; the last one is exactly the chase camera
+      const S: [THREE.Vector3, THREE.Vector3][] = [[c.cam, c.aim], [V(-2, 4.4, 38), V(2, 8, 62)], [V(3.4, 6.4, 40), V(-12, 7, 24)], [V(1.6, 5, 38), V(0, 9.5, 14)], [V(0, 2.55, 32.3), V(0, 0.72, 27.7)]], u = Math.min(3.999, Math.max(0, (Math.min(c.t, c.dur) / c.dur) * 4)), i = Math.floor(u), k = (u - i) * (u - i) * (3 - 2 * (u - i));
+      cam = S[i][0].clone().lerp(S[i + 1][0], k); const u0 = S[i][1].clone().sub(S[i][0]).normalize(), u1 = S[i + 1][1].clone().sub(S[i + 1][0]).normalize(); aim = cam.clone().add(u0.lerp(u1, k).multiplyScalar(10)); fov = port ? 72 : 52;
+    }
+    this.camera.position.copy(cam); this.camera.lookAt(aim); this.setFov(fov); this.camPos.copy(cam); cutaway.uIn.value = 0; cutaway.uCam.value.copy(cam); cutaway.uDog.value.copy(cam).add(V(0, 0.01, 0)); // nothing is cut open in a photo
+    if (c.t >= c.dur) { this.card = null; postcard(null); el.hud.hidden = false; d.inside = this.fps; this.men[CHUP].hidden = false; c.done?.(); }
+  }
+  protected snapAt(i: number) {
+    const s = SPOTS[i], d = this.dog, isNew = !(this.x.pic & (1 << i)), port = this.camera.aspect < 1, a = Math.atan2(s.to[0] - s.cam[0], s.to[1] - s.cam[1]), cam = V(s.cam[0], 0.75, s.cam[1]), q = a + s.side * (port ? 0.13 : 0.33), e = port ? 4.4 : 5;
+    d.x = cam.x + Math.sin(q) * e; d.z = cam.z + Math.cos(q) * e; d.yaw = q + Math.PI; // off to one side of the frame, on any screen
+    this.photo(cam, cam.clone().add(V(Math.sin(a), Math.tan((s.pitch * Math.PI) / 180), Math.cos(a))), s.fov, s.name, 3.4, () => { d.x = s.x; d.z = s.z; this.camYaw = this.mdir = d.yaw; if (isNew) { this.x.pic |= 1 << i; this.add(100, 'Hình đẹp quá!', d.pos(), 'big'); this.gainOai(2); } this.save(); }); d.pose.mode = 'sit'; d.pose.happy = 1;
+  }
+  protected photo(cam: THREE.Vector3, aim: THREE.Vector3, fov: number, title: string, dur: number, done: () => void) { clearFloats(); el.hud.hidden = true; this.act = null; this.dash = false; this.card = { t: 0, dur, cam, aim, fov, title, done }; }
+  /** Every pigeon within r of (x, z) takes off. Returns how many. */
+  protected shoo(x: number, z: number, r: number) {
+    let n = 0; for (const b of this.birds) if (!b.fly && Math.hypot(b.x - x, b.z - z) < r) { n++; b.fly = 0.001; b.t = rand(3.6, 5); b.from = { x: b.x, z: b.z }; const a = rand(0, 7), q = b.r * Math.sqrt(Math.random()); b.to = { x: b.home.x + Math.cos(a) * q, z: b.home.z + Math.sin(a) * q }; b.v = rand(4, 6.5); b.yaw = Math.atan2(b.x - x, b.z - z); }
+    if (n) sfx.flap(); return n;
+  }
+  protected override stepNpc(dt: number) {
+    super.stepNpc(dt); const d = this.dog, o = this.started && !this.card && !this.cut, boss = this.men[CHUP];
+    for (const b of this.birds) {
+      if (b.fly) { b.fly += dt / b.t; if (b.fly >= 1) { b.fly = 0; b.y = 0; b.x = b.to.x; b.z = b.to.z; b.t = rand(0.3, 2); continue; } // up, once around, and down again
+        const u = b.fly, a = u * 6.28, px = b.x, pz = b.z; b.y = Math.sin(Math.PI * Math.pow(u, 0.6)) * b.v; b.x = b.from.x + (b.to.x - b.from.x) * u + Math.sin(a) * b.v * 0.6; b.z = b.from.z + (b.to.z - b.from.z) * u + (1 - Math.cos(a)) * b.v * 0.25; if (dt > 0) b.yaw = Math.atan2(b.x - px, b.z - pz); continue; }
+      const e = dist(b, d); if (e < 1.1 && e > 0.01) { b.x += ((b.x - d.x) / e) * 1.8 * dt; b.z += ((b.z - d.z) / e) * 1.8 * dt; b.yaw = Math.atan2(b.x - d.x, b.z - d.z); } // a walking dog is only a nuisance
+      else if ((b.t -= dt) < 0) { b.t = rand(0.5, 2.5); b.yaw = dist(b, b.home) > b.r ? Math.atan2(b.home.x - b.x, b.home.z - b.z) : b.yaw + rand(-1.4, 1.4); } else if (b.t < 0.5) { b.x += Math.sin(b.yaw) * 0.5 * dt; b.z += Math.cos(b.yaw) * 0.5 * dt; }
+    }
+    if (!o) return; let n = 0; if (Math.abs(d.v) > 6.7 && d.y < 1) { n = this.birds.some((b) => !b.fly && dist(b, d) < 1.3) ? this.shoo(d.x, d.z, 4.2) : 0; if (n > 2) { this.add(5 * n, 'Bồ câu bay!', d.pos()); this.burst(V(d.x, 0.5, d.z), '#dfe5ec', 10, 2, 0.05, 2, 1.1); } }
+    if (this.mid !== 'cuoi' || this.jobDone > 0 || boss.mode === 'slip') return;
+    if (n > 3 && dist(d, CHURCH) < 7) {
+      if (this.cue > 2.5 && this.cue < 4.3) { this.wedding(); return; }
+      if (this.cue > -1) say(boss, this.cue > 0 ? 'Khoan! Đã đếm tới ba đâu!' : 'Từ từ, chưa đếm mà!', 2.4); this.cue = -2.2; return;
+    }
+    if (dist(d, CHURCH) > 16 || (this.cue < 0 && this.birds.filter((b) => !b.fly && dist(b, CHURCH) < 4).length < 14)) { this.cue = Math.min(this.cue, -0.8); return; }
+    const c0 = this.cue; this.cue += dt; const hit = (t: number) => c0 < t && this.cue >= t; if (hit(0.1)) say(boss, 'Một...', 1); if (hit(1.3)) say(boss, 'Hai...', 1); if (hit(2.5)) { say(boss, 'BA!!!', 1.7); sfx.coin(7); }
+    if (hit(4.3)) { this.cue = -2.4; say(boss, 'Chim đứng im re, hình xấu quắc.', 2.4); }
+  }
+  protected wedding() {
+    const d = this.dog, k = this.x.wed - this.x0.wed; this.cue = -3; Object.assign(d, { x: CHURCH.x - 1.5, z: CHURCH.z - 0.3, y: 0.6, yaw: H }); d.pose.mode = 'jump'; d.pose.vy = 1; this.air = false; this.men[CHUP].hidden = true;
+    this.photo(V(CHURCH.x + 0.3, 1.1, 49.4), V(CHURCH.x, 4.3, SQUARE.z), 58, ['Ảnh cưới: chó bay cùng chim', 'Ảnh cưới: ai mời con chó?', 'Ảnh cưới: treo phòng khách'][k % 3], 2.9, () => { d.y = 0; d.pose.mode = 'idle'; this.camYaw = this.mdir = d.yaw; this.x.wed++; this.add(120, 'Đúng lúc!', d.pos(), 'big'); this.gainOai(3); this.save(); });
+  }
+  protected override syncAll(dt: number) {
+    super.syncAll(dt); for (const m of this.men) if (dist(m, this.dog) > 55) m.rig.group.visible = false; // a few pixels tall from there, 2.700 triangles each
+    let g = 0, f = 0; for (const b of this.birds) { this.E.set(0, b.yaw, 0); const s = 1.1, flap = b.fly ? Math.sin(this.time * 30 + b.v * 9) : 1; this.M.compose(V(b.x, b.y, b.z), this.Q.setFromEuler(this.E), V(s, s * (Math.abs(flap) < 0.15 ? 0.15 : flap), s)); if (b.fly) this.wings.setMatrixAt(f++, this.M); else this.flock.setMatrixAt(g++, this.M); }
+    this.flock.count = g; this.wings.count = f; this.flock.instanceMatrix.needsUpdate = this.wings.instanceMatrix.needsUpdate = true;
+  }
 
   // ------------------------------------------------------------------ crawling
   protected override safe() { return !!this.under && this.underT > 0.2; }
@@ -160,6 +239,7 @@ export class Hem extends Game {
   protected dish(i: number, label: string) { if (this.x.dish & (1 << i)) return; this.x.dish |= 1 << i; this.add(120, label, this.dog.pos().add(V(0, 0.4, 0)), 'big'); this.gainOai(4); this.ammo = Math.min(3, this.ammo + 1); this.save(); }
   protected override bark() {
     const c0 = this.barkAt; super.bark(); const m = this.men[HAI];
+    if (this.barkAt !== c0 && this.shoo(this.dog.x, this.dog.z, 5) > 3 && this.mid === 'cuoi' && dist(this.dog, CHURCH) < 9) { this.cue = -2.4; this.later(0.5, () => say(this.men[CHUP], 'Đừng sủa! Cô dâu nhắm mắt rồi!', 2.4)); }
     if (this.barkAt !== c0 && this.chain >= 3 && this.mid === 'quan' && dist(m, this.dog) < 6 && !(this.x.dish & (1 << HAI))) { this.dish(HAI, 'Rao đắt như tôm tươi!'); this.foods.push({ kind: 'banhmi', x: 4.4, z: 30.2, y: 0, val: 20, back: 0 }); this.later(0.9, () => say(m, 'Khách tới kìa! Thưởng con ổ bánh nè.', 3)); }
   }
   protected override stepAct(dt: number, awake: boolean) {
@@ -175,6 +255,7 @@ export class Hem extends Game {
       if (this.soon.length) return; const v = this.ven; d.yaw = Math.atan2(v.x - d.x, v.z - d.z); this.venTalk = 20;
       say(v, 'Chó quê mới lên hả? Tao là Mì Gói.', 2.6); this.later(2.6, () => say(d, 'Tao tìm thằng Vện, bị bắt lên đây.', 2.6)); this.later(5.2, () => say(v, 'Chuyện đó phải hỏi Sẹo, đại ca chợ đêm.', 2.8)); this.later(8, () => { say(v, 'Mà Sẹo không tiếp chó vô danh đâu.', 2.8); this.x.hi++; });
     } };
+    const spot = !this.foe && !this.carry && !this.air && !this.men.some((m) => m.chase > 0) ? SPOTS.findIndex((s) => dist(s, d) < 1.4) : -1; if (spot >= 0) return { label: 'Chụp', icon: 'photo', hot: !(this.x.pic & (1 << spot)), run: () => this.snapAt(spot) };
     if (this.mid === 'vet' && dist(d, this.goose) < 3.2) return { label: 'Hỏi', icon: 'talk', hot: true, run: () => this.beginCut() };
     return super.context();
   }
@@ -226,9 +307,9 @@ export class Hem extends Game {
   }
 
   override mapArt(): MapArt {
-    return { places: [['Quán bà Sáu', COM.x + 2, COM.z], ['Chợ Bàn Cờ', MARKET.x, MARKET.z], ['Hẻm 51', 0, 18], ['Hẻm 47', 24, 18], ['Cô Hai', 7, 28.8], ['Chung cư cũ', -16, 45], ['Xe ôm', -12, 28.8]], paint: (box, dot) => {
-      box(-46, -46, 46, 27, '#f3e6cb'); box(-56, 26.5, 56, 31, '#e8c9a0'); box(-56, 41, 56, 46, '#e8c9a0'); box(-56, ROAD.z0, 56, ROAD.z1, '#70757b'); for (let x = -54; x < 54; x += 4) box(x, 35.8, x + 2, 36.2, '#f2e9c8');
-      blocks.forEach(([a, b, c, d], i) => box(a, b, c, d, ['#c97b5c', '#d99a5f', '#b98a78', '#cfa05a'][i % 4])); box(-56, 46, 56, 62, '#b98a78'); box(2.3, -34.2, 22.2, -15.8, '#ffd98a'); box(-22.2, -3.4, -2.3, 6.2, '#ffe9b8');
+    return { places: [['Quán bà Sáu', COM.x + 2, COM.z], ['Chợ Bàn Cờ', MARKET.x, MARKET.z], ['Hẻm 51', 0, 18], ['Hẻm 47', 24, 18], ['Cô Hai', 7, 28.8], ['Chung cư', -46, 52], ['Chợ Bến Thành', 0, 65], ['Nhà thờ Đức Bà', -29, 71], ['Bưu điện', 31, 71]], paint: (box, dot) => {
+      box(-46, -46, 46, 27, '#f3e6cb'); box(-56, 26.5, 56, 31, '#e8c9a0'); box(-56, 41, 56, 64, '#f0dcb4'); box(-56, ROAD.z0, 56, ROAD.z1, '#70757b'); for (let x = -54; x < 54; x += 4) box(x, 35.8, x + 2, 36.2, '#f2e9c8');
+      blocks.forEach(([a, b, c, d], i) => box(a, b, c, d, ['#c97b5c', '#d99a5f', '#b98a78', '#cfa05a'][i % 4])); box(-56, 46, -46, 74, '#b98a78'); box(46, 46, 56, 74, '#b98a78'); box(-56, 62, 56, 74, '#a9a08e'); box(-16, 62, 16, 71, '#e8b84e'); box(-36.5, 62, -23.5, 74, '#b4573c'); box(18.8, 62, 44, 72, '#efc14f'); for (const s of SPOTS) dot(s.x, s.z, 1.3, '#f2c23c'); box(2.3, -34.2, 22.2, -15.8, '#ffd98a'); box(-22.2, -3.4, -2.3, 6.2, '#ffe9b8');
       for (const h of hides) box(h.x0, h.z0, h.x1, h.z1, '#2f6fae'); for (const x of [-40, -26, -12, 18, 38]) dot(x, 29.8, 1.4, '#4f8a35');
     } };
   }

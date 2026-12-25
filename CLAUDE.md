@@ -41,7 +41,8 @@ Sau mỗi thay đổi: typecheck, build, playtest, rồi **mở ảnh ra xem**. 
 - `world.ts`: dựng xóm, va chạm (`boxes`, `rounds`, có chiều cao để nhảy qua hoặc đứng lên), chỗ tè được (`marks`), khoét vật chắn (`cutaway`).
 - `build.ts`: gộp khối tĩnh thành vài lệnh vẽ. `rig.ts`, `anim.ts`: chó và người, mỗi nhân vật một lệnh vẽ, dáng tạo bằng công thức.
 - `lines.ts`: toàn bộ lời thoại. `ads.json`: bốn biển quảng cáo mỗi map.
-- `hem.ts`, `hemworld.ts`: map 2 Hẻm Sài Gòn. `class Hem extends Game`, chỉ ghi đè chỗ khác map 1 (`place`, `cast`, `traffic`, `jobs`, `stepBike`...). Hàm dựng của `Game` gọi các hàm này, nên trường của `Hem` phải `declare` và gán trong `cast()`. `hides` là xe chui gầm được, `Box.low` cho phép chui.
+- `hem.ts`, `hemworld.ts`: map 2 Hẻm Sài Gòn. `class Hem extends Game`, chỉ ghi đè chỗ khác map 1 (`place`, `cast`, `traffic`, `jobs`, `stepBike`...). Hàm dựng của `Game` gọi các hàm này, nên trường của `Hem` phải `declare` và gán trong `cast()`. `hides` là xe chui gầm được, `Box.low` cho phép chui. Lưu game nhớ người (`men`) và chỗ tè (`marks`) theo số thứ tự: thêm mới thì thêm vào cuối.
+- `landmarks.ts`: biểu tượng Sài Gòn quanh quảng trường bên kia đường. Vòng vàng chụp hình là `SPOTS` (`hemworld.ts`); `card` trong `hem.ts` là lúc camera rời chó (bưu thiếp, ảnh cưới, cảnh bay mở đầu).
 - Mỗi lần tải trang chỉ dựng một map (`savedMap`, `goTo`, khoá `doggy.map`).
 - `ui.ts`, `input.ts`, `minimap.ts`, `audio.ts` (âm thanh tổng hợp, không có file), `style.css`.
 
