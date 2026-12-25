@@ -20,6 +20,9 @@ export const HAY = { x: -20.5, z: 25 };
 export const BOWL = { x: -9, z: 16.2 };
 export const BED = { x: -13.5, z: 16.4 };
 export const FEAST = { x: -13, z: -9 };
+/** Rice drying in Mực's yard, and the haystack in bà Lụa's yard that nobody talks about. */
+export const RICE = { x: -9.4, z: 21, w: 4.6, d: 3.4 };
+export const NEST = { x: 17.5, z: 23.4 };
 /** Chase view: whatever stands between the camera and Mực is cut open, so the camera never has to move. */
 export const cutaway = {
   uCam: { value: new THREE.Vector3() }, uDog: { value: new THREE.Vector3() }, mats: [] as THREE.Material[],
@@ -310,9 +313,11 @@ export function buildWorld(scene: THREE.Scene) {
   b.box(0, 3.2, 40.48, 3.6, 0.66, 0.08, '#7c1f14').box(0, 3.2, 35.52, 3.6, 0.66, 0.08, '#7c1f14').box(0, 2.68, -37.1, 4.6, 0.74, 0.08, '#4a1410');
 
   boxes.push({ x0: -60, x1: 60, z0: -60, z1: LIMIT.z0, h: 9 }, { x0: -60, x1: LIMIT.x0, z0: -60, z1: 60, h: 9 }, { x0: LIMIT.x1, x1: 60, z0: -60, z1: 60, h: 9 }, { x0: -60, x1: 60, z0: LIMIT.z1, z1: 62, h: 0 }, { x0: -60, x1: -27, z0: 32.5, z1: 60, h: 6 }, { x0: 27, x1: 60, z0: 32.5, z1: 60, h: 6 });
+  b.floor(RICE.x - RICE.w / 2, RICE.z - RICE.d / 2, RICE.x + RICE.w / 2, RICE.z + RICE.d / 2, 0.035, '#e8bd45'); for (let i = 0; i < 6; i++) b.box(RICE.x - 1.9 + i * 0.76, 0.035, RICE.z, 0.16, 0.035, RICE.d - 0.3, '#f3d16a');
+  const q = new Batch(); hay(q, NEST.x, NEST.z); const nest = new THREE.Mesh(q.single(), mats.plain); scene.add(nest); // its own mesh, because it shakes
   for (const m of b.meshes(mats)) scene.add(m);
   scene.add(sign.mesh());
-  return { mats };
+  return { mats, nest };
 }
 
 /** One 1024 texture holding every written sign, including the ad slots from ads.json. */

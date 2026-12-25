@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const $ = <T extends HTMLElement>(q: string) => document.querySelector(q) as T;
-export const el = { hud: $('#hud'), title: $('#title'), go: $<HTMLButtonElement>('#go'), how: $('#how'), rank: $('#rank'), pts: $('#pts b'), combo: $('#combo'), job: $('#job'), act: $('#act'), pee: $('#pee'), poop: $('#poop'), bark: $('#bark'), jump: $('#jump'), lick: $('#lick'), dash: $('#dash'), beat: $('#beat'), beatNow: $('#beat .now'), mute: $('#mute'), pause: $('#pause'), sheet: $('#sheet'), edge: $('#edge'), fade: $('#fade'), talk: $('#talk'), stick: $('#stick'), map: $('#map'), view: $('#view'), lids: $('#lids'), pick: $('#pick'), turn: $('#turn'), stay: $('#stay'), knob: $('#stick i') };
+export const el = { hud: $('#hud'), title: $('#title'), go: $<HTMLButtonElement>('#go'), how: $('#how'), rank: $('#rank'), pts: $('#pts b'), combo: $('#combo'), job: $('#job'), act: $('#act'), pee: $('#pee'), poop: $('#poop'), bark: $('#bark'), jump: $('#jump'), lick: $('#lick'), dash: $('#dash'), beat: $('#beat'), beatNow: $('#beat .now'), mute: $('#mute'), pause: $('#pause'), sheet: $('#sheet'), edge: $('#edge'), fade: $('#fade'), talk: $('#talk'), stick: $('#stick'), map: $('#map'), view: $('#view'), lids: $('#lids'), foe: $('#foe'), pick: $('#pick'), turn: $('#turn'), stay: $('#stay'), knob: $('#stick i') };
 
 const svg = (p: string) => `<svg viewBox="0 0 40 40" aria-hidden="true">${p}</svg>`;
 export const ICON: Record<string, string> = {
@@ -16,6 +16,8 @@ export const ICON: Record<string, string> = {
   beg: svg('<ellipse cx="20" cy="26" rx="8" ry="7"/><path d="M8 19v-3M15 12V8M25 12V8M32 19v-3"/>'),
   drink: svg('<path d="M5 14c5-5 10 5 15 0s10 5 15 0M5 25c5-5 10 5 15 0s10 5 15 0"/>'),
   wake: svg('<circle cx="20" cy="20" r="7"/><path d="M20 4v4M20 32v4M4 20h4M32 20h4M9 9l3 3M28 28l3 3M31 9l-3 3M12 28l-3 3"/>'),
+  bite: svg('<path d="M5 12c9-6 21-6 30 0l-4 8-4-6-4 7-3-7-3 7-4-7-4 6zM8 29c8 6 16 6 24 0l-4-5-4 4-4-4-4 4-4-4z"/>'),
+  heart: svg('<path d="M20 33C8 25 5 19 5 14c0-8 11-10 15-2 4-8 15-6 15 2 0 5-3 11-15 19z"/>'),
   talk: svg('<path d="M6 8h28v18H19l-8 7v-7H6z"/>'),
 };
 const fillIcon = { on: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9zM17 8c2 2 2 6 0 8l1.4 1.4c3-3 3-8 0-11z"/></svg>', off: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9zM16 9l5 6M21 9l-5 6" stroke="#2a1510" stroke-width="2.4"/></svg>', view: '<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.7 9.5 1.5 12c1.2 2.5 5 7 10.500 7s9.300-4.500 10.500-7C21.300 9.500 17.500 5 12 5z"/><circle cx="12" cy="12" r="4.200" fill="#ffeec2"/><circle cx="12" cy="12" r="2"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' };
@@ -23,7 +25,7 @@ for (const k of ['bark', 'pee', 'poop', 'lick', 'jump', 'dash'] as const) el[k].
 el.pause.innerHTML = fillIcon.pause; el.view.innerHTML = fillIcon.view;
 export const muteIcon = (m: boolean) => { el.mute.innerHTML = m ? fillIcon.off : fillIcon.on; el.mute.setAttribute('aria-label', m ? 'Bật tiếng' : 'Tắt tiếng'); };
 
-let actKey = '', floor = 0;
+let actKey = '', card = { left: 0, right: 0, bottom: 0 };
 export function setAct(label: string, icon: string, hot: boolean) {
   const k = label + icon + hot; if (k === actKey) return; actKey = k;
   el.act.querySelector('small')!.textContent = label; el.act.querySelector('.ic')!.innerHTML = ICON[icon]; el.act.classList.toggle('hot', hot);
@@ -46,7 +48,9 @@ export function tickFloats(dt: number, cam: THREE.Camera, w: number, h: number) 
     v.copy(f.at()); const far = v.distanceTo(cam.position); v.y += f.rise * (1 - Math.exp(-f.t * 2.5)); v.project(cam);
     const behind = v.z > 1; if ((behind && !f.rise) || far > 34) { f.d.style.opacity = '0'; continue; }
     if (behind) v.set(0, 0.3, 0); // points scored behind your back still show
-    const hw = Math.min(w / 2, f.d.offsetWidth / 2 + 6), x = Math.max(hw, Math.min(w - hw, ((v.x + 1) / 2) * w)), y = Math.max(floor + f.d.offsetHeight + 6, ((1 - v.y) / 2) * h), s = Math.min(1, f.t * 9) * (f.rise ? 1 : Math.max(0.62, Math.min(1, 9 / far)));
+    const hw = Math.min(w / 2, f.d.offsetWidth / 2 + 6), tall = f.d.offsetHeight + 6; let x = Math.max(hw, Math.min(w - hw, ((v.x + 1) / 2) * w)), y = Math.max(tall, ((1 - v.y) / 2) * h);
+    if (x - hw < card.right && x + hw > card.left && y - tall < card.bottom) { if (w > h && x > card.left && card.right + hw * 2 < w) { x = card.right + hw; y = Math.max(y, 58 + tall); } else y = card.bottom + tall; } // beside the task card when lying down, under it when standing
+    const s = Math.min(1, f.t * 9) * (f.rise ? 1 : Math.max(0.62, Math.min(1, 9 / far)));
     f.d.style.opacity = String(Math.min(1, (f.life - f.t) * 4)); f.d.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%) scale(${s})`;
   }
 }
@@ -56,8 +60,8 @@ export function banner(a: string, b: string, ms = 1900) { const n = $('#banner')
 export function talk(who: string, text: string) { el.talk.classList.toggle('on', !!text); if (text) { el.talk.querySelector('b')!.textContent = who; el.talk.querySelector('p')!.textContent = text; } }
 let shownAt = 0;
 el.job.onclick = () => { shownAt = el.job.classList.contains('min') ? performance.now() : 0; };
-/** On a tall phone the explanation folds away after a while; tap the card to read it again. */
-export function job(title: string, text: string, prog: string) { floor = innerWidth < innerHeight ? el.job.getBoundingClientRect().bottom : 0; const [b, p, e] = el.job.children; if (b.textContent !== title || p.textContent !== text) shownAt = performance.now(); el.job.classList.toggle('min', innerWidth < innerHeight && performance.now() - shownAt > 11000); if (b.textContent !== title) b.textContent = title; if (p.textContent !== text) p.textContent = text; if (e.textContent !== prog) e.textContent = prog; }
+/** On a phone the explanation folds away after a while, or at once in a fight; tap the card to read it again. */
+export function job(title: string, text: string, prog: string, fold = false) { card = el.job.getBoundingClientRect(); const [b, p, e] = el.job.children; if (b.textContent !== title || p.textContent !== text) shownAt = performance.now(); el.job.classList.toggle('min', fold || (Math.min(innerWidth, innerHeight) < 600 && performance.now() - shownAt > 11000)); if (b.textContent !== title) b.textContent = title; if (p.textContent !== text) p.textContent = text; if (e.textContent !== prog) e.textContent = prog; }
 export function sheet(o: { title: string; lead: string; rows?: [string, string][]; buttons: [string, () => void][] } | null) {
   el.sheet.hidden = !o; if (!o) return;
   el.sheet.querySelector('h2')!.textContent = o.title; el.sheet.querySelector('.lead')!.textContent = o.lead;

@@ -69,7 +69,7 @@ export class Rig {
   lock() { for (const n in this.bones) { this.localY[n] = this.bones[n].position.y; this.localZ[n] = this.bones[n].position.z; } return this; }
 }
 
-export interface DogLook { fur: Col; belly: string; accent: string; collar: string; floppy?: boolean; scale?: number; thin?: number }
+export interface DogLook { fur: Col; belly: string; accent: string; collar: string; floppy?: boolean; scale?: number; thin?: number; bow?: string }
 
 export function makeDog(mat: THREE.Material, L: DogLook) {
   const r = new Rig(), t = L.thin ?? 1;
@@ -101,6 +101,7 @@ export function makeDog(mat: THREE.Material, L: DogLook) {
     if (flop) { r.ball(e, L.fur, s * 0.045, 0.02, 0.02, 0.06, 0.03, 0.05, [0, 0, -s * 0.4]); r.ball(e, L.fur, s * 0.09, -0.035, 0.035, 0.03, 0.075, 0.05, [0, 0, s * 0.35]); }
     else { r.cyl(e, L.fur, s * 0.01, 0.07, 0, 0.062, 0.006, 0.19, [-0.1, 0, -s * 0.18], 5); r.cyl(e, L.accent, s * 0.01, 0.06, 0.018, 0.038, 0.004, 0.13, [-0.02, 0, -s * 0.18], 4); }
   }
+  if (L.bow) { for (const s of [1, -1]) r.ball('head', L.bow, s * 0.055, 0.215, 0.03, 0.055, 0.038, 0.025, [0, 0, s * 0.45]); r.ball('head', '#f2c23c', 0, 0.21, 0.045, 0.022); }
   // Curled tail
   r.cyl('tail', L.fur, 0, 0.06, -0.05, 0.045, 0.04, 0.17, [-0.6, 0, 0]);
   r.ball('tail2', L.fur, 0, 0.02, 0.0, 0.045, 0.075, 0.045);
@@ -114,7 +115,26 @@ export function makeDog(mat: THREE.Material, L: DogLook) {
   return r.build(mat, L.scale ?? 1).lock();
 }
 
-export interface ManLook { shirt: string; pants: string; skin?: string; hair?: string; hat?: 'non' | 'cap' | 'bun' | 'none'; hold?: 'broom' | 'phone' | 'tray' | 'fan'; belly?: number; scale?: number }
+/** The boss of the village gate: long neck, bad temper. */
+export function makeGoose(mat: THREE.Material, scale = 1) {
+  const r = new Rig(), W = '#fbf7ea', G = '#d9d3c4', O = '#f08c1c';
+  r.bone('root', null, 0, 0, 0).bone('body', 'root', 0, 0.42, 0).bone('neck', 'body', 0, 0.1, 0.24).bone('neck2', 'neck', 0, 0.26, 0.03).bone('head', 'neck2', 0, 0.26, 0).bone('jaw', 'head', 0, -0.02, 0.08)
+    .bone('wingL', 'body', 0.17, 0.08, 0.08).bone('wingR', 'body', -0.17, 0.08, 0.08).bone('legL', 'body', 0.09, -0.12, 0).bone('legR', 'body', -0.09, -0.12, 0);
+  r.ball('body', W, 0, 0, 0, 0.21, 0.2, 0.34, undefined, 14).ball('body', W, 0, 0.03, 0.17, 0.17, 0.17, 0.17, undefined, 12).cyl('body', G, 0, 0.1, -0.36, 0.13, 0.03, 0.26, [-1.1, 0, 0], 6);
+  r.cyl('neck', W, 0, 0.13, 0.015, 0.095, 0.07, 0.3, [0.1, 0, 0], 9).cyl('neck2', W, 0, 0.13, 0, 0.07, 0.06, 0.3, undefined, 9).ball('neck2', W, 0, 0, 0, 0.072);
+  r.cyl('neck', '#c8321f', 0, 0.09, 0.012, 0.105, 0.098, 0.05, [0.1, 0, 0], 10);
+  r.ball('head', W, 0, 0.03, 0.02, 0.092, 0.088, 0.115, undefined, 12).ball('head', O, 0, 0.105, 0.09, 0.035, 0.04, 0.045).part('head', new THREE.ConeGeometry(0.05, 0.19, 6), O, 0, 0.02, 0.19, [1, 1, 0.6], [Math.PI / 2, 0, 0]);
+  r.part('jaw', new THREE.ConeGeometry(0.04, 0.15, 6), '#d9741a', 0, -0.015, 0.09, [1, 1, 0.45], [Math.PI / 2, 0, 0]);
+  for (const s of [1, -1]) {
+    r.ball('head', '#17120f', s * 0.078, 0.05, 0.05, 0.02, 0.024, 0.02).box('head', '#2a1510', s * 0.075, 0.088, 0.06, 0.03, 0.016, 0.07, [0.35, 0, s * -0.5]); // angry brow
+    const w = s > 0 ? 'wingL' : 'wingR', l = s > 0 ? 'legL' : 'legR';
+    r.ball(w, G, s * 0.03, -0.08, -0.12, 0.035, 0.14, 0.25).ball(w, W, s * 0.045, -0.05, -0.06, 0.03, 0.1, 0.17);
+    r.cyl(l, O, 0, -0.14, 0, 0.022, 0.026, 0.26, undefined, 5).box(l, O, 0, -0.285, 0.05, 0.13, 0.025, 0.17);
+  }
+  return r.build(mat, scale).lock();
+}
+
+export interface ManLook { shirt: string; pants: string; skin?: string; hair?: string; hat?: 'non' | 'cap' | 'bun' | 'none'; hold?: 'broom' | 'phone' | 'tray' | 'fan' | 'gift'; cap?: string; mask?: boolean; back?: string; belly?: number; scale?: number }
 
 export function makeMan(mat: THREE.Material, L: ManLook) {
   const r = new Rig(), sk = L.skin ?? '#d99a6c', hair = L.hair ?? '#241a18', b = L.belly ?? 1;
@@ -136,7 +156,7 @@ export function makeMan(mat: THREE.Material, L: ManLook) {
   if (L.hat !== 'cap') { r.ball('head', hair, 0, 0.25, -0.035, 0.2, 0.17, 0.185, undefined, 12); }
   if (L.hat === 'bun') r.ball('head', hair, 0, 0.32, -0.19, 0.09);
   if (L.hat === 'non') { r.cyl('head', '#ecd9a4', 0, 0.42, -0.01, 0.4, 0.01, 0.27, [0.06, 0, 0], 16); r.cyl('head', '#c9ab67', 0, 0.288, -0.01, 0.405, 0.4, 0.015, [0.06, 0, 0], 16); }
-  if (L.hat === 'cap') { r.ball('head', '#4d6b3a', 0, 0.27, -0.01, 0.205, 0.14, 0.2, undefined, 12); r.box('head', '#3d5630', 0, 0.27, 0.2, 0.24, 0.02, 0.14); }
+  if (L.hat === 'cap') { r.ball('head', L.cap ?? '#4d6b3a', 0, 0.27, -0.01, 0.205, 0.14, 0.2, undefined, 12); r.box('head', L.cap ?? '#3d5630', 0, 0.27, 0.2, 0.24, 0.02, 0.14); }
   for (const [a, f, s] of [['armL', 'foreL', 1], ['armR', 'foreR', -1]] as const) {
     r.ball(a, L.shirt, s * 0.015, -0.09, 0, 0.068, 0.16, 0.068);
     r.cyl(f, sk, 0, -0.08, 0, 0.038, 0.044, 0.2); r.ball(f, sk, 0, -0.2, 0, 0.05);
@@ -145,6 +165,9 @@ export function makeMan(mat: THREE.Material, L: ManLook) {
     r.cyl(n, L.pants, 0, -0.3, 0, 0.07, 0.09, 0.56); r.ball(n, sk, 0, -0.62, 0.03, 0.055, 0.05, 0.08); r.box(n, '#2e6da4', 0, -0.69, 0.04, 0.11, 0.035, 0.23);
   }
   if (L.hold === 'broom') { r.cyl('foreR', '#a97b45', 0, -0.2, 0.25, 0.016, 0.016, 1.1, [1.25, 0, 0], 5); r.cyl('foreR', '#d8b365', 0, -0.4, 0.86, 0.13, 0.04, 0.36, [1.25 + Math.PI, 0, 0], 7); }
+  if (L.mask) { r.ball('head', '#17171b', 0, 0.1, 0.012, 0.194, 0.105, 0.187, undefined, 12); r.box('head', '#17171b', 0, 0.12, 0.17, 0.12, 0.09, 0.09); }
+  if (L.back) { r.box('body', L.back, 0, 0.34, -0.32, 0.44, 0.44, 0.34); r.box('body', '#fff6d8', 0, 0.36, -0.495, 0.3, 0.14, 0.01); }
+  if (L.hold === 'gift') { r.box('foreL', '#d5402b', 0, -0.32, 0.05, 0.2, 0.17, 0.2); r.box('foreL', '#f2c23c', 0, -0.32, 0.05, 0.04, 0.175, 0.205); r.box('foreL', '#f2c23c', 0, -0.32, 0.05, 0.205, 0.175, 0.04); }
   if (L.hold === 'phone') r.box('foreR', '#20242c', 0, -0.25, 0.05, 0.08, 0.02, 0.15);
   if (L.hold === 'fan') r.ball('foreR', '#d9b56a', 0, -0.33, 0.06, 0.13, 0.13, 0.012);
   if (L.hold === 'tray') { r.cyl('body', '#b9884c', 0, 0.3, 0.44, 0.27, 0.3, 0.07, undefined, 12); for (let i = 0; i < 7; i++) r.ball('body', '#d98a32', Math.cos(i * 0.9) * (i ? 0.17 : 0), 0.36, 0.44 + Math.sin(i * 0.9) * (i ? 0.17 : 0), 0.06, 0.05, 0.06); }

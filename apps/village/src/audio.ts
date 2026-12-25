@@ -29,6 +29,11 @@ function hiss(f0: number, f1: number, q: number, d: number, v: number, delay = 0
 export const sfx = {
   bark(pitch = 1, vol = 1, delay = 0) { tone('sawtooth', 430 * pitch, 150 * pitch, 0.13, 0.42 * vol, delay, 1500 * pitch); tone('square', 210 * pitch, 95 * pitch, 0.15, 0.2 * vol, delay, 900); hiss(1100 * pitch, 500, 1.2, 0.09, 0.3 * vol, delay); },
   yelp() { tone('triangle', 900, 1500, 0.12, 0.35); tone('triangle', 1400, 700, 0.22, 0.3, 0.12); },
+  grr(v = 1) { tone('sawtooth', 95, 70, 0.5, 0.28 * v, 0, 380); tone('square', 62, 78, 0.45, 0.14 * v, 0, 300); hiss(240, 180, 3, 0.45, 0.2 * v); },
+  chomp() { hiss(1900, 500, 1.2, 0.07, 0.5); tone('square', 240, 90, 0.09, 0.25, 0, 900); },
+  honkGoose(v = 1, delay = 0) { for (const d of [0, 0.17]) { tone('sawtooth', 520, 330, 0.15, 0.3 * v, delay + d, 1700); tone('square', 780, 480, 0.12, 0.1 * v, delay + d, 2200); } },
+  hissGoose() { hiss(3600, 5200, 0.8, 0.7, 0.3); },
+  cricket() { for (let i = 0; i < 3; i++) tone('sine', 4300, 4250, 0.05, 0.02, i * 0.08); },
   whine() { tone('triangle', 520, 820, 0.35, 0.16); tone('triangle', 800, 540, 0.4, 0.14, 0.35); },
   howl() { tone('sawtooth', 260, 560, 0.7, 0.2, 0, 1100); tone('sawtooth', 560, 520, 1.3, 0.22, 0.6, 1100); tone('sawtooth', 520, 230, 0.8, 0.16, 1.8, 900); },
   pee() { hiss(2600, 2100, 3, 0.16, 0.09); },
