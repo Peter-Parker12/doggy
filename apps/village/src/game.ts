@@ -535,7 +535,7 @@ export class Game {
     collide(q, 0.3, q.y);
   }
   protected walk(m: Man, to: P2, sp: number, dt: number) {
-    const dx = to.x - m.x, dz = to.z - m.z, e = Math.hypot(dx, dz); if (e < 0.25) return true; m.yaw += wrap(Math.atan2(dx, dz) - m.yaw) * ease(9, dt); m.speed = sp; const ox = m.x, oz = m.z; m.x += (dx / e) * sp * dt; m.z += (dz / e) * sp * dt; collide(m, 0.28); if (m.chase <= 0) this.apart(m, 0.62);
+    const dx = to.x - m.x, dz = to.z - m.z, e = Math.hypot(dx, dz); if (e < 0.25) return true; m.yaw += wrap(Math.atan2(dx, dz) - m.yaw) * ease(9, dt); m.speed = sp; const ox = m.x, oz = m.z; m.x += (dx / e) * sp * dt; m.z += (dz / e) * sp * dt; collide(m, 0.28, land.y ? m.y : 0); if (m.chase <= 0) this.apart(m, 0.62);
     m.stuck = Math.hypot(m.x - ox, m.z - oz) < sp * dt * 0.3 ? m.stuck + dt : Math.max(0, m.stuck - dt); return false;
   }
 
@@ -558,7 +558,7 @@ export class Game {
     }
     if (m.back) { // walk home the way we came
       const to = m.path[0] ?? m.home; if (m.wait > 0) { m.go('idle'); return; } m.go('walk'); if (this.walk(m, to, 1.7, dt)) { if (m.path.length) m.path.shift(); else m.back = false; }
-      if (m.stuck > 1.5) { m.stuck = 0; if (m.path.length) m.path = []; else if (dd > 12) { m.x = m.home.x; m.z = m.home.z; m.back = false; } else m.wait = 2; } return;
+      if (m.stuck > 1.5) { m.stuck = 0; if (m.path.length) m.path = []; else if (dd > 12) { m.x = m.home.x; m.z = m.home.z; m.y = groundY(m.x, m.z) + 1; m.back = false; } else m.wait = 2; } return;
     }
     if (dd < 5 && Math.random() < dt * 0.13 && this.started) say(m, pick(m.d.lines ?? ['...']));
     if (m.d.rest === 'sit') { m.go('sit'); return; }
@@ -575,7 +575,7 @@ export class Game {
 
   protected vangRun = 0; protected vangTo: Mark | null = null; protected vangT = 9;
   protected stepNpc(dt: number) {
-    const d = this.dog; for (const m of this.men) if (!m.hidden) { this.stepMan(m, dt); if (land.y) m.y = groundY(m.x, m.z); }
+    const d = this.dog; for (const m of this.men) if (!m.hidden) { this.stepMan(m, dt); if (land.y) m.y = Math.max(-0.9, standY(m.x, m.z, m.y + 0.02)); }
     this.foeCd -= dt; this.stepFoe(dt); this.stepGoose(dt); this.stepBong(dt); this.stepPups(dt); this.stepGuard(dt); if (this.skyI === 3 && !this.cut && Math.random() < dt * 0.7) sfx.cricket();
     for (const f of this.foods) if (f.back > 0 && f.back < 1e6) f.back -= dt;
     for (const p of this.poops) p.t += dt;

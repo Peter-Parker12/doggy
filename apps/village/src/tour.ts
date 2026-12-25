@@ -40,7 +40,7 @@ export abstract class Tour extends Game {
     this.dog = new Dog('Mực', { fur: '#38333c', belly: '#efe0c4', accent: '#c98a4b', collar: '#d5402b' }, mat, o.home.x, o.home.z, o.home.yaw);
     const none = () => { const d = new Dog('', { fur: '#fff', belly: '#fff', accent: '#fff', collar: '' }, mat, 500, 500); d.hidden = true; return d; }; this.vang = none(); this.lu = none(); this.bong = none(); // these three only live in map 1
     this.ven = o.guide; this.goose = o.boss; this.dogs = [this.dog, this.ven, this.goose, ...(o.more ?? [])]; for (const d of this.dogs) this.scene.add(d.rig.group); this.ven.pose.mode = 'sit';
-    this.men = o.men.map((d) => new Man(d, mat)); for (const m of this.men) this.scene.add(m.rig.group);
+    this.men = o.men.map((d) => new Man(d, mat)); for (const m of this.men) { this.scene.add(m.rig.group); m.y = groundY(m.x, m.z) + 1; } // from above, so that those on a pier land on it
     const puff = new THREE.IcosahedronGeometry(0.17, 0); this.many('scent', puff, 48, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.92, depthWrite: false })).count = 0;
   }
   protected food(kind: string, val: number, at: number[][], y = 0, by?: number) { for (const [x, z, h] of at) this.foods.push({ kind, x, z, y: h ?? (land.y ? groundY(x, z) + y : y), val, back: 0, steal: by !== undefined, by }); }
@@ -81,7 +81,8 @@ export abstract class Tour extends Game {
   }
 
   // ------------------------------------------------------------------ everyone else
-  protected override stepNpc(dt: number) { super.stepNpc(dt); this.smell.t -= dt; for (const o of this.dogs) if (o !== this.dog && !o.hidden && !this.cut) o.y += (groundY(o.x, o.z) - o.y) * ease(12, dt); if (this.water) { this.water.position.y = -0.15 + Math.sin(this.time * 0.9) * 0.025; } }
+  protected override stepNpc(dt: number) { super.stepNpc(dt); this.smell.t -= dt; for (const o of this.dogs) if (o !== this.dog && !o.hidden && !this.cut) o.y += (standY(o.x, o.z, o.y + 0.3) - o.y) * ease(12, dt); if (this.water) { this.water.position.y = -0.15 + Math.sin(this.time * 0.9) * 0.025; } }
+  protected override stepMan(m: Man, dt: number) { super.stepMan(m, dt); if (m.chase > 0 && land.floor(m.x, m.z) < -0.7 && m.y < 0) { say(m, 'Sâu quá, thôi!'); this.quit(m); } }
   protected roll(q: Dog, to: P2, sp: number, dt: number) { const e = dist(q, to); if (e < 0.35) { q.pose.mode = 'idle'; return true; } q.turn(Math.atan2(to.x - q.x, to.z - q.z), dt, 8); const s = Math.min(sp, e * 4); q.x += Math.sin(q.yaw) * s * dt; q.z += Math.cos(q.yaw) * s * dt; const hit = collide(q, 0.3, q.y); this.unmix(q, dt * (sp + 4)); q.pose.mode = 'move'; q.pose.speed = s; return hit && e < 0.8; }
   protected override stepGoose(dt: number) {
     const q = this.goose, d = this.dog, e = dist(q, d); if (this.foe?.q === q || q.hidden || this.cut) return; this.gooseT -= dt;
