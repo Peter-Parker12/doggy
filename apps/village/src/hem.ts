@@ -174,7 +174,7 @@ export class Hem extends Game {
     this.photo(V(CHURCH.x + 0.3, 1.1, 49.4), V(CHURCH.x, 4.3, SQUARE.z), 58, ['Ảnh cưới: chó bay cùng chim', 'Ảnh cưới: ai mời con chó?', 'Ảnh cưới: treo phòng khách'][k % 3], 2.9, () => { d.y = 0; d.pose.mode = 'idle'; this.camYaw = this.mdir = d.yaw; this.x.wed++; this.add(120, 'Đúng lúc!', d.pos(), 'big'); this.gainOai(3); this.save(); });
   }
   protected override syncAll(dt: number) {
-    super.syncAll(dt); for (const m of this.men) if (dist(m, this.dog) > 55) m.rig.group.visible = false; // a few pixels tall from there, 2.700 triangles each
+    super.syncAll(dt); for (const m of [...this.men, ...this.dogs]) if (dist(m, this.dog) > 42) m.rig.group.visible = false; // about 15 pixels tall from there, 3.000 to 4.000 triangles each
     let g = 0, f = 0; for (const b of this.birds) { this.E.set(0, b.yaw, 0); const s = 1.1, flap = b.fly ? Math.sin(this.time * 30 + b.v * 9) : 1; this.M.compose(V(b.x, b.y, b.z), this.Q.setFromEuler(this.E), V(s, s * (Math.abs(flap) < 0.15 ? 0.15 : flap), s)); if (b.fly) this.wings.setMatrixAt(f++, this.M); else this.flock.setMatrixAt(g++, this.M); }
     this.flock.count = g; this.wings.count = f; this.flock.instanceMatrix.needsUpdate = this.wings.instanceMatrix.needsUpdate = true;
   }

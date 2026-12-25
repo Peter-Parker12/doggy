@@ -134,7 +134,7 @@ function square(b: Batch) {
 
 export function buildHem(scene: THREE.Scene) {
   const mats = makeMaterials(true); for (const m of Object.values(mats)) cutaway.add(m);
-  const b = new Batch(40), glow = new Batch(), fronts: { x: number; z: number; w: number; ry: number }[] = [];
+  const b = new Batch(32), glow = new Batch(), fronts: { x: number; z: number; w: number; ry: number }[] = [];
   Object.assign(LIMIT, { x0: -45, x1: 45, z0: -45, z1: 61.2 }); pond.x = FEAST.x = 999; pond.r = 0; Object.assign(BED, { x: -19.8, z: -1.6 });
   WATER.splice(0, 9, { x: -20.6, z: 4.8, r: 1.6 }, { x: 20.6, z: -17.4, r: 1.6 }, { x: 16, z: 43.6, r: 1.6 });
 

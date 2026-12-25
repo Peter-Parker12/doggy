@@ -22,7 +22,7 @@ pnpm --filter @dog/village playtest # tự chơi thử bằng Chrome, ảnh ở 
 | `src/minimap.ts` | Bản đồ nhỏ và bản đồ cả xóm |
 | `src/input.ts`, `src/ui.ts`, `src/style.css` | Cảm ứng, bàn phím, giao diện |
 
-**Giới hạn mỗi khung hình:** dưới 150.000 tam giác và 100 lệnh vẽ. Lần tự chơi gần nhất cao nhất khoảng 135.000 và 69.
+**Giới hạn mỗi khung hình:** dưới 150.000 tam giác và 100 lệnh vẽ. Góc nặng nhất đo được khoảng 145.000 và 86 (map 2, ban đêm).
 Xem số thật trong console: `__doggy.draw()`.
 
 **Hai góc nhìn** (nút con mắt hoặc phím V): `CHASE` trong `src/game.ts` là vị trí camera khoá cứng sau lưng; `stepEye` là góc nhìn thứ nhất. Vật chắn giữa camera và chó được khoét ra bằng shader (`cutaway` trong `src/world.ts`).

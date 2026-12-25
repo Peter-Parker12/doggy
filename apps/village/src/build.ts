@@ -27,7 +27,7 @@ export class Batch {
   origin() { this.base.identity(); return this; }
 
   private buf(x: number, z: number, tex: Tex): Buf {
-    const k = this.chunk ? `${Math.floor(x / this.chunk)},${Math.floor(z / this.chunk)}|${tex}` : `0|${tex}`;
+    const q = (v: number) => Math.max(-2, Math.min(1, Math.floor(v / this.chunk))), k = this.chunk ? `${q(x)},${q(z)}|${tex}` : `0|${tex}`; // the empty outskirts share the outer chunks
     let b = this.bufs.get(k);
     if (!b) this.bufs.set(k, (b = { p: [], n: [], c: [], u: [] }));
     return b;
@@ -68,7 +68,8 @@ export class Batch {
   }
   /** Box standing on y (y = bottom). */
   box(x: number, y: number, z: number, w: number, h: number, d: number, c: THREE.ColorRepresentation, o: Opt = {}) {
-    return this.geo(new THREE.BoxGeometry(w, h, d), c, this.mat(x, y + h / 2, z, o), o);
+    const g = new THREE.BoxGeometry(w, h, d); if (y === 0 && !o.rx && !o.rz && this.base.elements[13] === 0) g.setIndex([...g.index!.array].filter((_, i) => i < 18 || i > 23)); // nobody sees the underside of what stands on the ground
+    return this.geo(g, c, this.mat(x, y + h / 2, z, o), o);
   }
   cyl(x: number, y: number, z: number, r0: number, r1: number, h: number, seg: number, c: THREE.ColorRepresentation, o: Opt = {}) {
     return this.geo(new THREE.CylinderGeometry(r1, r0, h, seg), c, this.mat(x, y + h / 2, z, o), o);
@@ -81,7 +82,7 @@ export class Batch {
     const A = V(a[0], a[1], a[2]), B = V(b[0], b[1], b[2]), d = V().subVectors(B, A);
     const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize());
     const m = new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), q, V(1, 1, 1));
-    return this.geo(new THREE.CylinderGeometry(r1, r, d.length(), seg), c, m);
+    return this.geo(new THREE.CylinderGeometry(r1, r, d.length(), seg, 1, r < 0.06), c, m); // wires and rails: no end caps
   }
   quad(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, color: THREE.ColorRepresentation, o: Opt = {}) {
     const P = [a, b, c, d].map((v) => v.clone().applyMatrix4(this.base));
