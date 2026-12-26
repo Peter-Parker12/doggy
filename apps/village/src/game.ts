@@ -109,7 +109,7 @@ export class Game {
   protected inst: Record<string, THREE.InstancedMesh> = {}; protected bits: { p: THREE.Vector3; v: THREE.Vector3; t: number; life: number; s: number; g: number; c: THREE.Color }[] = []; protected bitI = 0;
   camYaw = 0; protected camPos = V(); protected aim = V(); protected shake = 0;
   protected sun = new THREE.DirectionalLight(); protected hemi = new THREE.HemisphereLight(); protected dome!: THREE.Mesh; protected skyI = -1; protected skyTo = 0; protected skyK = 1; protected skyFrom: Record<string, THREE.Color> = {};
-  protected arrow!: THREE.Mesh; protected cut: { t: number; i: number } | null = null; protected thief!: THREE.Mesh; protected venTalk = 0; protected hintT = 0; protected snore = 0;
+  protected arrow!: THREE.Mesh; protected cut: { t: number; i: number; shot?: boolean } | null = null; protected thief!: THREE.Mesh; protected venTalk = 0; protected hintT = 0; protected snore = 0;
   protected missions: Mission[];
 
   protected mats!: Record<Tex, THREE.Material>;
@@ -765,13 +765,24 @@ export class Game {
     if (m.id !== 'hen' && m.done()) { this.did.add(m.id); this.jobDone = 2.3; sfx.win(); banner('Xong việc!', '+200 điểm'); this.score += 200; }
   }
   protected beginCut() { this.endFoe(); this.cut = { t: 0, i: -1 }; if (!this.fps) cutaway.set(false); clearFloats(); el.hud.hidden = true; this.act = null; this.n.met = 1; for (const m of this.men) m.rig.group.visible = false; }
+  /** Films Mực and v talking, from the first place beside them where nothing stands in the way. Rays go outwards from the dogs, so a camera inside a rock or a house counts as blocked. */
+  protected film(v: Dog) {
+    const d = this.dog, y = d.y, mid = V((d.x + v.x) / 2, y + 0.7, (d.z + v.z) / 2); this.aim.copy(mid); if (this.cut!.shot) return; this.cut!.shot = true;
+    const walls = this.scene.children.filter((o) => o.visible && o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)), others = this.dogs.filter((o) => o !== d && o !== v && !o.hidden), a = Math.atan2(v.x - d.x, v.z - d.z), ray = new THREE.Raycaster(), dir = V(); let best = Infinity;
+    for (const up of [1.5, 2.6]) for (const back of [3.8, 2.7]) for (const turn of [0, 0.4, -0.4, 0.8, -0.8]) for (const side of [1, -1]) {
+      const g = a + side * (Math.PI / 2 + turn), c = V(mid.x + Math.sin(g) * back, y + up, mid.z + Math.cos(g) * back); let bad = 0;
+      for (const o of others) { const x = o.x - mid.x, z = o.z - mid.z, t = Math.max(0.2, Math.min(1.2, (x * Math.sin(g) + z * Math.cos(g)) / back)) * back; if (Math.hypot(x - Math.sin(g) * t, z - Math.cos(g) * t) < 0.7) bad++; }
+      for (const q of [d, v]) for (const [h, tail] of [[0.75, 0], [0.3, 0.45]]) { if (bad >= best) break; const k = q === d ? -tail : tail, from = V(q.x + Math.sin(a) * k, q.y + h, q.z + Math.cos(a) * k); dir.copy(c).sub(from); ray.far = dir.length() + 0.5; ray.set(from, dir.normalize()); if (ray.intersectObjects(walls, false).length) bad += 2; }
+      if (bad < best) { best = bad; this.camPos.copy(c); } if (!best) return;
+    }
+  }
   protected stepCut(dt: number) {
     const c = this.cut!, d = this.dog, v = this.ven, t0 = c.t; c.t += dt; const hit = (t: number) => t0 < t && c.t >= t;
     const S: [number, string, string][] = [[0.1, 'Vện', 'Mực! Mai tao với mày lên phố chơi đi.'], [3, 'Mực', 'Phố có gì ăn?'], [5.2, 'Vện', 'Nghe bảo rác ở phố toàn đùi gà.'], [7.8, 'Vện', 'Ơ... xe ai kia? Có mùi xúc xích...'], [10.2, '', '']];
     for (const [t, who, tx] of S) if (hit(t)) talk(who, tx);
     if (c.t < 10.8) {
-      const a = Math.atan2(v.x - d.x, v.z - d.z); d.turn(a, dt, 5); v.turn(a + Math.PI, dt, 5); this.unmix(d, dt * 4); d.v = 0; d.pose.mode = 'idle'; v.pose.mode = c.t > 7.8 ? 'idle' : 'sit'; const mx = (d.x + v.x) / 2, mz = (d.z + v.z) / 2, sx = Math.cos(a), sz = -Math.sin(a);
-      if (!this.fps) { this.camPos.lerp(V(mx + sx * 3.3, 1.25, mz + sz * 3.3), ease(4, dt)); this.aim.lerp(V(mx, 0.55, mz), ease(6, dt)); } if (hit(8.2)) sfx.honk(0.3); if (hit(10.2)) el.fade.style.opacity = '1';
+      const a = Math.atan2(v.x - d.x, v.z - d.z); d.turn(a, dt, 5); v.turn(a + Math.PI, dt, 5); this.unmix(d, dt * 4); d.v = 0; d.pose.mode = 'idle'; v.pose.mode = c.t > 7.8 ? 'idle' : 'sit';
+      if (!this.fps) this.film(v); if (hit(8.2)) sfx.honk(0.3); if (hit(10.2)) el.fade.style.opacity = '1';
     } else {
       if (hit(10.8)) { el.fade.style.opacity = '0'; d.x = -0.6; d.z = -19; d.yaw = 0; v.x = 0; for (const b of this.bikes) { b.delay = 99; b.mesh.visible = false; } this.thief.visible = true; this.thief.position.set(-0.5, 0, -11); sfx.yelp(); if (!this.fps) this.camPos.set(1.2, 1.5, -23); }
       const s = c.t - 10.8, run = s < 6.2; this.thief.position.z += dt * (5.6 + s * 0.55); this.thief.position.x = -0.5 + Math.sin(s * 1.3) * 0.5; v.x = this.thief.position.x; v.z = this.thief.position.z - 1.02; v.y = 0.88; v.yaw = Math.PI; v.pose.mode = 'idle'; v.rig.group.scale.setScalar(0.78);

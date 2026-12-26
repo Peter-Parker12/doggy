@@ -1,6 +1,6 @@
 // Plays the built game by itself and checks the things that are easy to break.
 //   pnpm --filter @dog/village build && pnpm --filter @dog/village playtest
-// ONLY=saigon, phase2, wide, langchai, phuquoc, taynguyen or dongvan runs one part.
+// ONLY=saigon, phase2, wide, endings, langchai, phuquoc, taynguyen or dongvan runs one part.
 // Uses the Chrome installed on this computer (set CHROME=/path/to/chrome to use another one).
 // Pictures land in apps/village/playtest/shots: look at them, most bugs here are visual.
 import { chromium } from 'playwright-core';
@@ -68,6 +68,15 @@ const badButtons = (p) => p.evaluate(() => {
   for (const b of document.querySelectorAll('#pad button')) { const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.width < 44 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || pts.some(([a, c]) => Math.hypot(a - x, c - y) < r.width / 2)) bad.push([b.id, Math.round(r.width)]); }
   return bad;
 });
+/** Starts the ending from eight sides of the other dog and returns, for the worst one, how much of the picture each of the two fills (counted as pixels that change when he is hidden). */
+const endingSeen = (p, partner) => p.evaluate((partner) => {
+  const D = __doggy, G = D.game, v = G[partner], c = document.querySelector('#c'), k = document.createElement('canvas'), x = k.getContext('2d', { willReadFrequently: true }); k.width = 210; k.height = 97; const grab = () => { D.draw(); x.drawImage(c, 0, 0, 210, 97); return x.getImageData(0, 0, 210, 97).data; }; let worst = [1]; const at = [v.x, v.z, v.y];
+  for (let i = 0; i < 8; i++) { G.cut = null; D.tp(at[0] + Math.sin((i * Math.PI) / 4) * 2.1, at[1] + Math.cos((i * Math.PI) / 4) * 2.1, at[2] + 0.3); D.run(0.4); v.x = at[0]; v.z = at[1]; G.beginCut(); D.run(2); const all = grab();
+    for (const o of [G.dog, v]) { o.rig.group.visible = false; const b = grab(); o.rig.group.visible = true; let n = 0; for (let j = 0; j < b.length; j += 4) if (Math.abs(b[j] - all[j]) + Math.abs(b[j + 1] - all[j + 1]) + Math.abs(b[j + 2] - all[j + 2]) > 24) n++; if (n / (210 * 97) < worst[0]) worst = [n / (210 * 97), i, o.name]; } }
+  return worst; }, partner);
+for (const [map, id, partner] of [['xomque', 'hen', 'ven'], ['saigon', 'vet', 'goose'], ['langchai', 'hoi', 'goose'], ['phuquoc', 'hoi', 'goose'], ['taynguyen', 'hoi', 'goose'], ['dongvan', 'cuu', 'venDog']]) if (!process.env.ONLY || process.env.ONLY === map || process.env.ONLY === 'endings') {
+  const p = await open({ map, w: 844, h: 390, save: { score: 2000, oai: 32, belly: 60, bladder: 90, ammo: 2, n: { eat: 2, goose: 1 }, id, did: map === 'dongvan' ? ['dau', 'trum'] : [] } }); await p.evaluate(() => __doggy.run(1)); const r = await endingSeen(p, partner); check(`${map}: both dogs can be seen in the last talk, from every side`, r[0] > 0.005, r); await p.context().close();
+}
 /** Fights like a careful beginner: runs aside when the other one is about to charge, bites when it is dazed. */
 const fight = () => { const D = __doggy, G = D.game, d = G.dog; D.duel = (each) => { let lost = 0, was = null, t = 0; for (; t < 150; t += 1 / 30) {
   each?.(); const f = G.foe; if (!f) { if (was && was.gan <= 0) lost++; if (was && was.hp <= 0) break; was = null; D.fakeStick(0, 0); D.run(1 / 30); return { t, lost, over: true }; } was = f;
@@ -77,7 +86,7 @@ const fight = () => { const D = __doggy, G = D.game, d = G.dog; D.duel = (each) 
 const base = { score: 2000, oai: 32, belly: 60, bladder: 80, ammo: 2, n: { eat: 2 } };
 
 await (await import('./maps.mjs')).default({ open, shot, check, badButtons, fight }); // maps 3 to 6
-if (['langchai', 'phuquoc', 'taynguyen', 'dongvan'].includes(process.env.ONLY)) { await browser.close(); process.exit(failed ? 1 : 0); }
+if (['endings', 'langchai', 'phuquoc', 'taynguyen', 'dongvan'].includes(process.env.ONLY)) { await browser.close(); process.exit(failed ? 1 : 0); }
 if (!process.env.ONLY || process.env.ONLY === 'saigon') { // Map 2: Hẻm Sài Gòn
   const base2 = { score: 2000, oai: 32, belly: 60, bladder: 90, ammo: 2, n: { eat: 2 } }, order = ['den', 'gam', 'quan', 'qua', 'checkin', 'cuoi', 'bat', 'cot', 'ki', 'trum', 'vet'], at2 = (id, more) => ({ ...base2, id, did: order.slice(0, order.indexOf(id) < 0 ? 11 : order.indexOf(id)), ...more });
   { // The title screen: pick the other map, and come back

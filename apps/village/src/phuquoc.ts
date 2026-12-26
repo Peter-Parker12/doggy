@@ -184,7 +184,7 @@ export class PhuQuoc extends Tour {
   }
   protected override tale(): Tale {
     return { id: 'hoi', says: [[0.1, 'Mực', 'Con vện vện bị nhốt ở đây phải không? Nó đâu rồi?'], [3.4, 'Vằn', 'Thằng đó hả? Vào kho có một đêm, đào hầm trốn mất!'], [6.8, 'Vằn', 'Nó chui vào bao tiêu, theo ghe về đất liền, lên cao nguyên.'], [10.4, 'Mực', 'Cao nguyên nào?'], [12, 'Vằn', 'Tây Nguyên. Ông chủ tao cho người đuổi theo rồi.'], [15.2, 'Xoáy', 'Ghe chở tiêu sắp chạy kìa. Nhảy lên đi, tao lo mấy đứa này!'], [18.6, '', '']],
-      ride: { mesh: this.ship, x: 20, z: -8, yaw: Math.PI * 0.86, v: 3.2, up: 0.9, back: -2.4, side: 1, bye: 'Giữ gìn nha, Xoáy!', last: 'Chờ tao, Vện. Lên rừng tao cũng tìm.' }, title: 'Tạm biệt đảo ngọc', lead: 'Vện trốn trong bao tiêu lên Tây Nguyên, người của bọn trộm đang đuổi theo.', next: ['taynguyen', 'Lên Tây Nguyên tìm Vện'], stay: 'Cắm cờ hết các đảo' };
+      ride: { mesh: this.ship, x: 20, z: -8, yaw: Math.PI, v: 3.2, up: 0.9, back: -2.4, side: 1, bye: 'Giữ gìn nha, Xoáy!', last: 'Chờ tao, Vện. Lên rừng tao cũng tìm.' }, title: 'Tạm biệt đảo ngọc', lead: 'Vện trốn trong bao tiêu lên Tây Nguyên, người của bọn trộm đang đuổi theo.', next: ['taynguyen', 'Lên Tây Nguyên tìm Vện'], stay: 'Cắm cờ hết các đảo' };
   }
   override mapArt(): MapArt {
     return { places: [['Cầu gỗ', 0, 1], ['Nhà bè cô Út', RAFT.x, RAFT.z], ['Hòn Dừa', DUA.x, DUA.z], ['Hòn Đá', DA.x, DA.z], ['Kho bọn trộm', 37, -24], ['Cồn cát', CON.x, CON.z], ['Nước mắm', -20, -24], ['Vườn tiêu', -38, 20], ['Sân tiêu', -18, 35]], paint: (box, dot) => {

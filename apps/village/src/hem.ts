@@ -287,11 +287,11 @@ export class Hem extends Game {
     for (const [t, who, tx] of S) if (hit(t)) talk(who, tx); this.arrow.visible = false; el.edge.style.display = 'none';
     if (hit(T)) el.fade.style.opacity = '1';
     if (c.t < T + 0.6) {
-      const a = Math.atan2(v.x - d.x, v.z - d.z); d.turn(a, dt, 5); v.turn(a + Math.PI, dt, 5); this.unmix(d, dt * 4); d.v = 0; d.pose.mode = 'idle'; v.pose.mode = 'sit'; const mx = (d.x + v.x) / 2, mz = (d.z + v.z) / 2;
-      if (!this.fps) { this.camPos.lerp(V(mx + Math.cos(a) * 3.8, 1.5, mz - Math.sin(a) * 3.8), ease(4, dt)); this.aim.lerp(V(mx, 0.7, mz), ease(6, dt)); }
+      const a = Math.atan2(v.x - d.x, v.z - d.z); d.turn(a, dt, 5); v.turn(a + Math.PI, dt, 5); this.unmix(d, dt * 4); d.v = 0; d.pose.mode = 'idle'; v.pose.mode = 'sit';
+      if (!this.fps) this.film(v);
     } else {
       const s = c.t - T - 0.6, l = this.lorry, x = -16 + s * 5.2; if (hit(T + 0.6)) { el.fade.style.opacity = '0'; l.visible = true; sfx.honk(0.7); this.camPos.set(x - 6, 2, 41.6); }
-      l.position.set(x, Math.abs(Math.sin(s * 15)) * 0.015, 37.4); l.rotation.y = H; d.x = x - 1.6; d.z = 37.4; d.y = 0.88; d.yaw = -H; d.pose.mode = s > 4.4 && s < 7 ? 'howl' : 'sit';
+      l.position.set(x, Math.abs(Math.sin(s * 15)) * 0.015, 37.4); l.rotation.y = H; d.x = x - 1.6; d.z = 37.4; d.y = 0.88; d.yaw = -H; d.pose.mode = s > 4.4 && s < 7 && !this.fps ? 'howl' : 'sit'; // howling with the camera in his head shows only his own nose
       if (hit(T + 5)) sfx.howl(); if (hit(T + 1.6)) say(d, 'Cảm ơn nhé, Sài Gòn!', 2.6); if (hit(T + 5.6)) talk('Mực', 'Chờ tao, Vện. Lần này tao đi xe cá.');
       if (!this.fps) { this.camPos.lerp(V(x - 6.4, 2.1, 40.6), ease(3, dt)); this.aim.lerp(V(x - 0.8, 1.35, 37.4), ease(9, dt)); }
       if (hit(T + 9.4)) { talk('', ''); this.finish(); return; }

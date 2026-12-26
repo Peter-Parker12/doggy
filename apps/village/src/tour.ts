@@ -125,18 +125,18 @@ export abstract class Tour extends Game {
     const T = this.tale(), S = T.says, end = S[S.length - 1][0], c = this.cut!, d = this.dog, v = this.partner, t0 = c.t, r = T.ride; c.t += dt; const hit = (t: number) => t0 < t && c.t >= t;
     for (const [t, who, tx] of S) if (hit(t)) talk(who, tx); this.arrow.visible = false; el.edge.style.display = 'none'; if (hit(end)) el.fade.style.opacity = '1';
     if (c.t < end + 0.6) {
-      const a = Math.atan2(v.x - d.x, v.z - d.z); d.turn(a, dt, 5); v.turn(a + Math.PI, dt, 5); this.unmix(d, dt * 4); d.v = 0; d.pose.mode = 'idle'; v.pose.mode = 'sit'; const mx = (d.x + v.x) / 2, mz = (d.z + v.z) / 2, y = d.y;
-      if (!this.fps) { this.camPos.lerp(V(mx + Math.cos(a) * 3.8, y + 1.5, mz - Math.sin(a) * 3.8), ease(4, dt)); this.aim.lerp(V(mx, y + 0.7, mz), ease(6, dt)); }
+      const a = Math.atan2(v.x - d.x, v.z - d.z); d.turn(a, dt, 5); v.turn(a + Math.PI, dt, 5); this.unmix(d, dt * 4); d.v = 0; d.pose.mode = 'idle'; v.pose.mode = 'sit';
+      if (!this.fps) this.film(v);
     } else {
-      const s = c.t - end - 0.6, fx = Math.sin(r.yaw), fz = Math.cos(r.yaw), x = r.x + fx * s * r.v, z = r.z + fz * s * r.v, y = Math.max(-0.1, groundY(x, z)), k = r.side ?? 1, cam = V(x - fx * 5.5 + fz * 3.6 * k, y + 2.4, z - fz * 5.5 - fx * 3.6 * k);
+      const s = c.t - end - 0.6, fx = Math.sin(r.yaw), fz = Math.cos(r.yaw), x = r.x + fx * s * r.v, z = r.z + fz * s * r.v, y = Math.max(-0.1, groundY(x, z)), k = r.side ?? 1, bow = r.back < 0, along = bow ? -r.back + 0.6 : -5.5, off = (bow ? 5 : 3.6) * k, cam = V(x + fx * along + fz * off, y + 2.4, z + fz * along - fx * off); // on a boat he sits in front of the cabin, so film from the bow
       if (hit(end + 0.6)) { el.fade.style.opacity = '0'; r.mesh.visible = true; sfx.honk(0.5); this.camPos.copy(cam); }
-      r.mesh.position.set(x, y + Math.sin(s * 3) * 0.03, z); r.mesh.rotation.y = r.yaw; d.x = x - fx * r.back; d.z = z - fz * r.back; d.y = y + r.up; d.yaw = r.yaw + Math.PI; d.pose.mode = s > 4.4 && s < 7 ? 'howl' : 'sit';
+      r.mesh.position.set(x, y + Math.sin(s * 3) * 0.03, z); r.mesh.rotation.y = r.yaw; d.x = x - fx * r.back; d.z = z - fz * r.back; d.y = y + r.up; d.yaw = r.yaw + Math.PI; d.pose.mode = s > 4.4 && s < 7 && !this.fps ? 'howl' : 'sit'; // howling with the camera in his head shows only his own nose
       if (hit(end + 1.6)) say(d, r.bye, 2.6); if (hit(end + 5)) sfx.howl(); if (hit(end + 5.6)) talk('Mực', r.last);
       if (!this.fps) { this.camPos.lerp(cam, ease(3, dt)); this.aim.lerp(V(d.x, d.y + 0.5, d.z), ease(9, dt)); }
       if (hit(end + 9.4)) { talk('', ''); this.finish(); return; }
     }
     if (!this.fps) { this.camera.position.copy(this.camPos); this.camera.lookAt(this.aim); return; }
-    if (c.t < end + 0.6) { const g = this.toward(v.x, v.y + 0.95, v.z); this.look(g[0], g[1], 5, dt); } else { if (hit(end + 0.7)) this.vyaw = r.yaw + Math.PI; this.look(r.yaw + Math.PI + 0.5 + Math.sin(c.t * 0.5) * 0.25, 0.05, 6, dt); }
+    if (c.t < end + 0.6) { const g = this.toward(v.x, v.y + 0.6, v.z); this.look(g[0], g[1], 5, dt); } else { if (hit(end + 0.7)) this.vyaw = r.yaw + Math.PI; this.look(r.yaw + Math.PI + 0.5 + Math.sin(c.t * 0.5) * 0.25, 0.05, 6, dt); }
   }
   protected override finish() {
     const T = this.tale(); this.cut = null; this.over = true; for (const m of this.men) m.rig.group.visible = true; this.score += 1000; this.best = Math.max(this.best, this.score); sfx.gong(); this.did.add(T.id); this.mi = this.next(); this.save();
