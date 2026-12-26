@@ -63,6 +63,9 @@ importers:
       '@fontsource/lalezar':
         specifier: ^5.0.0
         version: 5.3.1
+      colyseus.js:
+        specifier: ^0.16.0
+        version: 0.16.22
       three:
         specifier: ^0.170.0
         version: 0.170.0

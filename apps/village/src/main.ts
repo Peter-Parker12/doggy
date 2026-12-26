@@ -15,6 +15,8 @@ import { Hem } from './hem';
 import { LangChai } from './langchai';
 import { PhuQuoc } from './phuquoc';
 import { MAPS } from './maps';
+import { canJoin } from './net';
+import { Pals, cleanName } from './pals';
 import { TayNguyen } from './taynguyen';
 import { Minimap } from './minimap';
 
@@ -42,6 +44,12 @@ const pickView = (fps: boolean) => { game.fps = fps; for (const b of el.pick.que
 for (const b of el.pick.querySelectorAll('button')) b.onclick = () => pickView(b.dataset.v === '1');
 pickView(game.fps);
 if (!location.pathname.startsWith('/village')) el.title.querySelector('a')!.remove(); // the way back to the online maps, only where they are
+// Together is the normal way to play wherever there is a connection.
+const kept = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, keep = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
+let pals: Pals | null = null, together = canJoin && kept('doggy.chung') !== '0';
+const pickMode = (on: boolean) => { together = on; el.name.hidden = !on; for (const b of el.mode.querySelectorAll('button')) b.setAttribute('aria-checked', String((b.dataset.c === '1') === on)); };
+for (const b of el.mode.querySelectorAll('button')) b.onclick = () => { pickMode(b.dataset.c === '1'); keep('doggy.chung', b.dataset.c!); };
+el.mode.hidden = !canJoin; el.name.value = kept('doggy.ten') ?? ''; pickMode(together);
 muteIcon(false);
 el.mute.onclick = () => { setMuted(!isMuted()); muteIcon(isMuted()); };
 /** The big map stops the clock while it is open. */
@@ -51,7 +59,7 @@ function pause(p: boolean) {
   if (p && held) { held = false; el.turn.hidden = true; } // the pause sheet takes over from the hint
   if (map.big) { showMap(false); if (!p) return; }
   if (!game.started || game.over) return; game.paused = p; pauseAudio(p);
-  sheet(p ? { title: 'Nghỉ tí', lead: 'Chó cũng cần nghỉ. Tiến trình đã được lưu.', rows: game.summary(), buttons: [['Quậy tiếp', () => pause(false)], ['Chơi lại từ đầu', () => { pause(false); game.reset(); }]] } : null);
+  sheet(p ? { title: 'Nghỉ tí', lead: 'Chó cũng cần nghỉ. Tiến trình đã được lưu.', rows: [...(pals?.list() ?? []), ...game.summary()], buttons: [['Quậy tiếp', () => pause(false)], ['Chơi lại từ đầu', () => { pause(false); game.reset(); }]] } : null);
   if (p) game.save(); else void goWide();
 }
 
@@ -80,14 +88,14 @@ initInput(canvas, () => game.started && !game.paused && !game.over, () => (map.b
 el.view.onclick = () => { if (game.started && !game.paused) game.setView(!game.fps, true); el.view.blur(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
-el.go.onclick = () => { startAudio(); el.title.hidden = true; el.hud.hidden = false; game.start(); void goWide(); sfx.bark(1, 0.8, 0.15); sfx.bark(1.05, 0.8, 0.42); };
+el.go.onclick = () => { startAudio(); el.title.hidden = true; el.hud.hidden = false; game.start(); if (together) { keep('doggy.ten', el.name.value); game.gang = pals = new Pals(game, here.id, cleanName(el.name.value)); } void goWide(); sfx.bark(1, 0.8, 0.15); sfx.bark(1.05, 0.8, 0.42); };
 
 let last = 0, slow = 0, frames = 0, auto = true;
 function frame(now: number) {
   if (auto) requestAnimationFrame(frame);
   const real = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, real); last = now;
   if (innerWidth !== W || innerHeight !== H) resize(); // some phones report the old size in the resize event
-  turnHint(); if (!game.paused) { readInput(); game.step(dt); }
+  pals?.tick(real); turnHint(); if (!game.paused) { readInput(); game.step(dt); }
   renderer.render(game.scene, camera); if (game.started) map.draw(game); tickFloats(game.paused ? 0 : dt, camera, W, H);
   // Drop resolution on phones that cannot keep up.
   if (game.started && !game.paused && ++frames > 40) { slow = slow * 0.97 + (real > 1 / 34 ? 1 : 0) * 0.03; if (slow > 0.6 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.78); slow = 0; frames = 0; resize(); } }
@@ -99,6 +107,6 @@ requestAnimationFrame(frame);
 (window as unknown as Record<string, unknown>).__doggy = {
   game, input, fakeStick, banner, clearFloats,
   map, manual() { auto = false; },
-  run(sec: number, each?: () => void) { for (let t = 0; t < sec; t += 1 / 30) { each?.(); turnHint(); if (!game.paused) { readInput(); game.step(1 / 30); } tickFloats(1 / 30, camera, W, H); } },
+  run(sec: number, each?: () => void) { for (let t = 0; t < sec; t += 1 / 30) { each?.(); pals?.tick(1 / 30); turnHint(); if (!game.paused) { readInput(); game.step(1 / 30); } tickFloats(1 / 30, camera, W, H); } },
   draw() { renderer.render(game.scene, camera); if (game.started) { map.draw(game); map.draw(game); } return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
 };

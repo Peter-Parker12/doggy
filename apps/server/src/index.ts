@@ -6,6 +6,7 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { Encoder } from '@colyseus/schema';
 import { PROTOCOL_VERSION } from '@dog/shared';
 import { RegionRoom } from './RegionRoom';
+import { VillageRoom } from './VillageRoom';
 import { createStaticHandler } from './static';
 
 // ~300 people, cars and dogs: the full state is bigger than the 8 KB default buffer.
@@ -29,6 +30,7 @@ const httpServer = http.createServer((req, res) => {
 
 const gameServer = new Server({ transport: new WebSocketTransport({ server: httpServer }) });
 gameServer.define('region', RegionRoom);
+gameServer.define('village', VillageRoom).filterBy(['map']);
 
 gameServer.listen(port, '0.0.0.0').then(() => {
   console.log(`doggy listening on :${port}`);

@@ -4,10 +4,11 @@ Game web 3D hài, người chơi nhập vai một chú chó Việt đi từ xóm
 
 Kế hoạch đầy đủ đã duyệt ngày 24/12/2026: https://claude.ai/artifact/GBQhQNtGpvq2ECj1z577DB (riêng tư, cần tài khoản của Paul).
 Bản chơi thử đang chạy: https://claude.ai/artifact/KV8XbXBvwCaov3cJyxg1Bp
+Bản thử chơi chung (riêng tư, có quyền `room`): https://claude.ai/artifact/S5LUkAUUDv7FKHhqAjJrTu
 
 ## Đang ở đâu
 
-Giai đoạn 2 đã làm xong phần code (ngày 25/12/2026), **chờ Paul cho người lạ chơi thử hết map trên điện thoại thật**. Cùng ngày Paul bảo làm luôn map Sài Gòn: đã có map 2 chơi một mình trong `apps/village` (nhánh `claude/project-thread-9b3qzu`), phần chơi chung nhiều người chưa làm. Ngày 26/12/2026 theo lời Paul, bốn map còn lại cũng đã làm xong phần code (nhánh `claude/project-thread-lnavym`): cả sáu map chơi một mình được từ đầu tới cảnh cứu Vện. **Chưa map nào có người chơi thử trên điện thoại thật.** Nên nhờ người địa phương đọc lời thoại map 5 và 6.
+Giai đoạn 2 đã làm xong phần code (ngày 25/12/2026), **chờ Paul cho người lạ chơi thử hết map trên điện thoại thật**. Cùng ngày Paul bảo làm luôn map Sài Gòn: đã có map 2 chơi một mình trong `apps/village` (nhánh `claude/project-thread-9b3qzu`), phần chơi chung làm ngày 26/12 (nhánh `claude/project-thread-ca8ky8`, xem `net.ts` và `pals.ts`), mẫu tham khảo của Paul là https://birdculturegame.com/ (một map rộng, tối đa 24 người, không chat). Ngày 26/12/2026 theo lời Paul, bốn map còn lại cũng đã làm xong phần code (nhánh `claude/project-thread-lnavym`): cả sáu map chơi một mình được từ đầu tới cảnh cứu Vện. **Chưa map nào có người chơi thử trên điện thoại thật.** Nên nhờ người địa phương đọc lời thoại map 5 và 6.
 
 | Giai đoạn | Nội dung | Cổng duyệt |
 |---|---|---|
@@ -47,6 +48,7 @@ Sau mỗi thay đổi: typecheck, build, playtest, rồi **mở ảnh ra xem**. 
 - `tour.ts`: `abstract class Tour extends Game`, khung chung của map 3 tới 6 (chào chó dẫn đường, ngửi, hú, đi theo Mực, bạn bè xông vào trùm, cảnh kết). Trường của lớp con cũng phải `declare` và gán trong `cast()`. `kit.ts`: đồ dựng cảnh dùng chung (địa hình, biển, nhà, thuyền, biển hiệu).
 - `langchai.ts` (ngửi mùi, sóng, mèo), `phuquoc.ts` (bơi, đào, lặn), `taynguyen.ts` (hú, dẫn bầy, trùm heo rừng), `dongvan.ts` (leo đá, chịu rét, vách đứng chặn đường, trùm trộm chó, cứu Vện). Bài chơi thử của bốn map này ở `playtest/maps.mjs`.
 - Mỗi lần tải trang chỉ dựng một map (`savedMap`, `goTo`, khoá `doggy.map`).
+- `net.ts`, `pals.ts`: chơi chung. Chỉ gửi trạng thái chó của mình (`myState`) và vài việc nó vừa làm (`tell`: sủa, liếm, cắn, chiếm cột); mọi thứ nhận về là dữ liệu lạ, phải kẹp số và cắt chữ trong `Pal.hear`. Chó người khác nằm trong `dogs`, nhận ra bằng `id` khác rỗng. `pals.ts` import `game.ts`, nên `game.ts` chỉ được `import type` từ nó. Server: `apps/server/src/VillageRoom.ts`. Thử bằng `playtest:together`.
 - `ui.ts`, `input.ts`, `minimap.ts`, `audio.ts` (âm thanh tổng hợp, không có file), `style.css`.
 
 ## Quy tắc đã chốt với Paul
