@@ -17,7 +17,8 @@ const TEX_SCALE: Record<Tex, number> = { plain: 1, stone: 2, tile: 1.6, brick: 1
 export class Batch {
   private bufs = new Map<string, Buf>();
   private base = new THREE.Matrix4();
-  constructor(private chunk = 0) {}
+  /** `far`: how many chunks each way from the middle; whatever lies further out shares the outer ones. */
+  constructor(private chunk = 0, private far = 2) {}
 
   /** Following calls are placed relative to this spot. */
   at(x: number, y: number, z: number, ry = 0) {
@@ -27,7 +28,7 @@ export class Batch {
   origin() { this.base.identity(); return this; }
 
   private buf(x: number, z: number, tex: Tex): Buf {
-    const q = (v: number) => Math.max(-2, Math.min(1, Math.floor(v / this.chunk))), k = this.chunk ? `${q(x)},${q(z)}|${tex}` : `0|${tex}`; // the empty outskirts share the outer chunks
+    const q = (v: number) => Math.max(-this.far, Math.min(this.far - 1, Math.floor(v / this.chunk))), k = this.chunk ? `${q(x)},${q(z)}|${tex}` : `0|${tex}`;
     let b = this.bufs.get(k);
     if (!b) this.bufs.set(k, (b = { p: [], n: [], c: [], u: [] }));
     return b;

@@ -140,7 +140,7 @@ export class Game {
     inst('ran', g((b) => { b.ball(0, 0.08, 0, 0.1, 0.085, 0.1, '#cf8226'); }), 6);
     const ring = new THREE.RingGeometry(0.34, 0.44, 22); ring.rotateX(-Math.PI / 2); inst('ring', ring, 34, new THREE.MeshBasicMaterial({ color: '#ffe14d', transparent: true, opacity: 0.85, depthWrite: false }));
     const disc = new THREE.CircleGeometry(1, 16); disc.rotateX(-Math.PI / 2);
-    inst('blob', disc, 60, new THREE.MeshBasicMaterial({ color: '#1a0e08', transparent: true, opacity: 0.32, depthWrite: false })).renderOrder = 1;
+    inst('blob', disc, 90, new THREE.MeshBasicMaterial({ color: '#1a0e08', transparent: true, opacity: 0.32, depthWrite: false })).renderOrder = 1;
     inst('puddle', disc, marks.length + 8, new THREE.MeshBasicMaterial({ color: '#f5d21f', transparent: true, opacity: 0.72, depthWrite: false })).renderOrder = 1;
     inst('flag', g((b) => { b.bar([0, 0, 0], [0, 0.85, 0], 0.02, '#4a2a1c', 4).quad(V(0.02, 0.85, 0), V(0.02, 0.5, 0), V(0.46, 0.6, 0), V(0.46, 0.76, 0), '#ffffff'); b.ball(0.2, 0.665, 0, 0.055, 0.045, 0.02, '#2a1510', { det: 0 }); for (let i = -1; i <= 1; i++) b.ball(0.2 + i * 0.055, 0.735 - Math.abs(i) * 0.012, 0, 0.02, 0.025, 0.018, '#2a1510', { det: 0 }); }), marks.length);
     inst('poop', g((b) => { b.cyl(0, 0, 0, 0.13, 0.1, 0.07, 9, '#6b3f1f').cyl(0.01, 0.06, 0, 0.1, 0.065, 0.06, 9, '#7a4a26').cyl(0, 0.11, 0.01, 0.065, 0.01, 0.09, 8, '#895630'); }), 24);
@@ -339,7 +339,7 @@ export class Game {
   mapData() {
     const d = this.dog, near = (p: P2) => dist(p, d) < 40;
     return { x: d.x, z: d.z, yaw: d.yaw, cam: this.camYaw, goal: this.goal, flags: marks.filter((m) => m.mine), food: this.foods.filter((f) => f.back <= 0 && near(f)), bikes: this.bikes.filter((b) => b.mesh.visible && b.z < 58),
-      men: [...this.men, ...this.guests].filter((m) => !m.hidden).map((m) => ({ x: m.x, z: m.z, angry: m.chase > 0, friend: m.friend })), dogs: this.dogs.filter((o) => o !== d && !o.hidden).map((o) => ({ x: o.x, z: o.z, color: o.id ? (o as Pal).color : o === this.ven ? '#3f8fd0' : o === this.vang ? '#f0b02c' : o === this.bong ? '#ff8fc0' : o === this.goose ? '#ff7a1a' : '#b9b3aa' })) };
+      men: [...this.men, ...this.guests].filter((m) => !m.hidden).map((m) => ({ x: m.x, z: m.z, angry: m.chase > 0, friend: m.friend })), dogs: this.dogs.filter((o) => o !== d && !o.hidden).map((o) => ({ x: o.x, z: o.z, color: o.id ? (o as Pal).color : o === this.ven ? '#3f8fd0' : o === this.vang ? '#f0b02c' : o === this.bong ? '#ff8fc0' : o === this.goose ? '#ff7a1a' : '#b9b3aa', pal: !!o.id })) };
   }
   protected clearPress() { const p = input.press; p.act = p.bark = p.pee = p.poop = p.lick = p.jump = p.dash = false; }
   protected titleCam(dt: number) {
@@ -586,7 +586,7 @@ export class Game {
       const to = m.path[0] ?? m.home; if (m.wait > 0) { m.go('idle'); return; } m.go('walk'); if (this.walk(m, to, 1.7, dt)) { if (m.path.length) m.path.shift(); else m.back = false; }
       if (m.stuck > 1.5) { m.stuck = 0; if (m.path.length) m.path = []; else if (dd > 12) { m.x = m.home.x; m.z = m.home.z; m.y = groundY(m.x, m.z) + 1; m.back = false; } else m.wait = 2; } return;
     }
-    if (dd < 5 && Math.random() < dt * 0.13 && this.started) say(m, pick(m.d.lines ?? ['...']));
+    if (dd < 5 && Math.random() < dt * 0.13 && this.started && m.rig.group.visible) say(m, pick(m.d.lines ?? ['...']));
     if (m.d.rest === 'sit') { m.go('sit'); return; }
     if (!m.d.route || m.wait > 0) { m.go(m.d.rest); if (!m.d.route) m.yaw += wrap((dd < 4 ? Math.atan2(d.x - m.x, d.z - m.z) : m.d.yaw ?? 0) - m.yaw) * ease(4, dt); return; }
     // Curiosity: walkers drift towards a fresh "mine" on their way.
@@ -889,10 +889,12 @@ export class Game {
   }
   protected M = new THREE.Matrix4(); protected Q = new THREE.Quaternion(); protected E = new THREE.Euler(); protected ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
   protected put(k: string, i: number, x: number, y: number, z: number, ry = 0, s = 1, sy = s, rx = 0) { this.M.compose(V(x, y, z), this.Q.setFromEuler(this.E.set(rx, ry, 0)), V(s, sy, s)); this.inst[k].setMatrixAt(i, this.M); }
+  /** A crowded map hides who is far away here, before the shadows under everybody are laid out. */
+  protected thin() { /* everybody is drawn */ }
   protected syncAll(dt: number) {
     for (const d of this.dogs) d.sync(dt); for (const d of this.pups) d.sync(dt); for (const m of [...this.men, ...this.guests]) { m.rig.group.visible = !m.hidden && !this.cut; if (m.hidden) continue; poseMan(m.rig, m, dt); m.rig.group.position.set(m.x, m.y, m.z); m.rig.group.rotation.y = m.yaw; }
     const c: Record<string, number> = {}; let ring = 0; for (const f of this.foods) { const i = (c[f.kind] = (c[f.kind] ?? -1) + 1); if (f.back > 0) { this.inst[f.kind].setMatrixAt(i, this.ZERO); continue; } this.put(f.kind, i, f.x, f.y, f.z, f.x * 3); if (dist(f, this.dog) < 16) this.put('ring', ring++, f.x, this.low(f) ? (land.y ? groundY(f.x, f.z) : 0) + 0.04 : f.y + 0.01, f.z, 0, (f.steal ? 0.55 : 1) * (1 + Math.sin(this.time * 5) * 0.12)); } this.inst.ring.count = ring; for (const k of new Set(['bowl', 'bone', 'banhmi', 'gio', 'ga', 'ran', ...Object.keys(c)])) this.inst[k].count = (c[k] ?? -1) + 1;
-    let k = 0; for (const d of [...this.dogs, ...this.pups]) { const g = d === this.dog || d.id ? standY(d.x, d.z, d.y) : land.y ? groundY(d.x, d.z) : 0; if (!d.hidden && (d.y > -0.1 || land.floor(d.x, d.z) > 0) && (d === this.dog || d.id || d.y - g < 0.5) && g > -0.1) this.put('blob', k++, d.x, g + 0.045, d.z, d.yaw, 0.36 * Math.min(1, d.rig.group.scale.x) / (1 + (d.y - g) * 0.35)); } for (const m of [...this.men, ...this.guests]) if (!m.hidden) this.put('blob', k++, m.x, m.y + 0.045, m.z, 0, 0.38); for (const b of this.bikes) if (b.mesh.visible) this.put('blob', k++, b.x, 0.045, b.z, 0, 0.6); if (this.thief.visible) this.put('blob', k++, this.thief.position.x, 0.045, this.thief.position.z, 0, 0.7); this.inst.blob.count = k;
+    this.thin(); let k = 0; for (const d of [...this.dogs, ...this.pups]) { const g = d === this.dog || d.id ? standY(d.x, d.z, d.y) : land.y ? groundY(d.x, d.z) : 0; if (!d.hidden && (d === this.dog || d.rig.group.visible) && (d.y > -0.1 || land.floor(d.x, d.z) > 0) && (d === this.dog || d.id || d.y - g < 0.5) && g > -0.1) this.put('blob', k++, d.x, g + 0.045, d.z, d.yaw, 0.36 * Math.min(1, d.rig.group.scale.x) / (1 + (d.y - g) * 0.35)); } for (const m of [...this.men, ...this.guests]) if (!m.hidden && m.rig.group.visible) this.put('blob', k++, m.x, m.y + 0.045, m.z, 0, 0.38); for (const b of this.bikes) if (b.mesh.visible) this.put('blob', k++, b.x, 0.045, b.z, 0, 0.6); if (this.thief.visible) this.put('blob', k++, this.thief.position.x, 0.045, this.thief.position.z, 0, 0.7); this.inst.blob.count = k;
     let q = 0, w = 0; const pals = this.gang ? [...this.gang.all.values()] : []; marks.forEach((m, i) => { const o = m.mine ? this.mineC : pals.find((p) => p.flags.has(i))?.flagC; if (!o) return; const a = Math.atan2(-m.x * 0.3 + 1, 1), r = m.r * 0.8, y = land.y ? groundY(m.x + Math.sin(a) * r, m.z + Math.cos(a) * r) : 0; if (m.mine) this.put('puddle', w++, m.x + Math.sin(a) * r, y + 0.05, m.z + Math.cos(a) * r, 0, 0.5); this.put('flag', q, m.x + Math.sin(a) * (r + 0.1), y, m.z + Math.cos(a) * (r + 0.1), Math.sin(this.time * 1.5 + m.x) * 0.5, 1.15); this.inst.flag.setColorAt(q++, o); }); this.inst.puddle.count = w; this.inst.flag.count = q; if (this.inst.flag.instanceColor) this.inst.flag.instanceColor.needsUpdate = true;
     this.poops.forEach((p, i) => { const s = Math.min(1, p.t * 6); this.put('poop', i, p.x, p.y + 0.03, p.z, p.x * 5, s * 1.25); }); this.inst.poop.count = this.poops.length;
     let h = 0, u = 0; for (const n of this.hens) if (n.duck) this.put('duck', u++, n.x, n.y, n.z, n.yaw); else { const bob = n.v > 0.1 ? Math.abs(Math.sin(this.time * 12 + n.home.x)) * 0.03 : 0; this.put('hen', h++, n.x, n.y + bob, n.z, n.yaw, 1.15, 1.15, n.v < 0.1 && Math.sin(this.time * 3 + n.home.x) > 0.4 ? 0.7 : 0); } this.inst.hen.count = h; this.inst.duck.count = u;

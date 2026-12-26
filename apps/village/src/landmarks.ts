@@ -67,14 +67,44 @@ export function buuDien(b: Batch, glow: Batch, x: number, z: number, ry: number)
 
 /** The two towers everybody knows, plus nameless neighbours. Drawn without fog, or they would be grey ghosts. */
 export function skyline(scene: THREE.Scene, spots: { bitexco: [number, number]; lm81: [number, number] }) {
-  const b = new Batch(), glow = new Batch(), glass = ['#82aac4', '#8db4cb'];
-  // Bitexco: a lotus bud leaning to one side, with the round helipad sticking out near the top
-  const [bx, bz] = spots.bitexco, P: [number, number, number][] = [[0, 4.7, 0], [7, 5.3, 0], [15, 5.7, 0.1], [23, 5.6, 0.3], [30, 5, 0.6], [36, 4, 1], [41, 2.9, 1.4], [45, 1.7, 1.8], [48.5, 0.4, 2.2]];
-  for (let i = 0; i < P.length - 1; i++) for (let k = 0; k < 3; k++) { const m = (t: number, j: 0 | 1 | 2) => P[i][j] + (P[i + 1][j] - P[i][j]) * t, y0 = m(k / 3, 0), y1 = m((k + 1) / 3, 0); b.geo(new THREE.CylinderGeometry(m((k + 1) / 3, 1), m(k / 3, 1), y1 - y0, 16), glass[(i * 3 + k) % 2], new THREE.Matrix4().compose(V(bx + m(k / 3, 2), (y0 + y1) / 2, bz), new THREE.Quaternion(), V(1, 1, 0.7))); if ((i + k) % 2) glow.geo(new THREE.CylinderGeometry(m(k / 3, 1) * 1.01, m(k / 3, 1) * 1.01, 0.35, 16), i > 5 ? '#ffd98a' : '#9fd4ff', new THREE.Matrix4().compose(V(bx + m(k / 3, 2), y0 + 0.4, bz), new THREE.Quaternion(), V(1, 1, 0.7))); }
-  b.cyl(bx - 5.4, 34.2, bz, 1.4, 3.3, 0.9, 18, '#dfe7ea').cyl(bx - 5.4, 35.1, bz, 3.3, 3.3, 0.18, 18, '#f4f7f7'); glow.cyl(bx - 5.4, 34.9, bz, 3.4, 3.4, 0.3, 18, '#ff8a6a');
-  // Landmark 81: a bundle of square tubes, tallest in the middle
-  const [lx, lz] = spots.lm81, w = 2.5, T = [[26, 38, 44, 36, 24], [40, 56, 64, 54, 38], [46, 66, 80, 68, 48], [36, 52, 62, 58, 42], [22, 34, 42, 40, 28]];
-  T.forEach((r, j) => r.forEach((h, i) => { const x = lx + (i - 2) * w, z = lz + (j - 2) * w; b.box(x, 0, z, w - 0.12, h, w - 0.12, (i + j) % 2 ? '#8fb2c8' : '#a9c6d6').box(x, h, z, w * 0.7, 0.8, w * 0.7, '#dfe9ee'); for (const q of [-0.8, 0, 0.8]) b.box(x + q, 4, z + w / 2, 0.16, h - 4, 0.12, '#dcebf2'); if ((i + j) % 2 === 0) glow.box(x, 6, z + w / 2 + 0.05, 0.4, h - 7, 0.1, '#bfe4ff'); glow.box(x, h - 0.9, z, w, 0.6, w + 0.2, '#fff0c0'); })); b.bar([lx, 80, lz], [lx, 88, lz], 0.4, '#dfe9ee', 6, 0.08);
+  const b = new Batch(), glow = new Batch(); bitexco(b, glow, ...spots.bitexco); landmark81(b, glow, ...spots.lm81);
   for (const [x, z, h, q] of [[-46, 122, 26, 11], [-12, 126, 30, 10], [44, 120, 24, 12], [62, 112, 34, 11], [-70, 108, 32, 12], [-34, -96, 34, 11], [30, -100, 38, 10], [58, -92, 28, 13], [-64, -88, 26, 13]]) { b.box(x, 0, z, q, h, q, '#b3c5d1').box(x, h, z, q * 0.6, h * 0.12, q * 0.6, '#a5b9c7'); for (let y = 4; y < h - 2; y += 4) glow.box(x, y, z, q + 0.1, 0.5, q + 0.1, '#ffdf9a'); }
   const day = new THREE.Mesh(b.single(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: false })), night = new THREE.Mesh(glow.single(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); scene.add(day, night); return night;
+}
+
+/** A lotus bud leaning to one side, with the round helipad sticking out near the top. */
+export function bitexco(b: Batch, glow: Batch, bx: number, bz: number) {
+  const glass = ['#82aac4', '#8db4cb'], P: [number, number, number][] = [[0, 4.7, 0], [7, 5.3, 0], [15, 5.7, 0.1], [23, 5.6, 0.3], [30, 5, 0.6], [36, 4, 1], [41, 2.9, 1.4], [45, 1.7, 1.8], [48.5, 0.4, 2.2]];
+  for (let i = 0; i < P.length - 1; i++) for (let k = 0; k < 3; k++) { const m = (t: number, j: 0 | 1 | 2) => P[i][j] + (P[i + 1][j] - P[i][j]) * t, y0 = m(k / 3, 0), y1 = m((k + 1) / 3, 0); b.geo(new THREE.CylinderGeometry(m((k + 1) / 3, 1), m(k / 3, 1), y1 - y0, 16), glass[(i * 3 + k) % 2], new THREE.Matrix4().compose(V(bx + m(k / 3, 2), (y0 + y1) / 2, bz), new THREE.Quaternion(), V(1, 1, 0.7))); if ((i + k) % 2) glow.geo(new THREE.CylinderGeometry(m(k / 3, 1) * 1.01, m(k / 3, 1) * 1.01, 0.35, 16), i > 5 ? '#ffd98a' : '#9fd4ff', new THREE.Matrix4().compose(V(bx + m(k / 3, 2), y0 + 0.4, bz), new THREE.Quaternion(), V(1, 1, 0.7))); }
+  b.cyl(bx - 5.4, 34.2, bz, 1.4, 3.3, 0.9, 18, '#dfe7ea').cyl(bx - 5.4, 35.1, bz, 3.3, 3.3, 0.18, 18, '#f4f7f7'); glow.cyl(bx - 5.4, 34.9, bz, 3.4, 3.4, 0.3, 18, '#ff8a6a');
+}
+/** A bundle of square tubes, tallest in the middle. */
+export function landmark81(b: Batch, glow: Batch, lx: number, lz: number) {
+  const w = 2.5, T = [[26, 38, 44, 36, 24], [40, 56, 64, 54, 38], [46, 66, 80, 68, 48], [36, 52, 62, 58, 42], [22, 34, 42, 40, 28]];
+  T.forEach((r, j) => r.forEach((h, i) => { const x = lx + (i - 2) * w, z = lz + (j - 2) * w; b.box(x, 0, z, w - 0.12, h, w - 0.12, (i + j) % 2 ? '#8fb2c8' : '#a9c6d6').box(x, h, z, w * 0.7, 0.8, w * 0.7, '#dfe9ee'); for (const q of [-0.8, 0, 0.8]) b.box(x + q, 4, z + w / 2, 0.16, h - 4, 0.12, '#dcebf2'); if ((i + j) % 2 === 0) glow.box(x, 6, z + w / 2 + 0.05, 0.4, h - 7, 0.1, '#bfe4ff'); glow.box(x, h - 0.9, z, w, 0.6, w + 0.2, '#fff0c0'); })); b.bar([lx, 80, lz], [lx, 88, lz], 0.4, '#dfe9ee', 6, 0.08);
+}
+
+/** The town hall at the head of Nguyễn Huệ: cream and white, a belfry in the middle, a pavilion at each end. Front 38 m wide. */
+export function cityHall(b: Batch, glow: Batch, x: number, z: number, ry: number) {
+  const wall = '#f0d79a', trim = '#fffaea', roof = '#b9553c', dark = '#5a4a40', slate = '#7f8d96'; b.at(x, 0, z, ry); glow.at(x, 0, z, ry);
+  b.box(0, 0, -7, 36, 8.4, 13, wall, { tex: 'stone' }).box(0, 8.4, -7, 36.8, 0.4, 13.8, trim).box(0, 4.1, -0.4, 36.4, 0.24, 0.5, trim).box(0, 0, -0.4, 36.4, 0.8, 0.4, '#cbbd9d');
+  b.quad(V(-18, 8.8, -0.6), V(18, 8.8, -0.6), V(16, 11.2, -5), V(-16, 11.2, -5), roof, { tex: 'tile' }).quad(V(18, 8.8, -13.4), V(-18, 8.8, -13.4), V(-16, 11.2, -9), V(16, 11.2, -9), roof, { tex: 'tile' }).quad(V(-16, 11.2, -5), V(16, 11.2, -5), V(16, 11.2, -9), V(-16, 11.2, -9), roof);
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const X = s * (5.4 + i * 2.5); arch(b, X, 0.8, -0.5, 1.7, 2.9, trim); arch(b, X, 0.8, -0.44, 1.25, 2.6, dark); arch(b, X, 4.7, -0.5, 1.6, 3.1, trim); arch(b, X, 4.75, -0.44, 1.15, 2.75, '#6f8a92'); glow.box(X, 5, -0.36, 0.9, 1.7, 0.03, '#ffd98a'); b.box(X + s * 1.25, 0.8, -0.42, 0.34, 7.6, 0.2, trim); }
+  for (const s of [-1, 1]) { // corner pavilions
+    const X = s * 16.2; b.box(X, 0, -2.2, 4.4, 10.2, 4.4, wall, { tex: 'stone' }).box(X, 10.2, -2.2, 5, 0.36, 5, trim); arch(b, X, 0.8, 0.04, 2, 3, trim); arch(b, X, 0.8, 0.1, 1.5, 2.7, dark); arch(b, X, 4.9, 0.04, 2, 3.9, trim); arch(b, X, 4.95, 0.1, 1.5, 3.5, '#6f8a92'); for (const q of [-1, 1]) b.box(X + q * 1.95, 0, 0.06, 0.4, 10.2, 0.2, trim); pyramid(b, X, 10.56, -2.2, 2.3, 3.4, slate);
+  }
+  b.box(0, 0, -2, 7.8, 10.6, 4.4, wall, { tex: 'stone' }).box(0, 10.6, -2, 8.5, 0.36, 5, trim).quad(V(-4, 10.96, 0.3), V(4, 10.96, 0.3), V(0, 13.2, 0.3), V(0, 13.2, 0.3), trim).box(0, 10.96, -1.8, 7.2, 1.2, 3.6, wall); for (const s of [-1, 1]) for (const q of [3.5, 1.35]) b.box(s * q, 0, 0.28, 0.46, 10.6, 0.24, trim);
+  for (const q of [-2.45, 0, 2.45]) { arch(b, q, 0, 0.24, 1.7, 3.6, trim); arch(b, q, 0, 0.3, 1.3, 3.3, dark); arch(b, q, 4.9, 0.24, 1.7, 4.4, trim); arch(b, q, 4.95, 0.3, 1.3, 4, '#6f8a92'); glow.box(q, 5.2, 0.38, 1, 2.6, 0.03, '#ffd98a'); }
+  b.box(0, 11.6, -3.2, 3.4, 5.2, 3.4, wall, { tex: 'stone' }).box(0, 16.8, -3.2, 4, 0.34, 4, trim); clock(b, glow, 0, 14.9, -1.48, 1, 0); clock(b, glow, 1.72, 14.9, -3.2, 1, 1); clock(b, glow, -1.72, 14.9, -3.2, 1, -1);
+  b.cyl(0, 17.14, -3.2, 1.3, 1.2, 1.7, 8, trim).cyl(0, 18.84, -3.2, 1.6, 0.5, 1.5, 8, roof).cyl(0, 20.3, -3.2, 0.3, 0.05, 2.2, 6, slate).box(0, 0, 0.9, 9, 0.16, 1.6, '#d8cbb4').origin(); glow.origin();
+}
+
+/** The Opera House: one huge arch between two short wings, a barrel roof behind. Front 17 m wide. The name board goes at y 8.1, 0.75 m in front. */
+export function opera(b: Batch, glow: Batch, x: number, z: number, ry: number) {
+  const wall = '#ecc9a8', trim = '#fff3df', roof = '#b0584a', dark = '#4c3a38', R = 4.6; b.at(x, 0, z, ry); glow.at(x, 0, z, ry);
+  b.box(0, 0, -11, 16.4, 7, 21, wall, { tex: 'stone' }).box(0, 7, -11, 17, 0.36, 21.6, trim).cyl(0, 7.36 - 10, -11, 5.6, 5.6, 20, 18, roof, { rx: H });
+  b.box(0, 0, -0.4, 10.6, 8.2, 1.6, wall, { tex: 'stone' }).cyl(0, 8.2 - 0.8, -0.4, 5.3, 5.3, 1.6, 24, wall, { rx: H }); arch(b, 0, 2.9, 0.42, R * 2, 10.2 - 0.4, trim); arch(b, 0, 2.9, 0.48, R * 2 - 1, 9.2, '#c98f7a'); arch(b, 0, 3.1, 0.54, R * 2 - 2.6, 7.6, dark); glow.box(0, 3.4, 0.6, 5, 3.4, 0.04, '#ffd08a');
+  for (const s of [-1, 1]) { b.cyl(s * 1.6, 2.9, 1, 0.34, 0.28, 4.4, 9, trim).box(s * 1.6, 7.3, 1, 0.8, 0.3, 0.8, trim); b.box(s * 6.9, 0, -0.1, 3, 7, 1.4, wall, { tex: 'stone' }); arch(b, s * 6.9, 0.7, 0.62, 1.5, 2.7, trim); arch(b, s * 6.9, 0.7, 0.68, 1.1, 2.4, dark); arch(b, s * 6.9, 4, 0.62, 1.5, 2.6, trim); arch(b, s * 6.9, 4.05, 0.68, 1.1, 2.3, '#6f8a92'); for (const q of [-1.3, 1.3]) b.box(s * 6.9 + q, 0, 0.64, 0.3, 7, 0.14, trim); b.ball(s * 5.9, 8.4, 0, 0.34, 0.8, 0.34, trim).ball(s * 5.9, 9.4, 0, 0.24, 0.26, 0.24, trim); }
+  for (let i = 0; i < 3; i++) { b.box((i - 1) * 2.7, 0, 0.5, 1.9, 2.7, 0.14, dark); glow.box((i - 1) * 2.7, 0.3, 0.6, 1.5, 2.1, 0.03, '#ffe2a0'); } b.box(0, 2.7, 1, 10, 0.24, 1.7, trim); for (let i = 0; i < 3; i++) b.box(0, i * 0.12, 2.6 - i * 0.5, 11 - i * 0.6, 0.12, 2.4, '#d8cbb4');
+  b.origin(); glow.origin();
 }

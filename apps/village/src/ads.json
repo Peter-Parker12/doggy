@@ -35,5 +35,11 @@
     {"id": "dv_deo", "brand": "THÚ Y BÁC SĨ MÈO", "line": "Đèo cao mấy cũng tới", "bg": "#2f7d4f", "fg": "#fff6d8"},
     {"id": "dv_ban", "brand": "XƯƠNG VIP", "line": "Gặm cho ấm bụng", "bg": "#c8321f", "fg": "#ffe9b0"},
     {"id": "dv_mom", "brand": "SPA BỐN CHÂN", "line": "Tắm nước nóng, khỏi run", "bg": "#1f5f8b", "fg": "#ffffff"}
+  ],
+  "quanmot": [
+    {"id": "q1_pho_di_bo", "brand": "XƯƠNG VIP", "line": "Gặm giữa trung tâm", "bg": "#c8321f", "fg": "#ffe9b0"},
+    {"id": "q1_le_loi", "brand": "SPA BỐN CHÂN", "line": "Thơm từ Lê Lợi ra bến sông", "bg": "#1f5f8b", "fg": "#ffffff"},
+    {"id": "q1_cho", "brand": "PET SHOP GÂU GÂU", "line": "Vòng cổ sang, giá bình dân", "bg": "#f2b92c", "fg": "#4a1a10"},
+    {"id": "q1_ben_song", "brand": "THÚ Y BÁC SĨ MÈO", "line": "Té sông cũng khám", "bg": "#2f7d4f", "fg": "#fff6d8"}
   ]
 }

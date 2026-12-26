@@ -1,4 +1,4 @@
-// Maps 3 to 6. Each: a walk with pictures, every mission played through, the boss in both views, the ending, a random player, the heaviest view, the buttons.
+// Maps 3 to 7. Each: a walk with pictures, every mission played through, the boss in both views, the ending, a random player, the heaviest view, the buttons.
 const H = Math.PI / 2;
 export default async function maps({ open, shot, check, badButtons, fight }) {
   const want = (m) => !process.env.ONLY || process.env.ONLY === m, base = { score: 2000, oai: 32, belly: 60, bladder: 90, ammo: 2, n: { eat: 2 } };
@@ -96,5 +96,21 @@ export default async function maps({ open, shot, check, badButtons, fight }) {
     p = await open({ map: 'dongvan', w: 844, h: 390, save: save('trum') }); r = await p.evaluate(() => { const D = __doggy, G = D.game, g = G.goose; D.tp(g.x, g.z + 3.4); D.run(0.4); G.foe.st = 'daze'; G.foe.t = 3; D.tp(g.x, g.z + 3.4); D.run(0.1); const hp = G.foe.hp, lab = document.querySelector('#act small').textContent; D.press('act'); D.run(1.2); G.camYaw = Math.PI; return { hp, lab, now: G.foe?.hp, up: g.rig.group.position.y - g.y }; }); await shot(p, 'dongvan-charge'); check('friends pile onto the thief chief', Math.abs(r.up) < 0.01 && r.lab === 'Hú' && r.hp - (r.now ?? 0) >= 3, r); await p.context().close();
     await boss('dongvan', save, 'trum', 'cuu', [0, -38.6], 'Khoằm'); await ending('dongvan', save, 'cuu', 20, [-6.4, -43]);
     await common('dongvan', save, [[-2, 11.6], [0, 30], [-12, -7], [2, -5], [2, -34], [14, 14], [-26, 12], [8, -30], [-10, -36], [12, 34]], [-60, 62, -60, 62], -16);
+  }
+
+  if (want('quanmot')) { // Map 7, the wide one for playing together
+    const save = saver(['tham', 'bua', 'xe', 'co', 'ki', 'seo', 'tudo']); let p = await open({ map: 'quanmot', w: 844, h: 390 }), r; await shot(p, 'quanmot-00-start');
+    for (const [n, x, z, yaw] of [['hall', -1, 2, Math.PI], ['walk', 2, 40, 0], ['church', 48, -118, Math.PI], ['post', 66, -166, H], ['park', -62, -150, Math.PI], ['market', -158, 46, Math.PI], ['opera', 44, 6, H], ['bitexco', 0, 120, -1.1], ['river', 10, 226, 0.2], ['pier', 14, 236, 1.2], ['corner', -78, 38, 2.6], ['alley', 80, 60, 0]]) await look(p, 'quanmot-' + n, x, z, yaw); await p.click('#map'); await shot(p, 'quanmot-map'); await p.click('#map');
+    if (await lookOnly(p)) return;
+    p = await open({ map: 'quanmot', w: 844, h: 390 });
+    r = await p.evaluate(() => { const D = __doggy, G = D.game; for (const [x, z] of [[0, 62], [59, 6], [48, -150], [78, -166], [-158, 28.6], [0, 240]]) { D.tp(x + 2.5, z); D.go(x, z, 3, 0.6); } const see = G.n.see; D.run(4); return { see, mid: G.mid }; }); check('six sights are visited', r.see === 63 && r.mid === 'bua', r);
+    r = await p.evaluate(() => { const D = __doggy, G = D.game; for (let i = 0; i < 12 && G.mid === 'bua'; i++) { const f = G.foods.filter((f) => f.back <= 0 && !f.steal && f.kind !== 'ran')[0]; D.tp(f.x + 1, f.z); D.go(f.x, f.z, 2, 0.3); D.press('act'); D.run(2.5); } D.run(3); return { eat: G.n.eat, mid: G.mid }; }); check('four snacks are eaten', r.mid === 'xe', r);
+    r = await p.evaluate(() => { const D = __doggy, G = D.game; let t = 0, hit = 0; const o = G.hurt.bind(G); G.hurt = (...a) => { hit++; return o(...a); }; for (; t < 240 && G.mid === 'xe'; t += 6) { D.tp(-62, 33 + ((t / 6) % 2) * 18); D.dir((t / 6) % 2 ? Math.PI : 0, 0.1); G.camYaw = (t / 6) % 2 ? Math.PI : 0; D.fakeStick(0, 0.35); D.run(5); } D.fakeStick(0, 0); D.run(3); return { t, hit, n: G.n.dodge, mid: G.mid }; }); check('bikes go around a dog who crosses slowly', r.mid === 'co' && r.hit === 0, r);
+    r = await p.evaluate(() => { const D = __doggy, G = D.game; let n = 0; for (; n < 40 && G.mid === 'co'; n++) { const m = G.missions.find((q) => q.id === 'co').at(); D.tp(m.x + m.r + 0.3, m.z); G.bladder = 90; D.run(0.2); D.press('pee'); D.run(1.6); } D.run(3); return { n, mid: G.mid }; }); check('eight flags', r.mid === 'ki' && r.n < 14, r); await p.context().close();
+    p = await open({ map: 'quanmot', w: 844, h: 390, save: save('ki') }); await p.evaluate(fight); r = await p.evaluate(() => { const D = __doggy, G = D.game; let q; for (let i = 0; i < 5 && !G.n.win; i++) { D.tp(G.vang.x + 1.2, G.vang.z + 1, 0); G.camYaw = Math.atan2(G.vang.x - G.dog.x, G.vang.z - G.dog.z); D.press('act'); D.run(1); q = D.duel(); } D.run(4); return { ...q, win: G.n.win, mid: G.mid }; }); check('Ki can be beaten', r.win === 1 && r.mid === 'seo', r); await p.context().close();
+    await boss('quanmot', save, 'seo', 'tudo', [2, 236.5], 'Sẹo');
+    // the street stays alive wherever he goes, and walking the whole town never gets him stuck in a wall
+    p = await open({ map: 'quanmot', w: 844, h: 390, save: save('tudo') }); r = await p.evaluate(() => { const D = __doggy, G = D.game, out = []; for (const [x, z] of [[-122, -100], [48, 140], [-42, -170], [100, 226]]) { D.tp(x, z); D.run(14); const near = (o) => Math.hypot(o.x - x, o.z - z) < 70; out.push([G.men.filter(near).length, G.bikes.filter((b) => b.mesh.visible && near(b)).length]); } return out; }); check('people and bikes turn up in every part of town', r.every(([m, b]) => m >= 5 && b >= 4), r); await p.context().close();
+    await common('quanmot', save, [[0, -14], [0, 8], [0, 42], [0, 108], [48, -28], [48, -128], [20, -165], [70, -166], [-62, -170], [-122, 42], [-158, 40], [-42, 42], [-82, 108], [48, 170], [112, 42], [0, 224], [24, 236], [-186, -210], [112, -210], [-120, -28]], [-195, 122, -224, 250]);
   }
 }

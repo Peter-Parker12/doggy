@@ -2,19 +2,18 @@ import type { Game } from './game';
 import { BOWL, FEAST, HAY, boxes, eaves, pond, rounds, yards } from './world';
 
 /** Round minimap (turns with the camera). Tap it for the whole village, north up, with place names. */
-const S = 6, X0 = -56, Z0 = -56, W = 112;
 const PLACES: [string, number, number][] = [['Nhà Mực', -14, 20], ['Nhà trưởng thôn', -16, -14], ['Nhà bà Lụa', 14, 20], ['Tạp hoá', 16, -13.6], ['Giếng', 9, -6], ['Đình', 0, -41], ['Cổng làng', 0, 35.5], ['Ao sen', pond.x, pond.z], ['Gốc đa', 11, 45]];
-export interface MapArt { places: [string, number, number][]; paint(box: (x0: number, z0: number, x1: number, z1: number, c: string) => void, dot: (x: number, z: number, r: number, c: string) => void): void }
+export interface MapArt { /** What the picture covers, where that is not the usual 112 by 130 m. */ area?: { x0: number; z0: number; w: number; h: number }; places: [string, number, number][]; paint(box: (x0: number, z0: number, x1: number, z1: number, c: string) => void, dot: (x: number, z: number, r: number, c: string) => void): void }
 const INK = '#2a1510';
 
 export class Minimap {
   big = false;
-  private base = document.createElement('canvas'); private g: CanvasRenderingContext2D; private tick = 0; private H: number;
-  constructor(private btn: HTMLElement, private cv: HTMLCanvasElement, private art: MapArt | null = null) { this.g = cv.getContext('2d')!; this.H = art ? 130 : 118; this.paintBase(); }
+  private base = document.createElement('canvas'); private g: CanvasRenderingContext2D; private tick = 0; private X0 = -56; private Z0 = -56; private W = 112; private H: number; private S = 6;
+  constructor(private btn: HTMLElement, private cv: HTMLCanvasElement, private art: MapArt | null = null) { this.g = cv.getContext('2d')!; this.H = art ? 130 : 118; if (art?.area) { const a = art.area; this.X0 = a.x0; this.Z0 = a.z0; this.W = a.w; this.H = a.h; this.S = 3; } this.paintBase(); }
 
   /** The village itself never changes: draw it once. */
   private paintBase() {
-    this.base.width = W * S; this.base.height = this.H * S; const g = this.base.getContext('2d')!; g.scale(S, S); g.translate(-X0, -Z0);
+    const { X0, Z0, W, S } = this; this.base.width = W * S; this.base.height = this.H * S; const g = this.base.getContext('2d')!; g.scale(S, S); g.translate(-X0, -Z0);
     const box = (x0: number, z0: number, x1: number, z1: number, c: string) => { g.fillStyle = c; g.fillRect(x0, z0, x1 - x0, z1 - z0); };
     const dot = (x: number, z: number, r: number, c: string) => { g.fillStyle = c; g.beginPath(); g.arc(x, z, r, 0, 7); g.fill(); };
     if (this.art) { box(X0, Z0, X0 + W, Z0 + this.H, '#8d8a84'); this.art.paint(box, dot); return; }
@@ -35,7 +34,7 @@ export class Minimap {
     if (!this.big && this.tick++ % 2) return; // half rate is plenty for the small one
     const css = this.cv.clientWidth, cssH = this.cv.clientHeight; if (!css) return; const q = Math.min(devicePixelRatio, 2), g = this.g;
     if (this.cv.width !== Math.round(css * q) || this.cv.height !== Math.round(cssH * q)) { this.cv.width = Math.round(css * q); this.cv.height = Math.round(cssH * q); }
-    const m = game.mapData(), big = this.big, k = big ? Math.min(css / W, cssH / this.H) : css / 2 / 25; // pixels per metre
+    const { X0, Z0, W } = this, m = game.mapData(), big = this.big, k = big ? Math.min(css / W, cssH / this.H) : css / 2 / 25; // pixels per metre
     const rot = big ? 0 : -Math.PI / 2 - Math.atan2(Math.cos(m.cam), Math.sin(m.cam)), cx = css / 2, cy = big ? cssH / 2 : css * 0.56, ox = big ? X0 + W / 2 : m.x, oz = big ? Z0 + this.H / 2 : m.z, c = Math.cos(rot), s = Math.sin(rot);
     const at = (x: number, z: number): [number, number] => { const dx = (x - ox) * k, dz = (z - oz) * k; return [cx + dx * c - dz * s, cy + dx * s + dz * c]; };
     g.setTransform(q, 0, 0, q, 0, 0); g.fillStyle = this.art ? '#8d8a84' : '#6f9b3c'; g.fillRect(0, 0, css, cssH);
@@ -46,13 +45,14 @@ export class Minimap {
     for (const f of m.flags) { const [a, b] = at(f.x, f.z); g.fillStyle = '#ffc72e'; g.strokeStyle = INK; g.lineWidth = 1.2; g.beginPath(); g.moveTo(a, b); g.lineTo(a, b - 8 * u); g.lineTo(a + 7 * u, b - 5.5 * u); g.lineTo(a, b - 3 * u); g.fill(); g.stroke(); }
     for (const b of m.bikes) dot(b.x, b.z, 3 * u, '#8b9299');
     for (const p of m.men) dot(p.x, p.z, (p.angry ? 4.6 : 3.2) * u, p.angry ? (Math.floor(performance.now() / 160) % 2 ? '#ff2d1a' : '#ffffff') : p.friend ? '#ff8fb0' : '#ffffff');
-    for (const d of m.dogs) dot(d.x, d.z, 3.6 * u, d.color);
+    const rim = (a: number, b: number): [number, number] => { const dx = a - css / 2, dy = b - css / 2, e = Math.hypot(dx, dy), R = css / 2 - 9; return big || e <= R ? [a, b] : [css / 2 + (dx / e) * R, css / 2 + (dy / e) * R]; };
+    for (const d of m.dogs) { if (!d.pal) { dot(d.x, d.z, 3.6 * u, d.color); continue; } const [a, b] = rim(...at(d.x, d.z)); g.beginPath(); g.arc(a, b, 4.4 * u, 0, 7); g.fillStyle = d.color; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); } // friends out of range stay on the rim: that is where to run
     if (big) {
       g.font = `800 ${Math.max(11, Math.min(14, css / 28))}px "Be Vietnam Pro", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
       for (const [t, x, z] of this.art?.places ?? PLACES) { const [a, b] = at(x, z); g.lineWidth = 4; g.strokeStyle = '#fff8e2'; g.strokeText(t, a, b); g.fillStyle = INK; g.fillText(t, a, b); }
     }
     if (m.goal) { // keep the goal on the rim when it is out of range
-      let [a, b] = at(m.goal.x, m.goal.z); if (!big) { const dx = a - css / 2, dy = b - css / 2, e = Math.hypot(dx, dy), R = css / 2 - 9; if (e > R) { a = css / 2 + (dx / e) * R; b = css / 2 + (dy / e) * R; } }
+      const [a, b] = rim(...at(m.goal.x, m.goal.z));
       const r = (6 + Math.sin(performance.now() / 160) * 1.2) * u; g.beginPath(); g.moveTo(a, b - r); g.lineTo(a + r, b); g.lineTo(a, b + r); g.lineTo(a - r, b); g.closePath(); g.fillStyle = '#ffc72e'; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke();
     }
     // Mực: an arrow pointing where he faces

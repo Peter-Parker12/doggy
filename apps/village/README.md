@@ -1,4 +1,4 @@
-# Doggy: sáu map, chơi một mình hoặc chơi chung (bản chơi thử)
+# Doggy: bảy map, chơi một mình hoặc chơi chung (bản chơi thử)
 
 Game web 3D, thiết kế cho điện thoại trước. Build ra đúng một file `dist/index.html`; chơi một mình thì không cần server.
 
@@ -17,10 +17,11 @@ pnpm --filter @dog/village playtest # tự chơi thử bằng Chrome, ảnh ở 
 | `src/game.ts` | Luật chơi chung và map 1: nhiệm vụ, người, xe, cốt truyện, camera |
 | `src/hemworld.ts`, `src/hem.ts` | Map 2: dựng khu hẻm Bàn Cờ; người, chó, nhiệm vụ, chui gầm xe, xe cộ, chú Lưới, trùm Sẹo |
 | `src/landmarks.ts` | Chợ Bến Thành, Nhà thờ Đức Bà, Bưu điện, Bitexco, Landmark 81 (thu nhỏ, gom quanh một quảng trường) |
-| `src/maps.ts` | Danh sách sáu map và màn hình chọn map |
+| `src/maps.ts` | Danh sách bảy map và màn hình chọn map |
 | `src/tour.ts`, `src/kit.ts` | Khung luật chơi và đồ dựng cảnh dùng chung cho map 3 tới 6 |
 | `src/langchai.ts`, `src/phuquoc.ts`, `src/taynguyen.ts`, `src/dongvan.ts` | Map 3 tới 6: cảnh, người, nhiệm vụ, trùm |
 | `src/lines.ts` | Lời thoại map 1 và 2 (map 3 tới 6 nằm trong file của từng map) |
+| `src/quanmot.ts`, `src/quanmotworld.ts` | Map 7: Quận 1 rộng, làm để chơi chung, tối đa 16 người một phòng |
 | `src/net.ts`, `src/pals.ts` | Chơi chung: đường truyền, và chó của người khác |
 | `src/ads.json` | Bốn vị trí biển quảng cáo mỗi map: đổi chữ và màu ở đây |
 | `src/minimap.ts` | Bản đồ nhỏ và bản đồ cả xóm |

@@ -1,6 +1,6 @@
 // Plays the built game by itself and checks the things that are easy to break.
 //   pnpm --filter @dog/village build && pnpm --filter @dog/village playtest
-// ONLY=saigon, phase2, wide, endings, langchai, phuquoc, taynguyen or dongvan runs one part.
+// ONLY=saigon, phase2, wide, endings, langchai, phuquoc, taynguyen, dongvan or quanmot runs one part.
 // Uses the Chrome installed on this computer (set CHROME=/path/to/chrome to use another one).
 // Pictures land in apps/village/playtest/shots: look at them, most bugs here are visual.
 import { chromium } from 'playwright-core';
@@ -85,8 +85,8 @@ const fight = () => { const D = __doggy, G = D.game, d = G.dog; D.duel = (each) 
   D.run(1 / 30); } return { t, lost }; }; };
 const base = { score: 2000, oai: 32, belly: 60, bladder: 80, ammo: 2, n: { eat: 2 } };
 
-await (await import('./maps.mjs')).default({ open, shot, check, badButtons, fight }); // maps 3 to 6
-if (['endings', 'langchai', 'phuquoc', 'taynguyen', 'dongvan'].includes(process.env.ONLY)) { await browser.close(); process.exit(failed ? 1 : 0); }
+await (await import('./maps.mjs')).default({ open, shot, check, badButtons, fight }); // maps 3 to 7
+if (['endings', 'langchai', 'phuquoc', 'taynguyen', 'dongvan', 'quanmot'].includes(process.env.ONLY)) { await browser.close(); process.exit(failed ? 1 : 0); }
 if (!process.env.ONLY || process.env.ONLY === 'saigon') { // Map 2: Hẻm Sài Gòn
   const base2 = { score: 2000, oai: 32, belly: 60, bladder: 90, ammo: 2, n: { eat: 2 } }, order = ['den', 'gam', 'quan', 'qua', 'checkin', 'cuoi', 'bat', 'cot', 'ki', 'trum', 'vet'], at2 = (id, more) => ({ ...base2, id, did: order.slice(0, order.indexOf(id) < 0 ? 11 : order.indexOf(id)), ...more });
   { // The title screen: pick the other map, and come back

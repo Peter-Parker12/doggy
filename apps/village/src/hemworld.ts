@@ -40,7 +40,7 @@ const mark = (x: number, z: number, r: number, name: string, pts: number, say?: 
 const parked = (name: string, x: number, z: number, w: number, d: number, h: number, ry: number) => { const turned = Math.abs(Math.sin(ry)) > 0.5; hides.push(Object.assign(solid(x, z, turned ? d : w, turned ? w : d, h, true), { name })); };
 
 const wheels = (b: Batch, w: number, d: number, r: number) => { for (const s of [-1, 1]) for (const q of [-1, 1]) b.cyl(s * w, r - 0.1, q * d, r, r, 0.2, 10, '#1c1c1f', { rz: H }).cyl(s * (w + 0.03), r - 0.1, q * d, r * 0.5, r * 0.5, 0.2, 7, '#b9bec4', { rz: H }); };
-function car(b: Batch, x: number, z: number, ry: number, c: string) {
+export function car(b: Batch, x: number, z: number, ry: number, c: string) {
   b.at(x, 0, z, ry); wheels(b, 0.78, 1.25, 0.36);
   b.box(0, 0.6, 0, 1.75, 0.5, 3.9, c).box(0, 1.1, -0.15, 1.5, 0.5, 2.1, '#27343c').box(0, 1.58, -0.15, 1.52, 0.07, 1.9, c);
   for (const s of [-1, 1]) b.box(s * 0.6, 0.8, 1.96, 0.36, 0.16, 0.04, '#fff3c4').box(s * 0.62, 0.8, -1.96, 0.32, 0.16, 0.04, '#c8321f').box(s * 0.76, 1.1, -0.15, 0.05, 0.5, 0.08, c);
@@ -54,30 +54,31 @@ export function lorry(b: Batch, c: string, tarp: string) {
 }
 function truck(b: Batch, x: number, z: number, ry: number, c: string, tarp: string) { b.at(x, 0, z, ry); lorry(b, c, tarp).origin(); parked('xe tải', x, z, 1.95, 5.6, 2.45, ry); }
 /** Three-wheeled cargo bike: what every alley is blocked by. */
-function trike(b: Batch, x: number, z: number, ry: number, load: string) {
+export function trike(b: Batch, x: number, z: number, ry: number, load: string) {
   b.at(x, 0, z, ry); for (const s of [-1, 1]) b.cyl(s * 0.72, 0.25, 0.55, 0.35, 0.35, 0.09, 12, '#1c1c1f', { rz: H }); b.cyl(0, 0.27, -1.35, 0.33, 0.33, 0.09, 12, '#1c1c1f', { rz: H });
   b.box(0, 0.64, 0.45, 1.5, 0.1, 1.9, '#8a5a34'); for (const s of [-1, 1]) b.box(s * 0.74, 0.74, 0.45, 0.05, 0.3, 1.9, '#2f7fb0'); b.box(0, 0.74, 1.4, 1.5, 0.3, 0.05, '#2f7fb0').box(0, 0.74, -0.5, 1.5, 0.3, 0.05, '#2f7fb0');
   b.box(0, 0.74, 0.45, 1.2, 0.36, 1.5, load).bar([0, 0.35, -1.35], [0, 0.8, -0.5], 0.04, '#2f7fb0').box(0, 0.86, -1.25, 0.26, 0.09, 0.32, '#26201e').bar([0, 0.4, -1.3], [0, 0.86, -1.25], 0.03, '#c9ced4').origin();
   parked('xe ba gác', x, z, 1.55, 3.1, 1.08, ry);
 }
 /** Steel cart with a glass box: noodles or bánh mì. */
-function cart(b: Batch, x: number, z: number, ry: number, c: string, roof: string, food: string) {
+export function cart(b: Batch, x: number, z: number, ry: number, c: string, roof: string, food: string) {
   b.at(x, 0, z, ry); for (const s of [-1, 1]) b.cyl(s * 0.7, 0.2, 0, 0.3, 0.3, 0.07, 12, '#1c1c1f', { rz: H }); for (const s of [-1, 1]) b.bar([s * 0.85, 0, -0.35], [s * 0.85, 0.66, -0.35], 0.03, '#8d9296');
   b.box(0, 0.62, 0, 2, 0.5, 0.95, c).box(0, 1.12, 0, 2.1, 0.05, 1.05, '#d9dee1'); for (const [q, w] of [[-0.9, -0.42], [0.9, -0.42], [-0.9, 0.42], [0.9, 0.42]]) b.bar([q, 1.15, w], [q, 2.05, w], 0.025, '#c9ced4', 4);
   b.box(0, 2.05, 0, 2.4, 0.08, 1.4, roof); b.cyl(-0.55, 1.17, 0, 0.27, 0.3, 0.36, 12, '#b9bec4').cyl(-0.55, 1.53, 0, 0.28, 0.28, 0.02, 12, '#e8c98a'); for (let i = 0; i < 6; i++) b.ball(0.1 + (i % 3) * 0.28, 1.24, i < 3 ? -0.16 : 0.16, 0.13, 0.08, 0.1, food, { det: 0 });
   b.origin(); parked('xe đẩy', x, z, 2, 0.95, 2.1, ry);
 }
 /** Folding steel table with plastic stools. */
-function table(b: Batch, x: number, z: number, c: string, n = 4) {
+export function table(b: Batch, x: number, z: number, c: string, n = 4) {
   b.box(x, 0.62, z, 1.25, 0.05, 0.8, '#d3d9dc'); for (const [q, w] of [[-0.5, -0.3], [0.5, -0.3], [-0.5, 0.3], [0.5, 0.3]]) b.bar([x + q, 0, z + w], [x + q, 0.62, z + w], 0.02, '#8d9296', 4);
   b.cyl(x - 0.3, 0.67, z, 0.05, 0.05, 0.2, 6, '#c8321f').cyl(x, 0.67, z + 0.1, 0.13, 0.17, 0.09, 9, '#f4f0e6').cyl(x + 0.38, 0.67, z - 0.1, 0.05, 0.06, 0.13, 6, '#c98a4b'); solid(x, z, 1.25, 0.8, 0.67, true);
   for (let i = 0; i < n; i++) { const X = x + (i % 2 ? 0.36 : -0.36), Z = z + (i < 2 ? 0.82 : -0.82); b.cyl(X, 0, Z, 0.2, 0.15, 0.34, 6, c).cyl(X, 0.34, Z, 0.17, 0.17, 0.03, 8, c); }
 }
-const umbrella = (b: Batch, x: number, z: number, c: string, r = 1.7) => { b.bar([x, 0, z], [x, 2.7, z], 0.03, '#d9dee1', 5).cyl(x, 2.3, z, r, 0.03, 0.55, 8, c); rounds.push({ x, z, r: 0.08 }); };
-const crate = (b: Batch, x: number, z: number, c: string, top: string) => { b.box(x, 0, z, 0.9, 0.42, 0.62, c); for (let i = 0; i < 6; i++) b.ball(x - 0.28 + (i % 3) * 0.28, 0.46, z + (i < 3 ? -0.13 : 0.13), 0.15, 0.11, 0.13, top, { det: 0, jit: 0.05 }); solid(x, z, 0.9, 0.62, 0.46); };
+export const umbrella = (b: Batch, x: number, z: number, c: string, r = 1.7) => { b.bar([x, 0, z], [x, 2.7, z], 0.03, '#d9dee1', 5).cyl(x, 2.3, z, r, 0.03, 0.55, 8, c); rounds.push({ x, z, r: 0.08 }); };
+export const bench = (b: Batch, x: number, z: number, ry: number) => { b.at(x, 0, z, ry).box(0, 0.4, 0, 1.7, 0.07, 0.46, '#a9784c').box(0, 0.62, -0.22, 1.7, 0.32, 0.06, '#a9784c'); for (const s of [-1, 1]) b.box(s * 0.7, 0, 0, 0.09, 0.62, 0.44, '#4a5450'); b.origin(); const t = Math.abs(Math.sin(ry)) > 0.5; solid(x, z, t ? 0.5 : 1.7, t ? 1.7 : 0.5, 0.47); };
+export const crate = (b: Batch, x: number, z: number, c: string, top: string) => { b.box(x, 0, z, 0.9, 0.42, 0.62, c); for (let i = 0; i < 6; i++) b.ball(x - 0.28 + (i % 3) * 0.28, 0.46, z + (i < 3 ? -0.13 : 0.13), 0.15, 0.11, 0.13, top, { det: 0, jit: 0.05 }); solid(x, z, 0.9, 0.62, 0.46); };
 const pot = (b: Batch, x: number, z: number, s = 1) => { b.cyl(x, 0, z, 0.16 * s, 0.23 * s, 0.36 * s, 8, '#b5653f').ball(x, 0.62 * s, z, 0.32 * s, 0.36 * s, 0.32 * s, '#5b8f39', { det: 0, jit: 0.05 }).ball(x + 0.1 * s, 0.86 * s, z, 0.2 * s, 0.24 * s, 0.2 * s, '#79ad4a', { det: 0, jit: 0.05 }); rounds.push({ x, z, r: 0.2 * s, h: 0.36 }); };
-const shade = (b: Batch, x: number, z: number, h: number) => { b.cyl(x, 0, z, 0.24, 0.17, h, 7, '#8a7c68'); for (let i = 0; i < 6; i++) { const a = i * 1.05, r = i ? 1.5 : 0; b.ball(x + Math.cos(a) * r, h + 0.8 + (i % 2) * 0.7, z + Math.sin(a) * r, 1.7, 1.2, 1.7, i % 2 ? '#4f8a3a' : '#66a046', { det: 1, jit: 0.03, ry: a }); } b.box(x, 0, z, 1.1, 0.1, 1.1, '#8f8578'); rounds.push({ x, z, r: 0.28 }); };
-const bike = (b: Batch, x: number, z: number, ry: number, c: string) => { b.at(x, 0, z, ry); motorbike(b, c); b.origin(); };
+export const shade = (b: Batch, x: number, z: number, h: number) => { b.cyl(x, 0, z, 0.24, 0.17, h, 7, '#8a7c68'); for (let i = 0; i < 6; i++) { const a = i * 1.05, r = i ? 1.5 : 0; b.ball(x + Math.cos(a) * r, h + 0.8 + (i % 2) * 0.7, z + Math.sin(a) * r, 1.7, 1.2, 1.7, i % 2 ? '#4f8a3a' : '#66a046', { det: 1, jit: 0.03, ry: a }); } b.box(x, 0, z, 1.1, 0.1, 1.1, '#8f8578'); rounds.push({ x, z, r: 0.28 }); };
+export const bike = (b: Batch, x: number, z: number, ry: number, c: string) => { b.at(x, 0, z, ry); motorbike(b, c); b.origin(); };
 
 function wires(b: Batch, a: number[], c: number[], n: number) {
   for (let k = 0; k < n; k++) { const sag = rr(0.3, 1.3), ya = rr(5, 6.3), yc = rr(5, 6.3), ox = rr(-0.4, 0.4); let p = [a[0] + ox, ya, a[1]]; for (let i = 1; i <= 4; i++) { const t = i / 4, q = [a[0] + (c[0] - a[0]) * t + ox, ya + (yc - ya) * t - sag * 4 * t * (1 - t), a[1] + (c[1] - a[1]) * t]; b.bar(p, q, rr(0.014, 0.03), '#232021', 3); p = q; } }
@@ -111,13 +112,13 @@ function row(b: Batch, glow: Batch, a: number, c: number, fixed: number, ry: num
 }
 
 /** Cyclo: one seat in front, the driver's saddle behind. Low enough to crawl under. */
-function cyclo(b: Batch, x: number, z: number, ry: number, c: string) {
+export function cyclo(b: Batch, x: number, z: number, ry: number, c: string) {
   b.at(x, 0, z, ry); for (const s of [-1, 1]) b.cyl(s * 0.55, 0.3, 0.55, 0.36, 0.36, 0.06, 14, '#1c1c1f', { rz: H }).cyl(s * 0.56, 0.3, 0.55, 0.28, 0.28, 0.07, 14, '#c9ced4', { rz: H }); b.cyl(0, 0.3, -1.15, 0.36, 0.36, 0.06, 14, '#1c1c1f', { rz: H }).cyl(0, 0.3, -1.15, 0.28, 0.28, 0.07, 14, '#c9ced4', { rz: H });
   b.box(0, 0.62, 0.55, 0.9, 0.14, 0.75, c).box(0, 0.76, 0.2, 0.9, 0.62, 0.12, c).box(0, 0.5, 1.15, 0.8, 0.06, 0.45, '#8d9296'); for (const s of [-1, 1]) { b.box(s * 0.47, 0.76, 0.5, 0.06, 0.24, 0.6, '#f2c23c').bar([s * 0.45, 0.62, 0.9], [s * 0.4, 0.5, 1.3], 0.025, '#c9ced4', 4).bar([s * 0.45, 0.9, 0.16], [s * 0.45, 1.75, 0.2], 0.02, '#c9ced4', 4); }
   b.box(0, 1.7, 0.5, 1, 0.05, 1, c).box(0, 1.52, 1, 1, 0.2, 0.03, '#f2c23c'); b.bar([0, 0.34, -1.1], [0, 0.95, -0.85], 0.03, '#c9ced4').bar([0, 0.34, -1.1], [0, 0.6, 0.2], 0.03, '#c9ced4').box(0, 0.95, -0.88, 0.24, 0.08, 0.3, '#26201e').bar([-0.45, 1.05, 0.1], [0.45, 1.05, 0.1], 0.025, '#c9ced4', 4).origin(); parked('xích lô', x, z, 1.15, 2.6, 1.8, ry);
 }
 /** City bus, Sài Gòn green. */
-function bus(b: Batch, x: number, z: number, ry: number) {
+export function bus(b: Batch, x: number, z: number, ry: number) {
   b.at(x, 0, z, ry); wheels(b, 0.98, 2.6, 0.46); b.box(0, 0.62, 0, 2.2, 1, 8.4, '#2f9a5f').box(0, 1.62, 0, 2.16, 0.85, 8.3, '#27343c').box(0, 2.47, 0, 2.2, 0.42, 8.4, '#e9f1ee').box(0, 1, 0, 2.23, 0.14, 8.42, '#f2c23c');
   for (const s of [-1, 1]) { for (let i = 0; i < 7; i++) b.box(s * 1.08, 1.62, -3.9 + i * 1.3, 0.06, 0.85, 0.12, '#e9f1ee'); b.box(s * 0.75, 0.8, 4.21, 0.36, 0.2, 0.04, '#fff3c4').box(s * 0.8, 0.8, -4.21, 0.3, 0.2, 0.04, '#c8321f'); } b.box(0, 2.52, 4.22, 1.5, 0.28, 0.04, '#1d1d22').origin(); parked('xe buýt', x, z, 2.25, 8.5, 2.9, ry);
 }

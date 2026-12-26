@@ -1,6 +1,7 @@
 // Three players in one map through the real server, each in its own browser window.
 //   pnpm --filter @dog/village build && pnpm --filter @dog/village playtest:together
 import { chromium } from 'playwright-core';
+import { Client } from 'colyseus.js';
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -58,6 +59,14 @@ try {
   await b.evaluate(() => { document.querySelector('#pause').click(); }); const list = await b.evaluate(() => document.querySelector('#sheet ul').textContent); check('the pause sheet lists the players', list.includes('Mít'), list);
   await b.evaluate(() => __doggy.draw()); await b.screenshot({ path: join(shots, 'together-pause.png') });
   await c.close(); await sleep(2000); await run([a, b], 0.5); check('who leaves is gone', (await pals(a)).length === 1 && (await a.evaluate(() => __doggy.game.dogs.filter((q) => q.id).length)) === 1, await pals(a));
+  // the wide map takes sixteen: one real player and fifteen puppets around it, plus one too many
+  const bots = [], w = await player('Đông', 'quanmot', 844, 390); await sleep(400);
+  for (let i = 0; i < 16; i++) { const r = await new Client(`ws://localhost:${PORT}`).joinOrCreate('village', { map: 'quanmot' }); r.onMessage('*', () => {}); bots.push(r); }
+  const say = () => bots.forEach((r, i) => r.send('s', { m: 'quanmot', n: `Bot ${i}`, t: Date.now() % 1e6, x: i < 13 ? Math.sin(i * 0.48) * (3 + (i % 3)) : 48, z: i < 13 ? 4 + Math.cos(i * 0.48) * (3 + (i % 3)) : -120, y: 0, r: i, v: 0, j: 0, k: ['idle', 'sit'][i % 2], h: 0, p: i, f: [], e: [] }));
+  await at(w, 0, -4); for (let i = 0; i < 8; i++) { say(); await run([w], 0.2); await sleep(60); }
+  check('sixteen in one room, the next one opens another', new Set(bots.map((r) => r.roomId)).size === 2 && (await pals(w)).length === 15, [bots.map((r) => r.roomId), (await pals(w)).length]);
+  const crowd = await draw(w); check(`a crowd on the wide map: under 150k triangles and 100 draw calls (${crowd.tris}, ${crowd.calls})`, crowd.tris < 150000 && crowd.calls < 100, crowd); await w.screenshot({ path: join(shots, 'together-crowd.png') });
+  await w.evaluate(() => { document.querySelector('#map').click(); __doggy.draw(); __doggy.draw(); }); await w.screenshot({ path: join(shots, 'together-crowdmap.png') }); await Promise.all(bots.map((r) => r.leave())); await w.close();
   // no answer for a while: he naps instead of standing frozen
   await run([a], 5); check('a silent player falls asleep', (await pals(a))[0].mode === 'sleep', await pals(a));
   srv.kill(); await sleep(400); await run([a], 0.5); check('server gone: the game goes on alone', (await pals(a)).length === 0 && (await a.evaluate(() => { const t = __doggy.game.time; __doggy.run(1); return __doggy.game.time > t; })));

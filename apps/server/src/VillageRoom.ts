@@ -7,6 +7,7 @@ export class VillageRoom extends Room {
 
   override onCreate(options: { map?: unknown }) {
     if (typeof options?.map !== 'string' || !/^[a-z]{1,16}$/.test(options.map)) throw new Error('bad map');
+    if (options.map === 'quanmot') this.maxClients = 16; // the wide map; the same number as ROOM in apps/village/src/maps.ts
     this.onMessage('s', (client, state: unknown) => {
       const now = Date.now(); // the game sends ten a second; anything much faster is dropped, the next one says it all again
       if (now - (this.last.get(client.sessionId) ?? 0) < 40 || typeof state !== 'object' || !state || JSON.stringify(state).length > 2048) return;

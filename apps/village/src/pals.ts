@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { DogMode } from './anim';
 import { brindle, dist, Dog, ease, wrap, type Game } from './game';
-import type { MapId } from './maps';
+import { ROOM, type MapId } from './maps';
 import { connect, type Net } from './net';
 import type { DogLook } from './rig';
 
@@ -11,8 +11,6 @@ const LOOKS: DogLook[] = [
   { fur: brindle, belly: '#e8d2ae', accent: '#d6a566', collar: '#e8772e' }, { fur: '#8a4b2a', belly: '#e9c9a0', accent: '#d9a273', collar: '#8a4fc0', floppy: true },
   { fur: '#a9a39a', belly: '#e6e2da', accent: '#d6d1c7', collar: '#e0487f', floppy: true }, { fur: (x, _y, z) => (Math.sin(z * 8 + x * 5) > 0.1 ? '#38333c' : '#f6efe2'), belly: '#ffffff', accent: '#e8c8b0', collar: '#1fa7b0' },
 ];
-/** Most dogs drawn at once besides your own (a server room holds eight). */
-const MOST = 7;
 export type Deed = 'bark' | 'lick' | 'bite' | 'mark';
 
 /** Everything below comes from strangers' machines: numbers are clamped, words are cut short and only ever shown as text. */
@@ -60,7 +58,7 @@ export class Pals {
     for (const [id, p] of this.all) if (!now.has(id) || (now.get(id) as { m?: unknown } | null)?.m !== this.map) { this.all.delete(id); this.game.palLeft(p); p.dispose(); }
     for (const [id, raw] of now) {
       const s = raw as Record<string, unknown> | null; if (!s || typeof s !== 'object' || s.m !== this.map) continue;
-      let p = this.all.get(id); if (!p) { if (this.all.size >= MOST) continue; p = new Pal(id, cleanName(s.n), this.game.dog.rig.mesh.material as THREE.Material); this.all.set(id, p); this.game.palCame(p, this.hush > 0); }
+      let p = this.all.get(id); if (!p) { if (this.all.size >= ROOM(this.map) - 1) continue; p = new Pal(id, cleanName(s.n), this.game.dog.rig.mesh.material as THREE.Material); this.all.set(id, p); this.game.palCame(p, this.hush > 0); }
       if (p.raw === raw) continue; p.raw = raw; for (const [what, arg] of p.hear(s)) this.game.palDid(p, what, arg, arg === me);
     }
   }
