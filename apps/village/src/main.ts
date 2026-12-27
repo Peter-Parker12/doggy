@@ -60,7 +60,7 @@ function pause(p: boolean) {
   if (p && held) { held = false; el.turn.hidden = true; } // the pause sheet takes over from the hint
   if (map.big) { showMap(false); if (!p) return; }
   if (!game.started || game.over) return; game.paused = p; pauseAudio(p);
-  sheet(p ? { title: 'Nghỉ tí', lead: 'Chó cũng cần nghỉ. Tiến trình đã được lưu.', rows: [...(pals?.list() ?? []), ...game.summary()], buttons: [['Quậy tiếp', () => pause(false)], ['Chơi lại từ đầu', () => { pause(false); game.reset(); }]] } : null);
+  sheet(p ? { title: 'Nghỉ tí', lead: 'Chó cũng cần nghỉ. Tiến trình đã được lưu.', rows: [...(pals?.list() ?? []), ...game.summary()], buttons: [['Quậy tiếp', () => pause(false)], ['Chơi lại từ đầu', () => { pause(false); game.reset(); }], ...(location.pathname.startsWith('/village') ? [['Trang chủ · đổi map', () => { game.save(); location.href = '/'; }] as [string, () => void]] : [])] } : null);
   if (p) game.save(); else void goWide();
 }
 
