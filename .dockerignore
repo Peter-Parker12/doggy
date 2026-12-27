@@ -5,3 +5,5 @@
 *.log
 .env*
 HCM_Map_Full.glb
+**/playtest/shots
+.claude

@@ -5,7 +5,8 @@ RUN corepack enable
 WORKDIR /app
 COPY . .
 RUN pnpm install --frozen-lockfile
-RUN pnpm --filter @dog/village build && pnpm --filter @dog/client build
+# village first: the client build copies apps/village/dist/index.html to /village/ (the 7 small maps)
+RUN pnpm build
 
 FROM node:22-slim
 ENV NODE_ENV=production PORT=4029 CLIENT_DIST=/app/apps/client/dist

@@ -18,7 +18,8 @@ export const dist = (a: { x: number; z: number }, b: { x: number; z: number }) =
 export const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const KEY = 'doggy.xomque.v1';
 /** Which map the page opens with. Changing it reloads the page: only one map is ever built. */
-export const savedMap = (): MapId => { try { const m = localStorage.getItem('doggy.map'); return MAPS.find((q) => q.id === m)?.id ?? 'xomque'; } catch { return 'xomque'; } };
+/** `?map=<id>` (from the map picker on the main page) wins over the saved choice. */
+export const savedMap = (): MapId => { try { const m = new URLSearchParams(location.search).get('map') ?? localStorage.getItem('doggy.map'); return MAPS.find((q) => q.id === m)?.id ?? 'xomque'; } catch { return 'xomque'; } };
 export const goTo = (map: MapId) => { try { localStorage.setItem('doggy.map', map); } catch { /* private mode */ } location.reload(); };
 /** The chase camera's fixed offset from Mực, in metres. */
 const CHASE = { back: 3.7, up: 2.55, ahead: 0.9, aim: 0.72 };

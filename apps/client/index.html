@@ -72,6 +72,10 @@
       #maps a b { display: block; font-size: 22px; margin-bottom: 6px; }
       #maps a span { font-size: 13px; line-height: 1.4; opacity: .8; }
       #maps a small { display: block; margin-top: 10px; font-size: 11px; opacity: .6; }
+      #maps .sub { margin: 0; font-size: 14px; opacity: .9; }
+      #maps a.small { width: 150px; padding: 12px 12px; border-radius: 12px; }
+      #maps a.small b { font-size: 16px; margin-bottom: 3px; }
+      #maps a.small span { font-size: 11px; }
       #mapsback { position: fixed; right: 16px; top: 8px; z-index: 5; font: 600 12px system-ui, sans-serif; padding: 4px 10px; border-radius: 8px; border: 1px solid rgba(0,0,0,.25); background: rgba(255,255,255,.75); color: #1b2733; text-decoration: none; }
       #loading { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: linear-gradient(#274a73, #9ccaf0); color: #fff; font-family: system-ui, sans-serif; transition: opacity 0.5s; }
       #loading.done { opacity: 0; pointer-events: none; }
@@ -87,8 +91,18 @@
       <h1>Doggy</h1>
       <div class="row">
         <a id="pick-sg" href="?map=saigon"><b>Sài Gòn</b><span>Cả thành phố trên bản đồ thật: phố, cầu, chợ, nhiệm vụ, nhiều chó và người. Chơi online.</span><small>Multiplayer · bàn phím</small></a>
-        <a id="pick-village" href="/village/"><b>Xóm quê</b><span>Một ngày làm chó ở xóm quê Bắc Bộ: ăn vụng, ngủ giữa đường, đánh dấu lãnh thổ. Chơi một mình.</span><small>Một người · điện thoại và máy tính</small></a>
       </div>
+      <p class="sub">Map nhỏ, chơi một mình hoặc chơi chung · điện thoại và máy tính</p>
+      <div class="row">
+        <a class="small" href="/village/?map=xomque"><b>Xóm quê</b><span>Một ngày làm chó ở xóm quê Bắc Bộ</span></a>
+        <a class="small" href="/village/?map=saigon"><b>Hẻm Sài Gòn</b><span>Mực lên phố tìm Vện</span></a>
+        <a class="small" href="/village/?map=langchai"><b>Làng chài</b><span>Theo mùi Vện ra biển</span></a>
+        <a class="small" href="/village/?map=phuquoc"><b>Phú Quốc</b><span>Bơi ra đảo cứu bạn</span></a>
+        <a class="small" href="/village/?map=taynguyen"><b>Tây Nguyên</b><span>Dẫn bầy qua rẫy cà phê</span></a>
+        <a class="small" href="/village/?map=dongvan"><b>Núi đá</b><span>Lên đỉnh đèo cứu Vện</span></a>
+        <a class="small" href="/village/?map=quanmot"><b>Quận 1 rộng</b><span>Cả bầy chó quậy trung tâm Sài Gòn (16 chó)</span></a>
+      </div>
+    </div>
     </div>
     <a id="mapsback" href="/" hidden>⇦ Maps</a>
     <div id="loading"><h1>Doggy · Sài Gòn</h1><div class="spin"></div><p id="loadmsg">Building the city…</p></div>
