@@ -104,7 +104,7 @@
       </div>
     </div>
     </div>
-    <a id="mapsback" href="/" hidden>⇦ Home · Switch map</a>
+    <a id="mapsback" href="/?menu" hidden>⇦ Home · Switch map</a>
     <div id="loading"><h1>Doggy · Sài Gòn</h1><div class="spin"></div><p id="loadmsg">Building the city…</p></div>
     <div id="hud">
       <div class="name" id="who">Connecting...</div>
@@ -131,7 +131,10 @@
         // Let the loading screen paint before the heavy world build starts.
         requestAnimationFrame(() => setTimeout(() => import('/src/main.ts'), 30));
       };
-      if (new URLSearchParams(location.search).get('map') === 'saigon') start();
+      const q = new URLSearchParams(location.search);
+      // The front door is the village (Xóm quê by default, with its own map switch); /?menu shows this picker.
+      if (!q.has('map') && !q.has('menu')) location.replace('/village/');
+      else if (q.get('map') === 'saigon') start();
       else document.getElementById('pick-sg').addEventListener('click', (e) => { e.preventDefault(); history.replaceState(null, '', '?map=saigon'); start(); });
     </script>
   </body>
