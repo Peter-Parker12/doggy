@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { Batch, makeMaterials } from '../../../village/src/build';
+import { benThanh, bitexco, buuDien, ducBa, landmark81, opera } from '../../../village/src/landmarks';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GEO_LANDMARKS, MODEL_ORIGIN } from '@dog/shared';
 
@@ -21,6 +23,40 @@ const BRIDGES = new Set(['BaSonBridge', 'ThuThiemBridge', 'SaigonBridge']);
 
 /** Squashes everything up to the deck (y <= 14.5) onto the road, and lowers the towers and cables by the same height. */
 const flattenY = (y: number) => (y <= 14.5 ? y * 0.005 : y - 14.43);
+
+/** The village maps' own landmark models (same builders as Hẻm Sài Gòn), drawn facing +z at the origin. */
+const VILLAGE_LANDMARKS: Record<string, (b: Batch, glow: Batch) => void> = {
+  ben_thanh: (b, g) => benThanh(b, g, 0, 0, 0),
+  cathedral: (b, g) => ducBa(b, g, 0, 0, 0),
+  post_office: (b, g) => buuDien(b, g, 0, 0, 0),
+  bitexco: (b, g) => bitexco(b, g, 0, 0),
+  landmark81: (b, g) => landmark81(b, g, 0, 0),
+  opera: (b, g) => opera(b, g, 0, 0, 0),
+};
+let landmarkMats: ReturnType<typeof makeMaterials> | null = null;
+/** A scaled copy of one, fitted to the real footprint and height of the landmark it replaces. */
+function villageLandmark(id: string, hx: number, hz: number, height: number): THREE.Group | null {
+  const build = VILLAGE_LANDMARKS[id];
+  if (!build) return null;
+  const b = new Batch();
+  build(b, new Batch());
+  const group = new THREE.Group();
+  landmarkMats ??= makeMaterials(false);
+  for (const m of b.meshes(landmarkMats)) group.add(m);
+  group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(group);
+  const size = box.getSize(new THREE.Vector3());
+  const mid = box.getCenter(new THREE.Vector3());
+  if (size.x < 0.1 || size.z < 0.1 || size.y < 0.1) return null;
+  const sx = (2 * hx) / size.x;
+  const sz = (2 * hz) / size.z;
+  const s = Math.min(sx, sz, height / size.y); // one scale for all three axes, so nothing is stretched; it fits inside the footprint and the real height
+  const out = new THREE.Group();
+  group.position.set(-mid.x, -box.min.y, -mid.z); // centred on its footprint, feet on the ground
+  out.add(group);
+  out.scale.setScalar(s);
+  return out;
+}
 
 export async function loadCityModel(url: string, onProgress?: (f: number) => void): Promise<THREE.Group> {
   const gltf = await new GLTFLoader().loadAsync(url, (e) => {
@@ -82,6 +118,15 @@ export async function loadCityModel(url: string, onProgress?: (f: number) => voi
     if (!g.node || !g.turn) continue;
     const node = root.getObjectByName(g.node);
     if (!node) continue;
+    // The village maps' own model of it, if there is one, takes the place of the city model's.
+    const vl = villageLandmark(g.id, g.hx, g.hz, g.height);
+    if (vl) {
+      node.visible = false;
+      vl.position.set(g.x + MODEL_ORIGIN.x, 0, g.z + MODEL_ORIGIN.z);
+      vl.rotation.y = g.turn;
+      root.add(vl);
+      continue;
+    }
     const pivot = new THREE.Group();
     pivot.position.set(g.x + MODEL_ORIGIN.x, 0, g.z + MODEL_ORIGIN.z);
     root.add(pivot);
