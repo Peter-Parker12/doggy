@@ -45,3 +45,12 @@ If cloudflared itself runs as a container, put it on the same Docker network and
 - **Health:** the image has a built-in healthcheck on `/health`. `docker ps` shows `healthy`.
 - **Scaling:** one container is one process. Region rooms live in memory, so don't run multiple replicas behind the tunnel until Redis presence and sticky routing exist (BE-10).
 - **Security:** the server is the only authority on movement and state. Chat is not implemented. Guest names are sanitized. Put Cloudflare WAF or rate limiting on the hostname if the URL becomes public.
+
+## Accounts, saved progress and the reset email
+
+Players can sign up with an email and password; their progress is stored on the server in one SQLite file.
+
+1. `cp .env.example .env` and fill in `PUBLIC_URL` and the `SMTP_*` lines (the account that sends the password-reset email). `.env` is not committed. `docker compose up -d --build` passes it to the container.
+2. The database lives in the Docker volume `doggy-data` (mounted at `/data`). **It survives redeploys.** `docker compose down -v` deletes it, so do not use `-v`.
+3. Back it up: copy `doggy.sqlite` out of the volume now and then, for example `docker run --rm -v doggy_doggy-data:/data -v "$PWD":/backup alpine cp /data/doggy.sqlite /backup/doggy-backup.sqlite` (the volume is called `<project folder>_doggy-data`; check `docker volume ls`).
+4. Without `SMTP_HOST` the reset link is only written to the server log (`docker compose logs doggy`).

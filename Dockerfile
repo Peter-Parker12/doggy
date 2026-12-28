@@ -12,6 +12,8 @@ FROM node:22-slim
 ENV NODE_ENV=production PORT=4029 CLIENT_DIST=/app/apps/client/dist
 WORKDIR /app
 COPY --from=build --chown=node:node /app /app
+RUN mkdir -p /data && chown node:node /data
+VOLUME /data
 USER node
 EXPOSE 4029
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

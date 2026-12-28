@@ -7,5 +7,16 @@ services:
     ports:
       # Bound to localhost only: cloudflared on the host reaches it, the internet cannot.
       - "127.0.0.1:4029:4029"
+    # Settings for accounts and the reset email: copy .env.example to .env and fill it in.
+    env_file:
+      - path: .env
+        required: false
     environment:
       PORT: "4029"
+      DATA_DIR: /data
+    volumes:
+      # Accounts and saved progress: this volume is what keeps them across redeploys.
+      - doggy-data:/data
+
+volumes:
+  doggy-data:

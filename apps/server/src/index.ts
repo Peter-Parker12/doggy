@@ -1,13 +1,15 @@
+import './env';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { Encoder } from '@colyseus/schema';
-import { PROTOCOL_VERSION } from '@dog/shared';
-import { RegionRoom } from './RegionRoom';
+// The online Sài Gòn city (RegionRoom.ts) is switched off while the map is rebuilt: it is not loaded here, so the server starts fast and light.
+import { PROTOCOL_VERSION } from '../../../packages/shared/src/constants';
 import { VillageRoom } from './VillageRoom';
 import { createStaticHandler } from './static';
+import { handleApi } from './accounts';
 
 // ~300 people, cars and dogs: the full state is bigger than the 8 KB default buffer.
 Encoder.BUFFER_SIZE = 512 * 1024;
@@ -23,13 +25,13 @@ const httpServer = http.createServer((req, res) => {
     res.end(JSON.stringify({ ok: true, protocol: PROTOCOL_VERSION }));
     return;
   }
+  if (handleApi(req, res)) return;
   if (serveStatic?.(req, res)) return;
   res.writeHead(404);
   res.end();
 });
 
 const gameServer = new Server({ transport: new WebSocketTransport({ server: httpServer }) });
-gameServer.define('region', RegionRoom);
 gameServer.define('village', VillageRoom).filterBy(['map']);
 
 gameServer.listen(port, '0.0.0.0').then(() => {

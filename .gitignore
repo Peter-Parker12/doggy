@@ -5,3 +5,4 @@ dist
 .env
 .env.local
 /HCM_Map_Full.glb
+/data

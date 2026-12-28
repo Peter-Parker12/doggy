@@ -27,5 +27,5 @@ function village(): Plugin {
 
 export default defineConfig({
   plugins: [village()],
-  server: { port: 5173 },
+  server: { port: 5173, proxy: { '/api': 'http://localhost:2567' } }, // accounts and saves live on the game server
 });

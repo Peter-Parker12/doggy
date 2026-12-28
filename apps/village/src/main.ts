@@ -5,6 +5,7 @@ import '@fontsource/be-vietnam-pro/latin-600.css';
 import '@fontsource/be-vietnam-pro/vietnamese-800.css';
 import '@fontsource/be-vietnam-pro/latin-800.css';
 import './style.css';
+import { initAccount, mountAccount } from './account';
 import * as THREE from 'three';
 import { isMuted, pauseAudio, setMuted, sfx, startAudio } from './audio';
 import { fakeStick, initInput, input, readInput } from './input';
@@ -21,6 +22,8 @@ import { QuanMot } from './quanmot';
 import { TayNguyen } from './taynguyen';
 import { Minimap } from './minimap';
 
+await initAccount(); // signed in: start from the saves on the server
+const account = mountAccount('tr');
 const canvas = document.querySelector<HTMLCanvasElement>('#c')!;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -44,7 +47,6 @@ el.how.textContent = touch ? 'Ngón trái để chạy và rẽ, vuốt nửa ph
 const pickView = (fps: boolean) => { game.fps = fps; for (const b of el.pick.querySelectorAll('button')) b.setAttribute('aria-checked', String((b.dataset.v === '1') === fps)); };
 for (const b of el.pick.querySelectorAll('button')) b.onclick = () => pickView(b.dataset.v === '1');
 pickView(game.fps);
-if (!location.pathname.startsWith('/village')) el.title.querySelector('a')!.remove(); // the way back to the online maps, only where they are
 // Together is the normal way to play wherever there is a connection.
 const kept = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, keep = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 let pals: Pals | null = null, together = canJoin && kept('doggy.chung') !== '0';
@@ -79,7 +81,7 @@ function pause(p: boolean) {
   if (p && held) { held = false; el.turn.hidden = true; } // the pause sheet takes over from the hint
   if (map.big) { showMap(false); if (!p) return; }
   if (!game.started || game.over) return; game.paused = p; pauseAudio(p);
-  sheet(p ? { title: 'Nghỉ tí', lead: 'Chó cũng cần nghỉ. Tiến trình đã được lưu.', rows: [...(pals?.list() ?? []), ...game.summary()], buttons: [['Quậy tiếp', () => pause(false)], ['Chơi lại từ đầu', () => { pause(false); game.reset(); }], ...(location.pathname.startsWith('/village') ? [['Trang chủ · đổi map', () => { game.save(); location.href = '/?menu'; }] as [string, () => void]] : [])] } : null);
+  sheet(p ? { title: 'Nghỉ tí', lead: 'Chó cũng cần nghỉ. Tiến trình đã được lưu.', rows: [...(pals?.list() ?? []), ...game.summary()], buttons: [['Quậy tiếp', () => pause(false)], ['Chơi lại từ đầu', () => { pause(false); game.reset(); }]] } : null);
   if (p) game.save(); else void goWide();
 }
 
@@ -108,7 +110,7 @@ initInput(canvas, () => game.started && !game.paused && !game.over, () => (map.b
 el.view.onclick = () => { if (game.started && !game.paused) game.setView(!game.fps, true); el.view.blur(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
-el.go.onclick = () => { startAudio(); el.title.hidden = true; el.hud.hidden = false; game.start(); intro(); if (together) { keep('doggy.ten', el.name.value); game.gang = pals = new Pals(game, here.id, cleanName(el.name.value)); } void goWide(); sfx.bark(1, 0.8, 0.15); sfx.bark(1.05, 0.8, 0.42); };
+el.go.onclick = () => { account.hide(); startAudio(); el.title.hidden = true; el.hud.hidden = false; game.start(); intro(); if (together) { keep('doggy.ten', el.name.value); game.gang = pals = new Pals(game, here.id, cleanName(el.name.value)); } void goWide(); sfx.bark(1, 0.8, 0.15); sfx.bark(1.05, 0.8, 0.42); };
 
 let last = 0, slow = 0, frames = 0, auto = true;
 function frame(now: number) {

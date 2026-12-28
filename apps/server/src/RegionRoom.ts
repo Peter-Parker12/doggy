@@ -63,6 +63,7 @@ import {
 } from '@dog/shared';
 import { DogState, RegionState } from '@dog/shared/schema';
 import type { Actor, NpcActor, PlayerActor } from './actors';
+import { loadSave, storeSave, userForToken } from './accounts';
 import { BARK_REACH_M, FRIEND_TALKS, FRIEND_XP, INTERACT_REACH_M, canStart, newRun, onBark, onBefriend, onDefeat, onInteract, pointsFor, targetRole, tickMission, tryPee, type MissionEvent } from './missionEngine';
 import { spawnVehicles, stepVehicle, VEHICLE_RADIUS, type VehicleActor } from './vehicles';
 import { onCounter } from './missionEngine';
@@ -101,6 +102,9 @@ export class RegionRoom extends Room<RegionState> {
   private vehicles = new Map<string, VehicleActor>();
   /** Food piece id -> epoch ms when it comes back. */
   private eatenFood = new Map<string, number>();
+  /** Signed-in players: session id -> account id. Their progress is loaded when they join and saved while they play. */
+  private accountOf = new Map<string, number>();
+  private dirty = new Set<string>();
   private respawnQueue: { at: number; spec: NpcSpec }[] = [];
   private regionId = 'hub';
 
@@ -110,6 +114,7 @@ export class RegionRoom extends Room<RegionState> {
     this.regionId = options.regionId ?? 'hub';
     this.setState(new RegionState());
     this.setSimulationInterval((ms) => this.tick(ms / 1000), 1000 / TICK_RATE);
+    this.clock.setInterval(() => this.flushSaves(), 15_000);
 
     this.onMessage(C2S.input, (client, raw: Partial<MoveInput>) => {
       const p = this.players.get(client.sessionId);
@@ -222,17 +227,26 @@ export class RegionRoom extends Room<RegionState> {
       skipped: new Set(),
       nextMissionAt: 0,
     };
+    const user = userForToken(options?.token);
+    if (user) {
+      this.accountOf.set(client.sessionId, user.id);
+      this.restore(player, loadSave(user.id, 'city'));
+    }
     this.players.set(client.sessionId, player);
     this.syncDog(player);
     this.state.dogs.set(client.sessionId, dog);
     this.sendMissionUpdate(player);
     this.sendMissionLog(player);
     player.client.send(S2C.food, { eaten: [...this.eatenFood.keys()] });
-    this.notice(player, `Welcome, ${dog.name}! Arrow keys move, J bites, K talks to people, E marks poles. Beat dogs your size to evolve faster.`);
+    this.notice(player, `Welcome, ${dog.name}! WASD moves, E bites a dog or talks to people, J barks, K marks poles. Beat dogs your size to evolve faster.`);
     console.log(`[${this.regionId}] ${dog.name} joined (${this.players.size} players, ${this.npcs.size} NPC dogs)`);
   }
 
   onLeave(client: Client) {
+    const p = this.players.get(client.sessionId);
+    if (p) this.saveCity(p);
+    this.accountOf.delete(client.sessionId);
+    this.dirty.delete(client.sessionId);
     this.players.delete(client.sessionId);
     this.state.dogs.delete(client.sessionId);
   }
@@ -470,6 +484,7 @@ export class RegionRoom extends Room<RegionState> {
 
   private applyProgress(p: PlayerActor, res: PromotionResult) {
     p.progress = res.progress;
+    this.dirty.add(p.id);
     for (const promo of res.promotions) {
       const breed = getBreed(promo.breedId);
       p.dog.breedId = breed.id;
@@ -478,6 +493,33 @@ export class RegionRoom extends Room<RegionState> {
       p.client.send(S2C.levelUp, { breedId: breed.id, via: promo.via });
       this.broadcast(S2C.notice, { text: `${p.dog.name} evolved into a ${breed.name}!` });
     }
+  }
+
+  /** Puts a saved city game back on a player who just joined (anything odd in the save is ignored). */
+  private restore(p: PlayerActor, raw: string | null) {
+    if (!raw) return;
+    try {
+      const s = JSON.parse(raw) as { breedId?: unknown; xp?: unknown; dominanceWins?: unknown; completed?: unknown };
+      const breed = typeof s.breedId === 'string' ? getBreed(s.breedId) : null;
+      if (!breed) return;
+      p.progress = { breedId: breed.id, xp: Math.max(0, Math.min(1e9, Number(s.xp) || 0)), dominanceWins: Math.max(0, Math.min(1e6, Number(s.dominanceWins) || 0)) };
+      p.dog.breedId = breed.id;
+      p.dog.maxHp = maxHp(breed.stats.hp);
+      p.dog.hp = p.dog.maxHp;
+      p.invulnUntil = breed.tier <= SHIELD_MAX_TIER ? Date.now() + SHIELD_SECONDS * 1000 : 0;
+      if (Array.isArray(s.completed)) for (const id of s.completed.slice(0, 2000)) if (typeof id === 'string' && id.length < 64) p.completed.add(id);
+    } catch { /* an unreadable save: start fresh */ }
+  }
+
+  private saveCity(p: PlayerActor) {
+    const uid = this.accountOf.get(p.id);
+    if (uid === undefined) return;
+    storeSave(uid, 'city', JSON.stringify({ breedId: p.progress.breedId, xp: p.progress.xp, dominanceWins: p.progress.dominanceWins, completed: [...p.completed] }));
+  }
+
+  private flushSaves() {
+    for (const id of this.dirty) { const p = this.players.get(id); if (p) this.saveCity(p); }
+    this.dirty.clear();
   }
 
   private respawnPlayer(p: PlayerActor, now: number) {
@@ -583,6 +625,7 @@ export class RegionRoom extends Room<RegionState> {
       p.client.send(S2C.xp, { amount: ev.complete.xp, reason: 'mission' });
       this.applyProgress(p, addXp(p.progress, ev.complete.xp));
       p.completed.add(m.missionId);
+      this.dirty.add(p.id);
       p.mission = null;
       p.nextMissionAt = Date.now() + 3500;
       this.sendMissionUpdate(p);

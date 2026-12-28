@@ -7,6 +7,8 @@ export interface JoinOptions {
   regionId?: string;
   name?: string;
   protocol?: number;
+  /** Session token of a signed-in account (the server then loads and saves this player's progress). */
+  token?: string;
 }
 
 export type ActionType =
