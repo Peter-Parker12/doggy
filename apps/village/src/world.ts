@@ -145,11 +145,11 @@ export const hay = (b: Batch, x: number, z: number) => {
   rounds.push({ x, z, r: 1.6 });
 };
 export const bamboo = (b: Batch, x: number, z: number) => {
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 4; i++) { // four stalks and a leaf crown each: the hedges are a third of all the triangles
     const X = x + rr(-1.3, 1.3), Z = z + rr(-1.1, 1.1), h = rr(5, 8), lx = rr(-1.1, 1.1), lz = rr(-0.9, 0.9);
-    b.bar([X, 0, Z], [X + lx * 0.4, h * 0.6, Z + lz * 0.4], 0.07, '#86a04a', 5).bar([X + lx * 0.4, h * 0.6, Z + lz * 0.4], [X + lx * 1.6, h, Z + lz * 1.6], 0.055, '#9ab35a', 5, 0.02);
-    b.ball(X + lx * 1.3, h * 0.92, Z + lz * 1.3, rr(0.9, 1.5), rr(0.6, 1), rr(0.9, 1.4), i % 2 ? '#6c973c' : '#7fab48', { det: 0, ry: rnd() * 3, jit: 0.03 });
-    b.ball(X + lx * 0.5, h * 0.62, Z + lz * 0.5, rr(0.8, 1.2), 0.6, rr(0.8, 1.2), '#5d8736', { det: 0, ry: rnd() * 3, jit: 0.03 });
+    b.bar([X, 0, Z], [X + lx * 0.4, h * 0.6, Z + lz * 0.4], 0.07, '#86a04a', 4).bar([X + lx * 0.4, h * 0.6, Z + lz * 0.4], [X + lx * 1.6, h, Z + lz * 1.6], 0.055, '#9ab35a', 4, 0.02);
+    b.ball(X + lx * 1.3, h * 0.92, Z + lz * 1.3, rr(1.1, 1.7), rr(0.7, 1.1), rr(1.1, 1.6), i % 2 ? '#6c973c' : '#7fab48', { det: 0, ry: rnd() * 3, jit: 0.03 });
+    if (i < 2) b.ball(X + lx * 0.5, h * 0.62, Z + lz * 0.5, rr(0.9, 1.3), 0.6, rr(0.9, 1.3), '#5d8736', { det: 0, ry: rnd() * 3, jit: 0.03 });
   }
 };
 export const pole = (b: Batch, x: number, z: number) => {
@@ -303,7 +303,7 @@ export function buildWorld(scene: THREE.Scene) {
 
   // Bamboo hedge and rice fields around the village
   for (let x = -50; x <= 50; x += 5) { bamboo(b, x, -53); if (Math.abs(x) > 27) bamboo(b, x, 35.5); }
-  for (let z = -48; z <= 32; z += 5) { bamboo(b, -52, z); bamboo(b, 96, z); } // the east hedge now stands behind the river
+  for (let z = -48; z <= 32; z += 5) { bamboo(b, -52, z); if (z % 10 === 2 || z % 10 === -8) bamboo(b, 96, z); } // the east hedge now stands behind the river
   for (let i = -3; i <= 3; i++) for (let j = 0; j < 3; j++) b.floor(i * 26 - 12, 59 + j * 22, i * 26 + 12, 79 + j * 22, -0.3, ['#9cc04a', '#b7c44c', '#8db643'][(i + j + 9) % 3]);
   for (let i = 0; i < 520; i++) { const x = rr(-60, 60), z = rr(59.5, 88); if (Math.abs(x) < 2.6) continue; b.cyl(x, -0.32, z, 0.2, 0.02, rr(0.5, 0.75), 3, '#a9c954', { jit: 0.05 }); }
   b.floor(-2.4, 38, 2.4, 110, 0.015, '#b99c6b');
