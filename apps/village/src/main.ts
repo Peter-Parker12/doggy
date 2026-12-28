@@ -56,7 +56,26 @@ el.mute.onclick = () => { setMuted(!isMuted()); muteIcon(isMuted()); };
 /** The big map stops the clock while it is open. */
 function showMap(on: boolean) { if (!game.started || game.over || (on && game.paused)) return; map.toggle(on); game.paused = on; }
 el.map.onclick = () => { showMap(!map.big); el.map.blur(); };
+/** A short intro the first time someone enters a map: three cards, and it can be skipped. It stops the clock while it is open. */
+let teaching = false;
+function intro() {
+  const key = `doggy.intro.${here.id}`; if (kept(key)) return;
+  const steps: [string, string][] = touch ? [
+    ['Chạy và nhìn', 'Kéo ngón trái để chạy, kéo mạnh để chạy nhanh. Vuốt nửa màn hình bên phải để quay camera. Nút Phi rồi Nhảy là bay qua tường.'],
+    ['Ăn thì cứ lại gần', 'Đồ ăn rơi hay bày ở đâu, chỉ cần chạy tới là tự ăn. Bốn thanh ở góc: Bụng, Nước, Sức, Oai. Oai càng cao càng được nể.'],
+    ['Các nút', 'Nút vàng lớn tự đổi theo tình huống: chào, xin, cắn, tán, đào... Mấy nút nhỏ là Sủa, Tè, Ị, Liếm. Làm theo thẻ nhiệm vụ ở trên.'],
+  ] : [
+    ['Chạy và nhìn', 'W A S D để chạy. Giữ Shift để phi, phím cách để nhảy (phi rồi nhảy là bay qua tường). Bấm vào màn hình rồi di chuột để quay camera.'],
+    ['Ăn thì cứ lại gần', 'Đồ ăn rơi hay bày ở đâu, chỉ cần chạy tới là tự ăn. Bốn thanh ở góc: Bụng, Nước, Sức, Oai. Oai càng cao càng được nể.'],
+    ['Các phím', 'E là hành động theo tình huống (chào, xin, cắn, tán, đào...). J sủa, K tè, L ị, I liếm. M bản đồ, V đổi góc nhìn, Esc nghỉ. Làm theo thẻ nhiệm vụ ở trên.'],
+  ];
+  let i = 0; teaching = true; game.paused = true;
+  const done = () => { teaching = false; keep(key, '1'); sheet(null); game.paused = false; };
+  const show = () => sheet({ title: `${steps[i][0]} (${i + 1}/${steps.length})`, lead: steps[i][1], buttons: [[i < steps.length - 1 ? 'Tiếp' : 'Vào việc', () => { if (++i < steps.length) show(); else done(); }], ['Bỏ qua hướng dẫn', done]] });
+  show();
+}
 function pause(p: boolean) {
+  if (teaching) return;
   if (p && held) { held = false; el.turn.hidden = true; } // the pause sheet takes over from the hint
   if (map.big) { showMap(false); if (!p) return; }
   if (!game.started || game.over) return; game.paused = p; pauseAudio(p);
@@ -89,7 +108,7 @@ initInput(canvas, () => game.started && !game.paused && !game.over, () => (map.b
 el.view.onclick = () => { if (game.started && !game.paused) game.setView(!game.fps, true); el.view.blur(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
-el.go.onclick = () => { startAudio(); el.title.hidden = true; el.hud.hidden = false; game.start(); if (together) { keep('doggy.ten', el.name.value); game.gang = pals = new Pals(game, here.id, cleanName(el.name.value)); } void goWide(); sfx.bark(1, 0.8, 0.15); sfx.bark(1.05, 0.8, 0.42); };
+el.go.onclick = () => { startAudio(); el.title.hidden = true; el.hud.hidden = false; game.start(); intro(); if (together) { keep('doggy.ten', el.name.value); game.gang = pals = new Pals(game, here.id, cleanName(el.name.value)); } void goWide(); sfx.bark(1, 0.8, 0.15); sfx.bark(1.05, 0.8, 0.42); };
 
 let last = 0, slow = 0, frames = 0, auto = true;
 function frame(now: number) {

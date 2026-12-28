@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Doggy</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#c8321f" />
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #9ad1f5; font-family: system-ui, sans-serif; }
       canvas { display: block; }
@@ -122,7 +124,7 @@
     <div id="status"></div>
     <button id="gear" title="Settings (Esc)">⚙ Settings</button>
     <div id="fps"></div>
-    <div id="help"><b>↑</b> walk · <b>← →</b> turn · <b>↓</b> back up · Shift sprint · Space jump · <b>J</b> bite · <b>K</b> talk to people · <b>E</b> mark hydrant · <b>Q</b> bark · <b>M</b> missions · <b>C</b> camera · <b>Esc</b> settings · Walk over food to eat it</div>
+    <div id="help"><b>W A S D</b> move (A D turn) · Shift sprint · Space jump · <b>E</b> bite / talk · <b>J</b> bark · <b>K</b> mark hydrant · <b>M</b> missions · <b>N</b> skip mission · <b>V</b> camera · <b>Esc</b> settings · Walk over food to eat it</div>
     <script type="module">
       // Map picker: ?map=saigon starts the city straight away, otherwise the player chooses first.
       const start = () => {

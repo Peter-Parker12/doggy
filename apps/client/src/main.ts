@@ -48,8 +48,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMapping = THREE.NoToneMapping; // as in the village maps
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.25, 3200);
@@ -195,15 +194,13 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyN' && !e.repeat && !overlayOpen()) return void room?.send(C2S.missionSkip);
   if (overlayOpen()) return;
   keys.add(e.code);
-  if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+  if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); // arrows do nothing, but must not scroll the page
   if (e.code === 'Space') jumpQueued = true;
-  if (e.code === 'KeyJ' && performance.now() - lastBiteAt > 250) {
-    lastBiteAt = performance.now();
-    sendAction('bite');
-  }
-  if (e.code === 'KeyK' && !e.repeat) sendAction('interact');
-  if (e.code === 'KeyQ' && !e.repeat) sendAction('bark');
-  if (e.code === 'KeyE' && !e.repeat) sendAction('pee');
+  // Same keys as the village maps: E = what the situation asks for (bite a dog next to you, talk to a person), J bark, K mark / pee.
+  if (e.code === 'KeyE') contextAction(e.repeat);
+  if (e.code === 'KeyJ' && !e.repeat) sendAction('bark');
+  if (e.code === 'KeyK' && !e.repeat) sendAction('pee');
+  if (e.code === 'KeyV' && !e.repeat) toggleCamera();
   if (e.code === 'KeyC' && !e.repeat) toggleCamera();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -277,6 +274,18 @@ const paramsFor = (breedId: string) => {
   };
 };
 
+/** E: bites when another dog is within reach, and always tries to talk (the server ignores whichever does not apply). */
+function contextAction(repeat: boolean) {
+  if (!repeat) sendAction('interact');
+  const me = myView?.group.position;
+  if (!me || performance.now() - lastBiteAt < 250) return;
+  for (const r of remotes.values()) {
+    if (r.kind === 'human' || r.kind === 'vehicle' || r.status === 'downed' || r.pos.distanceTo(me) > 3.2) continue;
+    lastBiteAt = performance.now();
+    sendAction('bite');
+    break;
+  }
+}
 function sendAction(type: 'bite' | 'pee' | 'interact' | 'bark') {
   if (!room || myStatus === 'downed') return;
   room.send(C2S.action, { type });
@@ -295,10 +304,10 @@ function ensureMyView() {
 }
 
 function gatherInput(): MoveInput {
-  const up = keys.has('KeyW') || keys.has('ArrowUp');
-  const down = keys.has('KeyS') || keys.has('ArrowDown');
-  const left = keys.has('KeyA') || keys.has('ArrowLeft');
-  const right = keys.has('KeyD') || keys.has('ArrowRight');
+  const up = keys.has('KeyW');
+  const down = keys.has('KeyS');
+  const left = keys.has('KeyA');
+  const right = keys.has('KeyD');
   const jump = jumpQueued || keys.has('Space');
   jumpQueued = false;
   const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
@@ -715,6 +724,7 @@ renderer.compile(scene, camera);
 {
   const loading = document.getElementById('loading');
   const finish = () => {
+    showIntro();
     loading?.classList.add('done');
     setTimeout(() => loading?.remove(), 600);
   };
@@ -723,3 +733,29 @@ renderer.compile(scene, camera);
   requestAnimationFrame(wait);
 }
 requestAnimationFrame(frame);
+
+/** First visit: three short cards on how to play. Skippable; the game keeps running (the new dog is shielded for a while). */
+function showIntro() {
+  const key = 'doggy.intro.saigon';
+  try { if (localStorage.getItem(key)) return; } catch { /* private mode */ }
+  const steps: [string, string][] = [
+    ['Move and look', 'W A S D to move (A and D turn). Hold Shift to sprint, Space to jump. V switches the camera.'],
+    ['Eat by walking over it', 'Walk over food scraps and trash cans to eat them when you are hurt or tired. Missions run automatically: skip one with N.'],
+    ['Actions', 'E: bite a dog next to you, or talk to a person. J: bark. K: mark a hydrant. M: mission board. Esc: settings.'],
+  ];
+  let i = 0;
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:150;width:min(380px,90vw);padding:18px 20px;border-radius:14px;background:rgba(255,255,255,.96);color:#1b2733;font:14px/1.45 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35)';
+  const done = () => { try { localStorage.setItem(key, '1'); } catch { /* private mode */ } box.remove(); };
+  const show = () => {
+    box.replaceChildren();
+    const h = document.createElement('b'); h.style.cssText = 'display:block;font-size:17px;margin-bottom:6px'; h.textContent = `${steps[i][0]} (${i + 1}/${steps.length})`;
+    const p = document.createElement('p'); p.style.margin = '0 0 14px'; p.textContent = steps[i][1];
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px;justify-content:space-between';
+    const mk = (t: string, f: () => void, primary: boolean) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; b.style.cssText = `font:600 14px system-ui;padding:8px 14px;border-radius:9px;border:1px solid rgba(0,0,0,.25);cursor:pointer;${primary ? 'background:#2f7fd6;color:#fff;border-color:#2f7fd6' : 'background:#fff'}`; return b; };
+    row.append(mk('Skip tutorial', done, false), mk(i < steps.length - 1 ? 'Next' : 'Got it', () => { if (++i < steps.length) show(); else done(); }, true));
+    box.append(h, p, row);
+  };
+  show();
+  document.body.append(box);
+}

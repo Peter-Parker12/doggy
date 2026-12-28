@@ -15,7 +15,7 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
         key: 'cameraMode',
         label: 'View',
         options: [['follow', 'Behind the dog, looking ahead'], ['front', 'In front of the dog (see its face)']],
-        hint: 'Press C in game to switch.',
+        hint: 'Press V in game to switch.',
       },
       { kind: 'range', key: 'camDistance', label: 'Camera distance', min: 1.5, max: 7, step: 0.1, fmt: (v) => `${v.toFixed(1)} m` },
       { kind: 'range', key: 'camHeight', label: 'Camera height', min: 0.05, max: 1.0, step: 0.05, fmt: (v) => v.toFixed(2) },

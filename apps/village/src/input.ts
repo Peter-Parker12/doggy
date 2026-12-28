@@ -37,7 +37,7 @@ export function initInput(canvas: HTMLElement, active: () => boolean, onPause: (
   addEventListener('keydown', (e) => {
     if (e.code === 'Escape') return onPause(); if (e.code === 'KeyM' && !e.repeat) return onMap(); if (e.code === 'KeyV' && !e.repeat) return onView();
     if (!active() || e.repeat) return;
-    if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
+    if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); // arrows do nothing, but must not scroll the page
     keys.add(e.code);
     if ((e.target as HTMLElement)?.tagName === 'BUTTON') (e.target as HTMLElement).blur();
     if (e.code === 'Space') input.press.jump = true; if (e.code === 'KeyE' || e.code === 'Enter') input.press.act = true;
@@ -49,7 +49,7 @@ export function initInput(canvas: HTMLElement, active: () => boolean, onPause: (
 export function readInput() {
   const k = (a: string, b: string) => (keys.has(a) || keys.has(b) ? 1 : 0);
   let x = sx, y = sy;
-  const kx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), ky = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown');
+  const kx = k('KeyD', '') - k('KeyA', ''), ky = k('KeyW', '') - k('KeyS', ''); // WASD only
   if (kx || ky) { const d = Math.hypot(kx, ky), m = 1; x = (kx / d) * m; y = (ky / d) * m; }
   input.gallop = keys.has('ShiftLeft') || keys.has('ShiftRight');
   const d = Math.hypot(x, y); input.mag = d < 0.14 ? 0 : Math.min(1, d); input.x = x; input.y = y;

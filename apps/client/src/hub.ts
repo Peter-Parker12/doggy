@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bikeGeo, carGeo, vehicleMat } from './vehicleMesh';
 import {
   FOUNTAIN,
   HUB_LAYOUT,
@@ -60,7 +61,7 @@ export interface HubHandle {
 
 const SUN_OFFSET = new THREE.Vector3(60, 110, 45);
 const OUT: Record<Side, [number, number]> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
-const FOG_COLOR = 0xcfe3f1;
+const FOG_COLOR = 0xcfe4e4; // the village noon sky
 
 let seed = 7;
 const rnd = () => {
@@ -247,7 +248,7 @@ export function buildHub(scene: THREE.Scene): HubHandle {
       depthWrite: false,
       fog: false,
       toneMapped: false,
-      uniforms: { top: { value: new THREE.Color(0x4a8fd8) }, mid: { value: new THREE.Color(0x9ccaf0) }, bottom: { value: new THREE.Color(0xe3eef5) } },
+      uniforms: { top: { value: new THREE.Color(0x3f97d3) }, mid: { value: new THREE.Color(0x9fd0ec) }, bottom: { value: new THREE.Color(0xd3ecf2) } },
       vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader:
         'uniform vec3 top; uniform vec3 mid; uniform vec3 bottom; varying vec3 vP; void main(){ float h = clamp(vP.y,0.0,1.0); vec3 c = mix(bottom, mid, smoothstep(0.0,0.22,h)); c = mix(c, top, smoothstep(0.18,0.85,h)); gl_FragColor = vec4(c,1.0); }',
@@ -275,8 +276,8 @@ export function buildHub(scene: THREE.Scene): HubHandle {
   }
 
   // ---- lights
-  scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x6b7a55, 0.85));
-  const sun = new THREE.DirectionalLight(0xfff0d2, 2.6);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xb8a274, 2.1));
+  const sun = new THREE.DirectionalLight(0xfff2d6, 3.1);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0004;
@@ -350,16 +351,12 @@ export function buildHub(scene: THREE.Scene): HubHandle {
   for (const v of [0, 1, 2]) {
     instanced(world, treeGeometry(v), vertexColorMaterial, L.trees.filter((t) => t.variant === v).map((t) => ({ x: t.x, z: t.z, rot: t.rot, s: 0.85 + rnd() * 0.45, color: tint() })));
   }
-  const car = carGeometries();
-  const paint = ['#c0392b', '#2c3e50', '#e8e6df', '#e1b12c', '#2f9e6a', '#7f8c8d', '#2f7fd0', '#8e44ad'].map((c) => new THREE.Color(c));
-  instanced(world, car.body, new THREE.MeshLambertMaterial({ color: 0xffffff }), pts(L.cars, (p) => ({ color: paint[p.variant % paint.length] })));
-  instanced(world, car.glass, new THREE.MeshLambertMaterial({ color: 0x1b2733 }), pts(L.cars), false);
-  instanced(world, car.wheels, vertexColorMaterial, pts(L.cars), false);
-  instanced(world, car.lights, vertexColorMaterial, pts(L.cars), false);
-
-  const bk = bikeGeometries();
-  instanced(world, bk.body, new THREE.MeshLambertMaterial({ color: 0xffffff }), pts(L.bikes, (p) => ({ color: paint[p.variant % paint.length] })));
-  instanced(world, bk.parts, vertexColorMaterial, pts(L.bikes), false);
+  // Parked cars and bikes: the village builders again, one draw per paint colour.
+  const paintHex = ['#c0392b', '#2c3e50', '#e8e6df', '#e1b12c', '#2f9e6a', '#7f8c8d', '#2f7fd0', '#8e44ad'];
+  paintHex.forEach((c, vi) => {
+    instanced(world, carGeo(c), vehicleMat, pts(L.cars.filter((p) => p.variant % paintHex.length === vi)));
+    instanced(world, bikeGeo(c), vehicleMat, pts(L.bikes.filter((p) => p.variant % paintHex.length === vi)));
+  });
 
   const lamp = lampGeometry();
   instanced(world, lamp.post, vertexColorMaterial, pts(L.lamps));

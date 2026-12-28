@@ -1,5 +1,13 @@
 import * as THREE from 'three';
 import { SIZE_CLASSES, type Breed } from '@dog/shared';
+// The characters are the village maps' models (one skinned, vertex-coloured mesh each), so every map looks the same.
+import { makeDog, makeMan, type Rig } from '../../village/src/rig';
+import { newPose, poseDog, poseMan, type DogPose, type ManMode } from '../../village/src/anim';
+
+const villageMat = () => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide });
+const sharedMat = villageMat();
+const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+
 
 export interface DogView {
   group: THREE.Group;
@@ -13,6 +21,10 @@ export interface DogView {
   hpWidth: number;
   walkPhase: number;
   scale: number;
+  /** The village rig and its pose state (dogs: pose, people: man). */
+  rig?: Rig;
+  pose?: DogPose;
+  man?: { mode: ManMode; t: number; phase: number; speed: number };
 }
 
 export interface DogLook {
@@ -74,44 +86,17 @@ function barSprite(color: number): THREE.Sprite {
  */
 export function createDogMesh(breed: Breed, look: DogLook): DogView {
   const scale = SIZE_CLASSES[breed.sizeClass].modelScale;
-  const coat = new THREE.MeshLambertMaterial({ color: colorFor(breed.id) });
-  const dark = new THREE.MeshLambertMaterial({ color: 0x2b2b2b });
+  const furColor = new THREE.Color(colorFor(breed.id));
+  const mat = villageMat(); // one per dog: the spawn shield fades it
+  const rig = makeDog(mat, { fur: hex(furColor.getHex()), belly: `#${furColor.clone().lerp(new THREE.Color('#fff4dc'), 0.6).getHexString()}`, accent: `#${furColor.clone().multiplyScalar(0.6).getHexString()}`, collar: look.labelColor ?? '#d5402b', scale });
   const group = new THREE.Group();
   const model = new THREE.Group();
   group.add(model);
-
-  const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    model.add(mesh);
-    return mesh;
-  };
-
-  box(0.3, 0.28, 0.7, coat, 0, 0.42, 0); // body
-  box(0.24, 0.24, 0.26, coat, 0, 0.55, 0.45); // head
-  box(0.14, 0.12, 0.16, dark, 0, 0.5, 0.64); // snout
-  box(0.06, 0.12, 0.08, dark, 0.1, 0.72, 0.42); // ears
-  box(0.06, 0.12, 0.08, dark, -0.1, 0.72, 0.42);
-  // Face details so the front of the dog reads clearly from the front camera.
-  const white = new THREE.MeshLambertMaterial({ color: 0xf4f1ea });
-  const black = new THREE.MeshLambertMaterial({ color: 0x0d0d0d });
-  box(0.075, 0.075, 0.03, white, 0.07, 0.6, 0.585);
-  box(0.075, 0.075, 0.03, white, -0.07, 0.6, 0.585);
-  box(0.04, 0.05, 0.035, black, 0.07, 0.6, 0.6);
-  box(0.04, 0.05, 0.035, black, -0.07, 0.6, 0.6);
-  box(0.07, 0.05, 0.03, black, 0, 0.53, 0.735); // nose
-  box(0.22, 0.12, 0.2, white, 0, 0.36, 0.3); // chest patch
-  const tail = box(0.06, 0.06, 0.28, coat, 0, 0.55, -0.45);
-  tail.rotation.x = -0.6;
+  model.add(rig.group);
+  rig.group.traverse((o) => { (o as THREE.Mesh).castShadow = true; });
+  const tail = new THREE.Mesh(new THREE.BufferGeometry());
   const legs: THREE.Mesh[] = [];
-  for (const [x, z] of [[0.11, 0.25], [-0.11, 0.25], [0.11, -0.25], [-0.11, -0.25]]) {
-    const leg = box(0.08, 0.3, 0.08, coat, x, 0.15, z);
-    leg.geometry.translate(0, -0.15, 0);
-    leg.position.y = 0.3;
-    legs.push(leg);
-  }
-  model.scale.setScalar(scale);
+  const coat = mat, dark = mat;
 
   const top = 1.05 * scale + 0.35;
   const sprite = nameSprite(look.label, look.labelColor ?? '#ffffff');
@@ -128,7 +113,7 @@ export function createDogMesh(breed: Breed, look: DogLook): DogView {
   hpBg.visible = hpFg.visible = !!look.showHp;
   group.add(hpBg, hpFg);
 
-  return { group, model, legs, tail, mats: [coat, dark], label: sprite, hpBg, hpFg, hpWidth, walkPhase: 0, scale };
+  return { group, model, legs, tail, mats: [mat], label: sprite, hpBg, hpFg, hpWidth, walkPhase: 0, scale, rig, pose: newPose() };
 }
 
 export function setHpBar(v: DogView, frac: number, alwaysShow: boolean) {
@@ -145,21 +130,14 @@ export function animateDog(v: DogView, speed: number, dt: number, t: number, ani
   const k = Math.min(1, dt * 14);
   v.walkPhase += dt * (4 + speed * 1.4);
   const downed = status === 'downed';
-  const amp = downed ? 0 : Math.min(0.9, speed * 0.12);
-  v.legs.forEach((leg, i) => {
-    const sign = i === 0 || i === 3 ? 1 : -1;
-    leg.rotation.x = Math.sin(v.walkPhase) * amp * sign;
-    leg.rotation.z = anim === 'pee' && i === 3 ? 1.1 : 0;
-  });
-  v.tail.rotation.y = Math.sin(t * 8) * (speed < 0.2 ? 0.5 : 0.25);
-
-  // Lunge forward on bite, growl crouch, lie on side when downed.
-  const targetZ = anim === 'bite' ? 0.45 * v.scale : 0;
-  v.model.position.z += (targetZ - v.model.position.z) * k;
+  if (v.rig && v.pose) {
+    const p = v.pose, mode = downed ? 'dazed' : anim === 'bite' ? 'lunge' : anim === 'pee' ? 'pee' : anim === 'eat' ? 'eat' : anim === 'growl_guard' ? 'growl' : anim === 'sleep' ? 'sleep' : speed > 0.35 ? 'move' : 'idle';
+    if (p.mode !== mode) { p.mode = mode; p.t = 0; }
+    p.speed = speed; p.bark = anim === 'bark' ? 0.22 : 0; poseDog(v.rig, p, dt);
+  }
   const targetRotZ = downed ? Math.PI / 2 : 0;
   v.model.rotation.z += (targetRotZ - v.model.rotation.z) * k;
-  v.model.position.y += ((downed ? 0.25 * v.scale : anim === 'growl_guard' ? -0.05 : 0) - v.model.position.y) * k;
-  v.model.rotation.x += ((anim === 'growl_guard' ? 0.25 : anim === 'bite' ? 0.2 : anim === 'eat' ? 0.5 : 0) - v.model.rotation.x) * k;
+  v.model.position.y += ((downed ? 0.25 * v.scale : 0) - v.model.position.y) * k;
 
   // Spawn shield / respawn invulnerability: pulsing translucency.
   const ghost = status === 'invulnerable';
@@ -218,28 +196,10 @@ export function createHumanMesh(id: string, role: string, name: string): DogView
   const group = new THREE.Group();
   const model = new THREE.Group();
   group.add(model);
-  const box = (w: number, hh: number, d: number, m: THREE.Material, x: number, y: number, z: number, isLimb = false) => {
-    const mesh = new THREE.Mesh(boxGeo(w, hh, d, isLimb), m);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    model.add(mesh);
-    return mesh;
-  };
-  const limb = (w: number, len: number, m: THREE.Material, x: number, y: number) => box(w, len, w, m, x, y, 0, true);
-  box(0.42, 0.62, 0.24, shirt, 0, 1.16, 0); // torso
-  box(0.2, 0.22, 0.2, skin, 0, 1.6, 0); // head
-  box(0.22, 0.08, 0.22, hair, 0, 1.73, -0.01);
-  box(0.04, 0.04, 0.03, eyeMat, -0.05, 1.62, 0.105);
-  box(0.04, 0.04, 0.03, eyeMat, 0.05, 1.62, 0.105);
-  if (st.hat) {
-    const hatMat = stdMat(st.hat, 1);
-    box(0.26, 0.07, 0.26, hatMat, 0, 1.76, 0);
-    box(0.34, 0.02, 0.34, hatMat, 0, 1.73, 0.02);
-  }
-  const legL = limb(0.16, 0.85, pants, -0.11, 0.85);
-  const legR = limb(0.16, 0.85, pants, 0.11, 0.85);
-  const armL = limb(0.12, 0.6, shirt, -0.28, 1.46);
-  const armR = limb(0.12, 0.6, shirt, 0.28, 1.46);
+  const hat: 'non' | 'cap' | undefined = role === 'vendor' ? 'non' : st.hat ? 'cap' : undefined;
+  const rig = makeMan(sharedMat, { shirt: hex(shirtColor.getHex()), pants: hex(st.pants), skin: hex(SKIN[h % SKIN.length]), hair: hex([0x2a1d14, 0x5a3a1e, 0xc9a45a, 0x1a1a1a][(h >> 3) % 4]), hat: hat ?? 'none' });
+  model.add(rig.group);
+  rig.group.traverse((o) => { (o as THREE.Mesh).castShadow = true; });
   const tail = new THREE.Mesh(new THREE.BufferGeometry());
 
   const sprite = nameSprite(name, st.label);
@@ -249,23 +209,12 @@ export function createHumanMesh(id: string, role: string, name: string): DogView
   const hpFg = barSprite(0x000000);
   hpBg.visible = hpFg.visible = false;
   group.add(hpBg, hpFg);
-  return { group, model, legs: [legL, legR, armL, armR], tail, mats: [skin, shirt, pants], label: sprite, hpBg, hpFg, hpWidth: 1, walkPhase: Math.random() * 6, scale: 1.75 };
+  return { group, model, legs: [], tail, mats: [], rig, man: { mode: 'idle', t: 0, phase: Math.random() * 6, speed: 0 }, label: sprite, hpBg, hpFg, hpWidth: 1, walkPhase: Math.random() * 6, scale: 1.75 };
 }
 
 export function animateHuman(v: DogView, speed: number, dt: number, anim: string) {
-  v.walkPhase += dt * (2 + speed * 3.2);
-  const amp = Math.min(0.7, speed * 0.4);
-  const [legL, legR, armL, armR] = v.legs;
-  const s = Math.sin(v.walkPhase) * amp;
-  legL.rotation.x = s;
-  legR.rotation.x = -s;
-  armL.rotation.x = -s * 0.8;
-  armR.rotation.x = s * 0.8;
-  if (anim === 'talk') {
-    // wave the right arm
-    armR.rotation.x = -2.6;
-    armR.rotation.z = Math.sin(v.walkPhase * 3) * 0.4;
-  } else {
-    armR.rotation.z = 0;
-  }
+  if (!v.rig || !v.man) return;
+  const m = v.man, mode: ManMode = anim === 'talk' ? 'laugh' : speed > 0.15 ? 'walk' : 'idle';
+  if (m.mode !== mode) { m.mode = mode; m.t = 0; }
+  m.speed = speed; poseMan(v.rig, m, dt);
 }

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { makeMaterials } from '../../../village/src/build';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HUB_LAYOUT, MAP_BOUNDS, PARKS, ROADS, WATER_RECTS, type BuildingDef, type Road } from '@dog/shared';
-import { concreteTexture, cobbleTexture, facadeMaterial, tintScale, grassTexture, gravelTexture, plainAsphalt, roadTexture, roofMaterial } from './textures';
+import { concreteTexture, cobbleTexture, grassTexture, gravelTexture, plainAsphalt, roadTexture } from './textures';
 import { treeGeometry, vertexColorMaterial } from './props';
 
 /** Helpers owned by hub.ts, passed in to avoid an import cycle. */
@@ -82,10 +83,19 @@ function chunked(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.M
 }
 
 /** Every outskirt building as a few merged meshes. UVs are scaled so a facade tile stays ~6 m x 6.4 m. */
+let vm: ReturnType<typeof makeMaterials> | null = null;
+const villageMats = () => (vm ??= makeMaterials(true));
+const PASTEL = ['#f0d9a8', '#e8c9a0', '#dfe5c6', '#f2c9b8', '#cfe0e8', '#efe6d2', '#e7b9a2', '#d9cfb9', '#f4e3b8', '#c9dcc0'];
+const TOWER = ['#9fc4d8', '#b8c9d6', '#a9bfc8', '#c6d3d9'];
+const ROOFS = ['#a85f3f', '#8f5a43', '#6b7075', '#7a6f66', '#b3654a'];
+const hash = (b: BuildingDef) => Math.abs(Math.floor(b.cx * 7.3 + b.cz * 3.1 + b.tint * 131)) % 1000;
+const rgb = (c: string): [number, number, number] => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; };
+function wallColor(b: BuildingDef) { const h = hash(b); return rgb((b.style === 'glass' || b.height > 45 ? TOWER : PASTEL)[h % (b.style === 'glass' || b.height > 45 ? TOWER.length : PASTEL.length)]); }
+function roofColor(b: BuildingDef) { return rgb(ROOFS[(hash(b) >> 2) % ROOFS.length]); }
+
 export function buildBlocks(parent: THREE.Object3D, list: BuildingDef[]) {
   const sides = new Map<string, THREE.BufferGeometry[]>();
   const tops = new Map<string, THREE.BufferGeometry[]>();
-  const mats = new Map<string, THREE.Material>();
   const CELL = 320; // chunks, so that the renderer can cull and shadow-cull them
   for (const b of list) {
     const w = b.hw * 2;
@@ -96,7 +106,7 @@ export function buildBlocks(parent: THREE.Object3D, list: BuildingDef[]) {
       const fw = f < 2 ? d : f >= 4 ? w : 1;
       for (let i = 0; i < 4; i++) {
         const v = f * 4 + i;
-        uv.setXY(v, uv.getX(v) * (fw / 6), uv.getY(v) * Math.max(1, b.floors / 2));
+        uv.setXY(v, uv.getX(v) * (fw / 8), uv.getY(v) * (b.height / 8));
       }
     }
     g.rotateY(b.rot);
@@ -109,29 +119,27 @@ export function buildBlocks(parent: THREE.Object3D, list: BuildingDef[]) {
     top.setIndex(faceIdx(2));
     g.dispose();
     const cell = `${Math.floor(b.cx / CELL)},${Math.floor(b.cz / CELL)}`;
-    // One material per style (not per colour variant): the variant is a vertex colour, so a chunk is a handful of draws.
-    const mk = b.style;
-    const key = `${mk}|${cell}`;
-    if (!mats.has(mk)) {
-      const m = facadeMaterial(b.style, 0, 6, 2).clone();
-      m.vertexColors = true;
-      mats.set(mk, m);
-    }
-    const [cr, cg, cb] = tintScale(b.style, b.tint);
+    // The village maps' look: plaster walls and corrugated-iron roofs in their own palette, as vertex colours on two shared materials.
+    const key = cell;
+    const [wr, wg, wb] = wallColor(b);
     const colors: number[] = [];
-    for (let i = 0; i < side.getAttribute('position').count; i++) colors.push(cr, cg, cb);
+    for (let i = 0; i < side.getAttribute('position').count; i++) colors.push(wr, wg, wb);
     side.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    const [rr_, rg, rb] = roofColor(b);
+    const rc: number[] = [];
+    for (let i = 0; i < top.getAttribute('position').count; i++) rc.push(rr_, rg, rb);
+    top.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3));
     (sides.get(key) ?? sides.set(key, []).get(key)!).push(side);
     (tops.get(cell) ?? tops.set(cell, []).get(cell)!).push(top);
   }
   for (const [key, geos] of sides) {
-    const mesh = new THREE.Mesh(mergeGeometries(geos, false)!, mats.get(key.slice(0, key.lastIndexOf('|')))!);
+    const mesh = new THREE.Mesh(mergeGeometries(geos, false)!, villageMats().stone);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     parent.add(mesh);
   }
   for (const list of tops.values()) {
-    const roof = new THREE.Mesh(mergeGeometries(list, false)!, roofMaterial);
+    const roof = new THREE.Mesh(mergeGeometries(list, false)!, villageMats().tile);
     roof.castShadow = true;
     roof.receiveShadow = true;
     parent.add(roof);

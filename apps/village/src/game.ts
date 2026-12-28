@@ -222,7 +222,7 @@ export class Game {
   protected jobs(): Mission[] {
     const near = this.nearest.bind(this);
     return [
-      { id: 'an', sky: 0, title: 'Dậy ăn sáng', text: () => 'Bát cơm bà Nụ để ngay sân. Lại gần rồi bấm nút vàng để ăn.', prog: () => '', done: () => this.n.eat > 0, at: () => BOWL },
+      { id: 'an', sky: 0, title: 'Dậy ăn sáng', text: () => 'Bát cơm bà Nụ để ngay sân. Lại gần là tự ăn.', prog: () => '', done: () => this.n.eat > 0, at: () => BOWL },
       { id: 'nhay', sky: 0, title: 'Bay qua tường', text: () => 'Bấm Phi để lao đi, sắp tới tường thì bấm Nhảy. Thử nhảy ra ngõ xem.', prog: () => '', done: () => this.n.hop > this.b0.hop, at: () => ({ x: -3, z: 21.8 }) },
       { id: 'dat', sky: 0, title: 'Sổ đỏ của chó', text: () => 'Tè vào cột điện, gốc cây hay bánh xe để nhận đất. Hết nước thì ra ao uống.', prog: () => `${Math.min(3, this.n.mark)}/3 chỗ`, done: () => this.n.mark >= 3, at: near(() => marks.filter((m) => !m.mine)) },
       { id: 'sua', sky: 0, title: 'Gọi cả xóm dậy', text: () => 'Sủa theo nhịp: vòng trắng chạm vòng vàng thì bấm tiếp. Bốn nhịp liền là cả xóm sủa theo.', prog: () => `Nhịp ${Math.min(4, this.chain)}/4`, done: () => this.n.chorus > this.b0.chorus },
@@ -382,6 +382,11 @@ export class Game {
     this.fov += ((sprint ? 9 : 0) - this.fov) * ease(5, dt);
 
     // Buttons
+    // Food is eaten by walking up to it (no button). Things that are stolen or carried (the ham, the bone for Bông, other people's plates) still need the yellow button.
+    if (!this.act && this.started && !this.over && !this.cut && !this.air && !this.carry && this.belly < 100) {
+      const f = this.foods.find((q) => q.back <= 0 && !q.steal && q.kind !== 'gio' && !(q.kind === 'bone' && this.mid === 'tan' && this.love.step === 4) && dist(q, d) < 1.1 && Math.abs(q.y - d.y) < 1.2);
+      if (f) { this.act = { type: 'eat', t: 0, dur: 0.95, to: f }; d.yaw = Math.atan2(f.x - d.x, f.z - d.z); }
+    }
     const ctx = this.context(); if (!this.act || this.act.type === 'sleep') setAct(ctx.label, ctx.icon, ctx.hot);
     if (pr.bark) this.bark(); if (this.air) { /* paws off the ground: only barking */ } else if (pr.act && (!this.act || this.act.type === 'sleep')) ctx.run(); else if (pr.pee && !this.act) this.pee(); else if (pr.poop && !this.act) this.poopNow(); else if (pr.lick && !this.act) this.lick();
     this.clearPress(); if (this.act) this.stepAct(dt, awake);
