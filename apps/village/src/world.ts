@@ -45,7 +45,11 @@ export const cutaway = {
   },
   set(on: boolean) { for (const m of this.mats) { if (on) m.defines!.CUTAWAY = 1; else delete m.defines!.CUTAWAY; m.needsUpdate = true; } },
 };
-export const LIMIT = { x0: -49, x1: 49, z0: -50, z1: 56 };
+export const LIMIT = { x0: -49, x1: 94, z0: -50, z1: 56 };
+/** Xóm quê's river, east of the village: straight, N-S, `w` metres either side of `x`. The bridge at z = 4 is level ground. Off on every other map. */
+export const river = { on: false, x: 80, w: 4.5 };
+/** Half the width of the sun's shadow box: the bigger Xóm quê needs more than the others. */
+export const SHADOW = { half: 68 };
 
 const LAT = '#dd9d62', LAT2 = '#d08c55', ROOF = '#bd6844', WOOD = '#7d4a2e', DARK = '#553221', BRICK = '#d69a78', LANE = '#d2b092', LEAF = '#5f8f3a', GOLD = '#dfb24e';
 export const solid = (x: number, z: number, w: number, d: number, h = 2) => boxes.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h });
@@ -58,6 +62,7 @@ export function groundY(x: number, z: number) {
   if (land.y) return land.y(x, z);
   const d = Math.hypot(x - pond.x, z - pond.z);
   if (d < pond.r) return -0.42 * Math.min(1, (pond.r - d) / 1.2);
+  if (river.on && Math.abs(z - 4) > 2.3) { const e = Math.abs(x - river.x); if (e < river.w) return -0.42 * Math.min(1, (river.w - e) / 1.2); }
   return 0;
 }
 
@@ -298,7 +303,7 @@ export function buildWorld(scene: THREE.Scene) {
 
   // Bamboo hedge and rice fields around the village
   for (let x = -50; x <= 50; x += 5) { bamboo(b, x, -53); if (Math.abs(x) > 27) bamboo(b, x, 35.5); }
-  for (let z = -48; z <= 32; z += 5) { bamboo(b, -52, z); bamboo(b, 52, z); }
+  for (let z = -48; z <= 32; z += 5) { bamboo(b, -52, z); bamboo(b, 96, z); } // the east hedge now stands behind the river
   for (let i = -3; i <= 3; i++) for (let j = 0; j < 3; j++) b.floor(i * 26 - 12, 59 + j * 22, i * 26 + 12, 79 + j * 22, -0.3, ['#9cc04a', '#b7c44c', '#8db643'][(i + j + 9) % 3]);
   for (let i = 0; i < 520; i++) { const x = rr(-60, 60), z = rr(59.5, 88); if (Math.abs(x) < 2.6) continue; b.cyl(x, -0.32, z, 0.2, 0.02, rr(0.5, 0.75), 3, '#a9c954', { jit: 0.05 }); }
   b.floor(-2.4, 38, 2.4, 110, 0.015, '#b99c6b');
@@ -318,7 +323,50 @@ export function buildWorld(scene: THREE.Scene) {
   sign.add(4, 0, 3.55, 40.55, 3.4, 0.55, 0); sign.add(4, 0, 3.55, 35.45, 3.4, 0.55, Math.PI); sign.add(5, 0, 3.05, -37.0, 4.4, 0.62, 0);
   b.box(0, 3.2, 40.48, 3.6, 0.66, 0.08, '#7c1f14').box(0, 3.2, 35.52, 3.6, 0.66, 0.08, '#7c1f14').box(0, 2.68, -37.1, 4.6, 0.74, 0.08, '#4a1410');
 
-  boxes.push({ x0: -60, x1: 60, z0: -60, z1: LIMIT.z0, h: 9 }, { x0: -60, x1: LIMIT.x0, z0: -60, z1: 60, h: 9 }, { x0: LIMIT.x1, x1: 60, z0: -60, z1: 60, h: 9 }, { x0: -60, x1: 60, z0: LIMIT.z1, z1: 62, h: 0 }, { x0: -60, x1: -27, z0: 32.5, z1: 60, h: 6 }, { x0: 27, x1: 60, z0: 32.5, z1: 60, h: 6 });
+  // ---- East of the village: a river with a bridge, three more yards, two huts across the water, a second well and a banyan at the head of the village.
+  // Everything is added last so the old scenery and the saved flag numbers stay where they were.
+  river.on = true; SHADOW.half = 100; const RV = river, rx0 = RV.x - RV.w, rx1 = RV.x + RV.w, W3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  b.floor(52, -52, rx0, 58, 0, '#b59a62').floor(rx1, -52, 100, 58, 0, '#b59a62');
+  for (let z = -52; z < 58; z += 6) b.floor(rx0, z, rx1, Math.min(58, z + 6), -0.16, ((z + 52) / 6) % 2 ? '#5f8d74' : '#64947a');
+  b.floor(rx0, 58, rx1, 130, -0.3, '#64947a').floor(rx0, -130, rx1, -52, -0.3, '#64947a');
+  for (let z = -52, i = 0; z < 58; z += 8, i++) for (const x of [rx0, rx1]) b.box(x, -0.6, Math.min(54, z + 4), 0.14, 0.62, Math.min(8, 58 - z), i % 2 ? LAT2 : LAT, { tex: 'stone' });
+  for (let i = 0; i < 70; i++) { const side = i % 2 ? rx1 + 0.4 : rx0 - 0.4, z = rr(-50, 56); b.bar([side, 0, z], [side + rr(-0.15, 0.15), rr(0.9, 1.6), z], 0.03, '#6f9a45', 3).ball(side, rr(1.0, 1.6), z, 0.05, 0.12, 0.05, '#8a6a3a', { det: 0 }); }
+  for (let i = 0; i < 14; i++) { const x = rr(rx0 + 0.8, rx1 - 0.8), z = rr(-50, 56); if (Math.abs(z - 4) < 3) continue; b.cyl(x, -0.15, z, rr(0.3, 0.5), 0.35, 0.03, 8, '#4d8b4a', { jit: 0.05 }); }
+  for (let i = 0; i < 50; i++) { const x = rr(52, 98), z = rr(-50, 56); if (x > rx0 - 1 && x < rx1 + 1) continue; b.ball(x, 0.02, z, rr(0.3, 0.9), 0.05, rr(0.3, 0.8), '#87a048', { det: 0, jit: 0.05 }); }
+  // the lane carries on to the bridge and over it
+  const bx0 = rx0 - 1.2, bx1 = rx1 + 1.2;
+  b.floor(48, 2, bx0, 6, 0.02, LANE, 'brick').floor(bx1, 2, 94, 6, 0.02, LANE, 'brick');
+  b.box(RV.x, -0.14, 4, bx1 - bx0, 0.16, 3.8, WOOD).floor(bx0, 2.1, bx1, 5.9, 0.03, '#9a6a40', 'brick');
+  for (const x of [RV.x - 3.2, RV.x, RV.x + 3.2]) for (const z of [2.3, 5.7]) b.cyl(x, -0.5, z, 0.13, 0.13, 0.62, 6, DARK);
+  for (const z of [2.0, 6.0]) { b.bar([bx0, 1.0, z], [bx1, 1.0, z], 0.05, DARK, 5); for (let x = bx0 + 0.4; x < bx1; x += 2) b.bar([x, 0, z], [x, 1.05, z], 0.05, DARK, 5); solid((bx0 + bx1) / 2, z, bx1 - bx0, 0.2, 1.1); }
+  // a sampan moored on the north reach
+  b.box(RV.x + 1, -0.14, -24, 1.5, 0.4, 4.6, '#6e4a2c').box(RV.x + 1, 0.1, -24, 1.1, 0.04, 4.2, '#a67c52').box(RV.x + 1, 0.1, -22.3, 1.7, 0.18, 0.12, '#5a3a22').box(RV.x + 1, 0.1, -25.7, 1.7, 0.18, 0.12, '#5a3a22').bar([RV.x + 1, 0.15, -21], [RV.x + 1, 1.1, -19.6], 0.04, WOOD); solid(RV.x + 1, -24, 1.5, 4.6, 0.6);
+  // three more yards on the east side, and two huts on the far bank
+  compound(b, 52, 9, 66, 28, 'N', 59); house(b, 59, 24.2, 11, 5, -1); palm(b, 63.5, 12.5, 7); banana(b, 54, 12); hay(b, 56, 14);
+  compound(b, 52, -24, 66, -1, 'S', 59); house(b, 59, -20.4, 11, 5, 1); palm(b, 63.5, -4, 7.4); banana(b, 54, -5); hay(b, 55.5, -8);
+  compound(b, 52, -48, 66, -27, 'W', -37); house(b, 59, -42.5, 11, 5, 1); palm(b, 63.5, -30, 7); banana(b, 54, -31);
+  house(b, 89.5, -14, 7, 4.2, -1); banana(b, 92, -8); hay(b, 86.8, -8); palm(b, 92, -20, 7);
+  house(b, 89.5, 22, 7, 4.2, 1); palm(b, 92, 28, 7.2); banana(b, 87, 29); hay(b, 92, 15.5);
+  tree(b, 88, -34, 3); tree(b, 90, 30, 2.8); tree(b, 72, -34, 2.8); tree(b, 72, 29, 2.6, '#f0b632');
+  pole(b, 60, 7); wire(b, [44, 6.6], [60, 7]); pole(b, 88, 7); wire(b, [60, 7], [88, 7]);
+  // the banyan at the head of the village, by the bridge, with a tiny shrine and a bench
+  const ax = 70, az = 12;
+  for (let i = 0; i < 9; i++) { const a = i * 0.7; b.bar([ax + Math.cos(a) * 1.3, 0, az + Math.sin(a) * 1.3], [ax + Math.cos(a) * 0.35, 4.2, az + Math.sin(a) * 0.35], 0.42, i % 2 ? '#7d6a52' : '#8a7659', 6, 0.3); }
+  for (let i = 0; i < 12; i++) { const a = i * 0.52, r = rr(2.2, 3.6); b.bar([ax + Math.cos(a) * r, 0, az + Math.sin(a) * r], [ax + Math.cos(a) * r * 0.9, 5.2, az + Math.sin(a) * r * 0.9], 0.06, '#94815f', 4); }
+  for (let i = 0; i < 13; i++) { const a = i * 2.4, r = i ? rr(2, 4) : 0; b.ball(ax + Math.cos(a) * r, rr(5.6, 7.6), az + Math.sin(a) * r, rr(2.2, 3), rr(1.4, 2), rr(2.2, 3), i % 3 ? '#4f7d34' : '#679344', { jit: 0.03, ry: a }); }
+  rounds.push({ x: ax, z: az, r: 1.75 });
+  b.box(67.6, 0, 9.2, 1.0, 0.7, 0.8, LAT, { tex: 'stone' }).box(67.6, 0.7, 9.2, 1.3, 0.12, 1.1, '#a85f3f', { tex: 'tile' }).cyl(67.6, 0.82, 9.2, 0.04, 0.04, 0.3, 5, '#d5402b'); solid(67.6, 9.2, 1.0, 0.8, 0.82);
+  b.box(72.4, 0, 8.4, 2.2, 0.45, 0.6, '#9da7ad', { tex: 'stone' }); solid(72.4, 8.4, 2.2, 0.6, 0.5);
+  // the second well, with a roof over it
+  const wx = 70.5, wz = -8;
+  b.cyl(wx, 0, wz, 1.25, 1.2, 0.72, 14, LAT, { tex: 'stone' }).cyl(wx, 0.72, wz, 1.32, 1.32, 0.1, 14, '#d5b08c').cyl(wx, 0.825, wz, 1, 1, 0.01, 14, '#2f5560').cyl(wx, 0.004, wz, 2.6, 2.6, 0.03, 18, '#a97a58');
+  for (const s of [-1, 1]) b.bar([wx + s * 0.95, 0.7, wz], [wx + s * 0.95, 2.4, wz], 0.07, DARK); b.bar([wx - 0.95, 2.35, wz], [wx + 0.95, 2.35, wz], 0.07, DARK).box(wx, 2.4, wz, 2.5, 0.1, 1.7, '#a85f3f', { tex: 'tile' }).box(wx, 2.5, wz, 1.2, 0.2, 0.9, '#bd6844');
+  b.cyl(wx + 1.9, 0, wz + 1.5, 0.17, 0.21, 0.3, 9, '#9da7ad'); WATER.push({ x: wx + 1.9, z: wz + 1.5, r: 1.3 });
+  rounds.push({ x: wx, z: wz, r: 1.3, h: 0.83 });
+  for (let z = -48; z <= 52; z += 7) WATER.push({ x: RV.x, z, r: RV.w + 1.2 });
+  mark(ax, az, 3, 'cây đa đầu làng', 50, 'Cụ đa đầu làng nghe đủ chuyện'); mark(wx, wz, 2.2, 'giếng đầu làng', 40, 'Giếng này nước ngọt, giờ thơm thêm'); mark(RV.x - 5.4, 18, 2.2, 'bờ sông', 50, 'Dòng sông này giờ có mùi Mực'); mark(62, 7.5, 1.4, 'cột điện bên sông', 45);
+
+  boxes.push({ x0: -60, x1: 130, z0: -60, z1: LIMIT.z0, h: 9 }, { x0: -60, x1: LIMIT.x0, z0: -60, z1: 60, h: 9 }, { x0: LIMIT.x1, x1: 130, z0: -60, z1: 60, h: 9 }, { x0: -60, x1: 130, z0: LIMIT.z1, z1: 62, h: 0 }, { x0: -60, x1: -27, z0: 32.5, z1: 60, h: 6 }, { x0: 27, x1: 130, z0: 32.5, z1: 60, h: 6 });
   b.floor(RICE.x - RICE.w / 2, RICE.z - RICE.d / 2, RICE.x + RICE.w / 2, RICE.z + RICE.d / 2, 0.035, '#e8bd45'); for (let i = 0; i < 6; i++) b.box(RICE.x - 1.9 + i * 0.76, 0.035, RICE.z, 0.16, 0.035, RICE.d - 0.3, '#f3d16a');
   const q = new Batch(); hay(q, NEST.x, NEST.z); const nest = new THREE.Mesh(q.single(), mats.plain); scene.add(nest); // its own mesh, because it shakes
   for (const m of b.meshes(mats)) scene.add(m);

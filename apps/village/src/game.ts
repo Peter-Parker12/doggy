@@ -10,7 +10,7 @@ import { BONG, BONG_YES, L, NIGHT, RANKS, VEN, pick } from './lines';
 import type { Deed, Pal, Pals } from './pals';
 import { makeDog, makeGoose, makeMan, type DogLook, type ManLook, type Rig } from './rig';
 import { banner, bar, clearFloats, el, job, pop, say, setAct, sheet, talk } from './ui';
-import { BED, BOWL, FEAST, HAY, LIMIT, NEST, RICE, WATER, blocked, buildWorld, cutaway, collide, groundY, standY, wallAt, land, marks, motorbike, onLane, pond, type Mark } from './world';
+import { BED, BOWL, FEAST, HAY, LIMIT, NEST, RICE, SHADOW, WATER, blocked, buildWorld, cutaway, collide, groundY, standY, wallAt, land, marks, motorbike, onLane, pond, type Mark } from './world';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -88,7 +88,7 @@ export class Game {
   started = false; paused = false; over = false;
   score = 0; best = 0; combo = 0; comboT = 0; time = 0;
   belly = 22; bladder = 45; power = 100; oai = 6; ammo = 0;
-  n = { lick: 0, hop: 0, eat: 0, mark: 0, chorus: 0, gio: 0, slip: 0, dodge: 0, bark: 0, sleep: 0, scare: 0, met: 0, leg: 0, win: 0, goose: 0, ga: 0, kids: 0, guard: 0 };
+  n = { spoil: 0, shoo: 0, lick: 0, hop: 0, eat: 0, mark: 0, chorus: 0, gio: 0, slip: 0, dodge: 0, bark: 0, sleep: 0, scare: 0, met: 0, leg: 0, win: 0, goose: 0, ga: 0, kids: 0, guard: 0 };
   /** Finished missions, by id. */
   did = new Set<string>();
   mi = 0; protected jobDone = 0; protected b0 = { ...this.n };
@@ -132,7 +132,7 @@ export class Game {
   constructor(protected camera: THREE.PerspectiveCamera, protected renderer: THREE.WebGLRenderer) {
     this.mats = this.place(); const mats = this.mats, mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.scene.fog = new THREE.Fog('#ffffff', 45, 175); this.scene.add(this.sun, this.sun.target, this.hemi);
-    this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); const sc = this.sun.shadow.camera; sc.left = sc.bottom = -68; sc.right = sc.top = 68; sc.near = 1; sc.far = 240; this.sun.shadow.bias = -0.0012; this.sun.shadow.normalBias = 0.05;
+    this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); const sc = this.sun.shadow.camera; sc.left = sc.bottom = -SHADOW.half; sc.right = sc.top = SHADOW.half; sc.near = 1; sc.far = 240; this.sun.shadow.bias = -0.0012; this.sun.shadow.normalBias = 0.05;
     this.buildDome(); this.cast(mat);
 
     const g = shape, inst = this.many.bind(this);
@@ -204,6 +204,13 @@ export class Game {
       { name: 'Anh Tuấn', look: { shirt: '#3c78c2', pants: '#2d333d', hold: 'phone' }, x: -1.0, z: -20, rest: 'idle', route: [[-1.0, -26], [-1.0, 30]], lick: 'Khoan em, có con chó đang hôn anh.', lines: ['Alo? Sóng yếu quá.', 'Để anh chuyển khoản.', 'Ờ ờ, anh đang nhìn đường mà.'] },
       { name: 'Thằng Tí', look: { shirt: '#d5402b', pants: '#2f6fae', scale: 0.72 }, x: 8, z: -4.5, rest: 'idle', gives: 1, route: [[8, -4.5], [14, -7], [12, -12.5], [5.5, -15], [4.5, -7]], lick: 'Hí hí! Nữa đi, nữa đi!', lines: ['Mực ơi, ra đây!', 'Chó ơi là chó!', 'Đuổi bắt không?'] },
       { name: 'Cô Ba tạp hoá', look: { shirt: '#c04a78', pants: '#3a3040', hat: 'bun' }, x: 16, z: -17.45, rest: 'idle', yaw: 0, gives: 1, lick: 'Liếm thế là trừ nợ à?', lines: ['Mua gì em ơi?', 'Con Mực còn nợ cô cái bánh.', 'Có pate mới về nè!'] },
+      // The east bank (added last: saved friendships are kept by position in this list)
+      { name: 'Bác Sáu câu cá', look: { shirt: '#b9a574', pants: '#5a4a3a', hair: '#cfcac0', hat: 'non', hold: 'fan' }, x: 73.6, z: -14, rest: 'sit', yaw: Math.PI / 2, gives: 1, lick: 'Khẽ thôi, cá nó nghe thấy!', lines: ['Cả buổi chưa dính con nào.', 'Câu cá cũng như tán gái, phải kiên nhẫn.', 'Suỵt! Cá cắn câu kìa... à nhầm, lá rơi.'] },
+      { name: 'Cô Hoa gánh nước', look: { shirt: '#4f8f76', pants: '#2c2a33', hat: 'non', hair: '#2a2420' }, x: 52, z: 4, rest: 'idle', route: [[52, 4], [73, 4], [73, 9], [73, 4]], lick: 'Ơ hay, đổ nước bây giờ!', lines: ['Giếng đầu làng nước ngọt nhất vùng.', 'Gánh hai thùng mà mỏi cả vai.', 'Chó nhà ai đây, ngoan thế.'] },
+      { name: 'Chú Ba xe ôm', look: { shirt: '#c9902b', pants: '#2d333d', hat: 'cap', cap: '#b8321f', hold: 'phone' }, x: 68, z: 7.4, rest: 'idle', yaw: -1.6, lick: 'Chú đang gọi khách, đừng liếm!', lines: ['Alo, anh đi đâu? Qua sông là chú chở.', 'Cầu mới, xe chạy êm ru.', 'Hôm nay vắng khách quá.'] },
+      { name: 'Bé Na', look: { shirt: '#e0487f', pants: '#2f6fae', hair: '#2a2420', scale: 0.72 }, x: 62, z: 5, rest: 'idle', gives: 1, route: [[62, 5], [73, 7], [73, 0], [64, 2]], lick: 'Hí hí, nhột quá!', lines: ['Cây đa có ma thật không hả chó?', 'Qua cầu cùng Na đi!', 'Mực ơi, bắt tay nào!'] },
+      { name: 'Ông Năm đánh cờ', look: { shirt: '#8a6f4f', pants: '#3a3a42', hair: '#ece9e2', hold: 'fan' }, x: 72.4, z: 9.5, rest: 'sit', yaw: Math.PI, gives: 1, lick: 'Hà, đang đi nước quan trọng!', lines: ['Chiếu tướng! ...à không, chưa.', 'Dưới gốc đa mát nhất làng.', 'Cụ đa này già hơn cả ông.'] },
+      { name: 'Bà Sáu chăn vịt', look: { shirt: '#9a6a8a', pants: '#2a2523', hat: 'non', hold: 'broom' }, x: -24, z: 31, rest: 'idle', route: [[-24, 31], [-9, 31]], lick: 'Ối giời, nước dãi đầy tay!', lines: ['Vịt đâu, vịt ơi, về ao nào!', 'Chó đừng có đuổi vịt của bà.', 'Hôm nay vịt đẻ sai lắm.'] },
     ];
     this.men = men.map((d) => new Man(d, mat)); for (const m of this.men) this.scene.add(m.rig.group);
 
@@ -240,11 +247,17 @@ export class Game {
       { id: 'dat', sky: 0, title: 'Sổ đỏ của chó', text: () => 'Tè vào cột điện, gốc cây hay bánh xe để nhận đất. Hết nước thì ra ao uống.', prog: () => `${Math.min(3, this.n.mark)}/3 chỗ`, done: () => this.n.mark >= 3, at: near(() => marks.filter((m) => !m.mine)) },
       { id: 'sua', sky: 0, title: 'Gọi cả xóm dậy', text: () => 'Sủa theo nhịp: vòng trắng chạm vòng vàng thì bấm tiếp. Bốn nhịp liền là cả xóm sủa theo.', prog: () => `Nhịp ${Math.min(4, this.chain)}/4`, done: () => this.n.chorus > this.b0.chorus },
       { id: 'liem', sky: 0, title: 'Rửa mặt cho cả xóm', text: () => 'Lại gần người ta rồi bấm Liếm để kết thân. Bị rượt mà liếm kịp thì được tha.', prog: () => `${Math.min(3, this.men.filter((m) => m.friend).length)}/3 người`, done: () => this.men.filter((m) => m.friend).length >= 3, at: near(() => this.men.filter((m) => !m.friend)) },
+      { id: 'ban', sky: 0, title: 'Làm quen bờ đông', text: () => 'Làng mở rộng ra tới sông, có người lạ mặt. Lại gần rồi bấm Liếm để kết thân với ba người.', prog: () => `${Math.min(3, this.men.slice(8, 13).filter((m) => m.friend).length)}/3 người`, done: () => this.men.slice(8, 13).filter((m) => m.friend).length >= 3, at: near(() => this.men.slice(8, 13).filter((m) => !m.friend && !m.hidden)) },
+      { id: 'cau', sky: 0, title: 'Qua cầu mới', text: () => (this.bridge ? 'Về lại làng nào, qua cầu lần nữa.' : 'Cầu gỗ mới bắc qua sông. Chạy sang bờ bên kia xem có gì.'), prog: () => (this.bridge ? 'Quay về' : 'Sang sông'), done: () => { const x = this.dog.x; if (this.bridge === 0 && x > 86) { this.bridge = 1; pop('Bờ bên kia!', this.dog.pos()); } else if (this.bridge === 1 && x < 60) this.bridge = 2; return this.bridge === 2; }, at: () => (this.bridge ? { x: 56, z: 4 } : { x: 90, z: 4 }), start: () => { this.bridge = 0; } },
       { id: 'can', sky: 0, title: 'Dạy cho Vàng một bài', text: () => 'Vàng tè đè lên đất của mình. Lại gần rồi bấm Cắn. Nó gừ là sắp lao tới: né ra, đợi nó hụt rồi cắn tiếp.', prog: () => (this.foe ? (this.foe.st === 'daze' ? 'Nó choáng rồi, cắn!' : this.foe.st === 'wind' ? 'Né ngay!' : '') : ''), done: () => this.n.win > this.b0.win, at: () => this.vang, start: () => { this.vangPal = 0; } },
       { id: 'gio', note: 'Buổi trưa', sky: 1, title: 'Trộm giò nhà trưởng thôn', text: () => (this.carry ? 'Chạy! Tha giò về đống rơm nhà mình.' : 'Nhà trưởng thôn đang có cỗ. Cây giò nằm giữa mâm.'), prog: () => (this.carry ? 'Né dép!' : ''), start: () => { for (const f of this.foods) if (f.kind === 'gio' && !this.carry) f.back = 0; }, done: () => this.n.gio > this.b0.gio, at: () => (this.carry ? HAY : FEAST) },
       { id: 'ga', sky: 1, title: 'Đuổi gà khỏi sân thóc', text: () => 'Bà Nụ đi đồng, dặn trông sân thóc. Phi thẳng vào lũ gà hoặc sủa cho chúng chạy.', prog: () => `${Math.min(15, this.n.ga - this.b0.ga)}/15 lượt gà`, done: () => this.n.ga - this.b0.ga >= 15, at: () => RICE, start: () => { for (const h of this.hens) if (!h.duck) { h.home = { x: RICE.x + rand(-1.6, 1.6), z: RICE.z + rand(-1, 1) }; h.x = RICE.x + rand(-5, 2); h.z = RICE.z + rand(-2.5, 5); collide(h, 0.15); } } },
+      { id: 'bat', note: 'Coi chừng', sky: 1, title: 'Né người bắt chó', text: () => 'Hai gã bắt chó đang rải bả. Thịt có khói xanh là bả, đừng ăn! Sống sót 90 giây.', prog: () => `${Math.min(90, Math.floor(this.catchers.safeSec))}/90 giây`, done: () => this.catchers.safeSec >= 90, at: near(() => this.catchers.where()), start: () => { this.catchers.hunt = true; this.catchers.summon(); } },
+      { id: 'pha', sky: 1, title: 'Phá bả của chúng', text: () => 'Lại gần miếng thịt có khói xanh rồi bấm Tè. Bả bị tè lên là hỏng. Phá hai miếng.', prog: () => `${Math.min(2, this.n.spoil - this.b0.spoil)}/2 miếng`, done: () => this.n.spoil - this.b0.spoil >= 2, at: near(() => this.catchers.lures()), start: () => { this.catchers.hunt = true; this.catchers.summon(); } },
+      { id: 'doa', sky: 1, title: 'Đuổi người bắt chó', text: () => 'Lại gần một gã bắt chó (trong chừng 9 m) rồi Sủa to. Hai gã nhát lắm. Đuổi hai lần.', prog: () => `${Math.min(2, this.n.shoo - this.b0.shoo)}/2 lần`, done: () => this.n.shoo - this.b0.shoo >= 2, at: near(() => this.catchers.where()), start: () => { this.catchers.hunt = true; this.catchers.summon(); } },
       { id: 'min', note: 'Buổi chiều', sky: 2, title: 'Mìn giữa ngõ', text: () => 'Ị một bãi giữa đường làng rồi chờ người trượt chân. Chưa có đạn thì đi ăn đã.', prog: () => (this.ammo ? `Đạn: ${this.ammo}` : this.poops.length ? 'Chờ con mồi...' : 'Hết đạn, đi ăn!'), done: () => this.n.slip > this.b0.slip, at: () => (this.ammo ? { x: -1, z: Math.max(-22, Math.min(28, this.dog.z)) } : this.poops.length ? null : near(() => this.foods.filter((f) => f.back <= 0 && f.kind !== 'gio'))()) },
       { id: 'duong', sky: 2, title: 'Vua mặt đường', text: () => 'Nằm ngủ giữa đường làng cho xe phải né. Đại ca là phải thế.', prog: () => `${Math.min(2, this.n.dodge - this.b0.dodge)}/2 xe né`, done: () => this.n.dodge - this.b0.dodge >= 2, at: () => (onLane(this.dog.x, this.dog.z) ? null : { x: 0.8, z: 14 }) },
+      { id: 'co', sky: 2, title: 'Cắm cờ bờ đông', text: () => 'Tè lên cây đa, giếng, bờ sông hay cột điện phía bên cầu. Chiếm ba chỗ.', prog: () => `${Math.min(3, marks.slice(-4).filter((m) => m.mine).length)}/3 chỗ`, done: () => marks.slice(-4).filter((m) => m.mine).length >= 3, at: near(() => marks.slice(-4).filter((m) => !m.mine)) },
       { id: 'tan', sky: 2, title: 'Tán đổ Bông', text: () => ['Bông ở sân nhà bà Lụa. Chải chuốt gì chưa? Lại gần rồi bấm Tán.', 'Bông thích trai khoẻ. Đứng gần rồi bấm Nhảy.', 'Bông muốn nghe hát. Sủa đúng nhịp ba tiếng liền.', 'Bông chê hôi. Đứng riêng ra rồi bấm Liếm để tắm.', this.carry ? 'Tha xương về tặng Bông.' : 'Kiếm cục xương làm quà. Lại gần xương rồi bấm Tha.', 'Vàng cũng đến tán Bông. Cắn cho nó về!', 'Bông hẹn ở đống rơm. Lại gần đống rơm rồi bấm nút vàng.', ''][this.love.step], prog: () => `Tim: ${Math.min(6, this.love.step)}/6`, done: () => this.love.step >= 7, at: () => [this.bong, this.bong, this.bong, this.bong, this.carry ? this.bong : near(() => this.foods.filter((f) => f.back <= 0 && f.kind === 'bone'))(), this.vang, NEST, null][this.love.step], start: () => { this.love.step = 0; this.bong.x = 13.5; this.bong.z = 20.6; } },
       { id: 'ngong', sky: 2, title: 'Trùm ngỗng đầu làng', text: () => 'Cổ nó dài, cắn thẳng là bị mổ. Nó cúi cổ là sắp lao: né ra, đợi nó choáng rồi Cắn. Đặt mìn cho nó giẫm cũng được.', prog: () => (this.foe ? (this.foe.st === 'daze' ? 'Nó choáng rồi, cắn!' : this.foe.st === 'wind' ? 'Né ngay!' : '') : 'Ra ngoài cổng làng'), done: () => this.n.goose > this.b0.goose, at: () => this.goose, start: () => this.clearRoad() },
       { id: 'trong', note: 'Trời tối', sky: 3, title: 'Trông nhà cho bà Nụ', text: () => 'Khách quen: Liếm chào, đừng sủa. Shipper: sủa một tiếng gọi bà. Trộm: lại gần mà Cắn, hoặc sủa ba nhịp.', prog: () => `Khách ${Math.min(NIGHT.length, this.guard.i)}/${NIGHT.length}`, done: () => this.guard.i >= NIGHT.length && !this.guard.m, at: () => (this.guard.m && this.guard.go === 'in' ? this.guard.m : { x: -6.5, z: 18 }), start: () => { this.clearRoad(); this.guard = { i: 0, m: null, wait: 5, wp: 0, go: 'in', talk: 0 }; this.nu('Bà ngủ đây, trông nhà nhé con.'); } },
@@ -320,7 +333,7 @@ export class Game {
   protected enter() {
     const m = this.missions[this.mi]; this.b0 = { ...this.n }; this.endFoe(); if (this.guard.m) this.guard.m.hidden = true; this.guard.m = null; this.ven.hidden = this.did.has('hen');
     for (const q of this.men) { const away = m.id === 'trong'; if (away !== q.hidden) { q.hidden = away; q.chase = 0; q.back = false; q.x = away ? 500 : q.home.x; q.z = away ? 500 : q.home.z; } } // the village sleeps: far away, so nobody can be barked at or licked
-    m.start?.(); this.setSky(m.sky); return m;
+    this.catchers.hunt = false; m.start?.(); this.setSky(m.sky); return m;
   }
   protected clearRoad() { for (const b of this.bikes) { b.delay = 6; b.mesh.visible = false; } }
   protected later(t: number, f: () => void) { this.soon.push({ t, f }); }
@@ -455,7 +468,7 @@ export class Game {
   protected bark() {
     const d = this.dog; if (this.act && !['sleep'].includes(this.act.type)) return; if (this.act) this.endAct();
     if (this.carry) { pop(this.carry === 'bone' ? 'Mồm đang ngậm xương!' : this.carry === 'gio' ? 'Mồm đang ngậm giò!' : 'Mồm đang ngậm đồ!', d.pos(), 'bad'); return; }
-    const gap = this.time - this.barkAt; if (gap < 0.2) return; this.chain = gap > 0.4 && gap < 0.86 ? Math.min(5, this.chain + 1) : 1; this.barkAt = this.time; this.n.bark++;
+    const gap = this.time - this.barkAt; if (gap < 0.2) return; this.chain = gap > 0.4 && gap < 0.86 ? Math.min(5, this.chain + 1) : 1; this.barkAt = this.time; this.n.bark++; if (this.catchers.scare(d)) this.n.shoo++;
     const c = this.chain, R = 3.5 + c * 2.3; d.pose.bark = 0.22; sfx.bark(1.05 - c * 0.05, 0.6 + c * 0.1); this.shake = 0.02 * c; pop(['Gâu!', 'Gâu gâu!', 'GÂU!', 'GÂU GÂU!', 'GẤUUU!'][c - 1], d.pos().add(this.fwd(0.4).sub(V(d.x, 0, d.z))), c > 2 ? 'big' : '');
     let hit = 0; for (const m of this.men) if (dist(m, d) < R && m.scare <= 0 && m.mode !== 'slip' && m.mode !== 'sit') { m.scare = 5; if (m.chase <= 0) { m.go('startle'); m.after = 0.9; say(m, pick(L.startle)); hit++; if (m.hold === 'tray') this.dropCakes(m); } }
     this.gang?.tell('bark', c); if (hit) { this.n.scare += hit; this.add(15 * hit, 'Giật mình!', d.pos().add(V(0, 0.5, 0))); this.gainOai(1); }
@@ -543,7 +556,7 @@ export class Game {
     if (a.type === 'pee') {
       if (a.t > 0.22 && a.t < 0.95) { this.bladder = Math.max(0, this.bladder - dt * 19); const s = V(d.x + Math.cos(d.yaw) * 0.16, 0.34, d.z - Math.sin(d.yaw) * 0.16); for (let i = 0; i < 2; i++) { const b = this.bits[this.bitI++ % this.bits.length]; b.p.copy(s); b.v.set(Math.cos(d.yaw) * rand(1.7, 2.3), rand(0.7, 1.1), -Math.sin(d.yaw) * rand(1.7, 2.3)); b.t = 0; b.life = 0.42; b.s = 0.035; b.g = 9; b.c.set('#ffe23d'); } if (Math.floor(a.t / 0.13) !== Math.floor((a.t - dt) / 0.13)) sfx.pee(); }
       if (at(0.95)) {
-        this.rude(); const m = a.to as Man | undefined, k = a.mark;
+        this.rude(); if (this.catchers.spoil(d.x, d.z)) this.n.spoil++; const m = a.to as Man | undefined, k = a.mark;
         if (m) { this.n.leg++; this.add(120, `Trúng chân\n${m.d.name}!`, d.pos(), 'big'); say(m, pick(L.leg)); if (m.mode !== 'sit') this.anger(m); this.gainOai(3); }
         else if (k && !k.mine) { k.mine = true; this.gang?.tell('mark', marks.indexOf(k)); this.n.mark++; this.add(k.pts, `Chiếm ${k.name}!`, d.pos(), 'mark'); if (k.say) say(d, k.say, 2.4); this.gainOai(5); this.burst(V(k.x, 1, k.z), '#ffc72e', 12, 2.2, 0.07, 5, 0.9); if (k.name.includes('bà Lụa')) this.anger(this.men[2], 'Vại cà của tôi!'); if (k.name.includes('SH')) this.anger(this.men[1], 'Xe con rể tôi!'); }
         else if (k) pop('Chỗ này của mình rồi', d.pos()); else this.add(3, 'Tưới cây', d.pos());
@@ -618,6 +631,8 @@ export class Game {
     if (this.carry === 'gio' && !shoe) { this.hold(''); for (const f of this.foods) if (f.kind === 'gio') f.back = 3; if (m) say(m, 'Giò của ông!', 2); }
   }
 
+  /** Where the bridge walk has got to: 0 over, 1 back, 2 done. */
+  protected bridge = 0;
   protected vangRun = 0; protected vangTo: Mark | null = null; protected vangT = 9;
   protected stepNpc(dt: number) {
     const d = this.dog; for (const m of this.men) if (!m.hidden) { this.stepMan(m, dt); if (land.y) m.y = Math.max(-0.9, standY(m.x, m.z, m.y + 0.02)); }

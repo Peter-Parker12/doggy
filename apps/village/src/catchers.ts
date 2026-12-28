@@ -59,10 +59,14 @@ export class Catchers {
   private off = (typeof navigator !== 'undefined' && navigator.webdriver) || (typeof location !== 'undefined' && /[?&]nocatch/.test(location.search));
   private cops: Cop[] = [];
   private baits: Bait[] = [];
-  private weak = 0; private cool = 14; private active = 0; private alert = 0; private star = 0; private told = false;
+  /** A mission about them is on: they keep coming back. */
+  hunt = false;
+  private safe = 0; private weak = 0; private cool = 14; private active = 0; private alert = 0; private star = 0; private told = false;
   // the timing game
   private lives = LIVES; private wins = 0; private gap = START_GAP; private heading = 0; private bias = 1; private jam = 0;
   private beat: 'wait' | 'go' = 'wait'; private bt = 0; private ph = 0; private sp = 0.8; private zc = 0.6; private zw = 0.14; private round = 0;
+  /** Phones: wider green zone, slower bar, a little forgiveness for a thumb that is late. */
+  private easy = typeof matchMedia !== 'undefined' && matchMedia('(hover: none), (pointer: coarse)').matches;
   private trace: Trace[] = []; private way = 0; private tap = false; private wasFps = false;
   private ui: { root: HTMLElement; hearts: HTMLElement[]; zone: HTMLElement; mark: HTMLElement; say: HTMLElement; sub: HTMLElement; gap: HTMLElement; track: HTMLElement };
 
@@ -82,6 +86,27 @@ export class Catchers {
     this.ui = this.dom();
   }
 
+  /** Seconds since Mực last ate bait (or since the mission began). */
+  get safeSec() { return this.safe; }
+  /** Bring them on right away, with baits down soon. */
+  summon() { this.safe = 0; this.cool = 0; this.active = Math.max(this.active, 13); }
+  /** Where they are, for the goal arrow. */
+  where(): P2[] { return this.cops.filter((c) => !c.m.hidden).map((c) => c.m); }
+  /** Where the baits lie. */
+  lures(): P2[] { return this.baits.filter((b) => b.t >= 0); }
+  /** Mực peed at (x, z): any bait within two metres is ruined. */
+  spoil(x: number, z: number) {
+    let hit = false; for (const b of this.baits) if (b.t >= 0 && d2(b, { x, z }) < 2) { b.t = -1; b.mesh.visible = b.ring.visible = false; hit = true; this.h.burst(new THREE.Vector3(b.x, 0.3, b.z), '#8fe04a', 10, 1.4, 0.07, 3, 0.8); pop('Phá bả!', new THREE.Vector3(b.x, 1, b.z), 'big'); }
+    if (hit) { sfx.coin(6); this.h.addScore(60); }
+    return hit;
+  }
+  /** Mực barked: a catcher within nine metres runs off for a while. */
+  scare(d: P2) {
+    if (this.phase !== 'calm' || this.off) return false; let hit = false;
+    for (const c of this.cops) if (!c.m.hidden && (c.st === 'roam' || c.st === 'lay') && d2(c.m, d) < 9) { c.st = 'flee'; c.since = 0; c.m.go('startle'); c.m.after = 0.9; say(c.m, 'Á! Chó dữ quá!', 2); hit = true; }
+    if (hit) { this.cool = Math.max(this.cool, this.hunt ? 4 : 25); sfx.coin(8); this.h.addScore(40); }
+    return hit;
+  }
   /** The timing game is on: Mực runs by himself. */
   get run() { return this.phase === 'run'; }
   /** Mực is weak and slow (before and a while after the chase). */
@@ -141,9 +166,9 @@ export class Catchers {
 
   private runBeat(dt: number, hit: boolean) {
     this.bt += dt;
-    if (this.beat === 'wait') { this.ph = 0; if (this.bt > 0.75) { this.beat = 'go'; this.bt = 0; this.ph = 0; this.zc = rnd(0.38, 0.86); this.zw = Math.max(0.075, 0.14 - this.round * 0.012); this.sp = 0.78 + this.round * 0.1; this.ui.say.textContent = 'NHẢY!'; this.ui.root.classList.add('go'); sfx.snap(); } return; }
+    if (this.beat === 'wait') { this.ph = 0; if (this.bt > 0.75) { this.beat = 'go'; this.bt = 0; this.ph = 0; this.zc = rnd(0.38, 0.86); this.zw = this.easy ? Math.max(0.12, 0.2 - this.round * 0.01) : Math.max(0.075, 0.14 - this.round * 0.012); this.sp = this.easy ? 0.55 + this.round * 0.06 : 0.78 + this.round * 0.1; this.ui.say.textContent = 'NHẢY!'; this.ui.root.classList.add('go'); sfx.snap(); } return; }
     this.ph += this.sp * dt;
-    if (hit) { if (inZone(barAt(this.ph), this.zc, this.zw)) this.dodge(); else this.stumble('Lệch rồi!'); } else if (this.ph > 2.6) this.stumble('Chậm quá!');
+    if (hit) { if (inZone(barAt(this.ph), this.zc, this.zw + (this.easy ? 0.04 : 0))) this.dodge(); else this.stumble('Lệch rồi!'); } else if (this.ph > (this.easy ? 3.2 : 2.6)) this.stumble('Chậm quá!');
   }
   private next() { this.beat = 'wait'; this.bt = 0; this.round++; this.ui.say.textContent = 'CHẠY!'; this.ui.root.classList.remove('go'); }
   private dodge() {
@@ -188,7 +213,7 @@ export class Catchers {
 
   // ------------------------------------------------------------------ eating the bait
   private weaken(b: Bait) {
-    const d = this.h.dog; b.t = -1; b.mesh.visible = b.ring.visible = false; this.h.calm(); sfx.munch(); this.later(() => sfx.whine(), 400);
+    const d = this.h.dog; this.safe = 0; b.t = -1; b.mesh.visible = b.ring.visible = false; this.h.calm(); sfx.munch(); this.later(() => sfx.whine(), 400);
     this.phase = 'weak'; this.weak = 99; this.alert = 0; banner('Dính bả rồi!', 'Chân nhũn ra, hai gã đang lao tới!', 2600); pop('Chóng mặt...', d.pos(), 'bad');
     for (const c of this.cops) { c.st = 'chase'; c.since = 0; c.m.hidden = false; if (c.m.x > 400) this.place(c, d, 30, 45); say(c.m, pick(LINES_RUSH), 2.4); }
   }
@@ -208,7 +233,7 @@ export class Catchers {
     if (this.off) return;
     if (this.phase === 'lost') { if (!document.querySelector('#sheet:not([hidden])')) this.ask(false); return; }
     if (this.weak > 0 && this.weak < 90) this.weak -= dt; if (this.phase === 'weak') this.alert += dt;
-    this.active += dt; this.cool -= dt;
+    this.active += dt; this.cool -= dt; if (this.hunt) this.cool = Math.min(this.cool, 0); if (this.phase === 'calm') this.safe += dt;
     // baits: age, show, smell
     for (const b of this.baits) {
       if (b.t < 0) continue; b.t += dt; if (b.t > BAIT_LIFE) { b.t = -1; b.mesh.visible = b.ring.visible = false; continue; }
