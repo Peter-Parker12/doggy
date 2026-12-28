@@ -144,7 +144,7 @@ export function makeGoose(mat: THREE.Material, scale = 1) {
   return r.build(mat, scale).lock();
 }
 
-export interface ManLook { shirt: string; pants: string; skin?: string; hair?: string; hat?: 'non' | 'cap' | 'bun' | 'scarf' | 'none'; hold?: 'broom' | 'phone' | 'tray' | 'fan' | 'gift' | 'net' | 'tickets' | 'gong' | 'torch'; /** Woven skirt. */ wrap?: string; /** Coloured bands on hem, cuffs and waist. */ trim?: string; cap?: string; skirt?: string; mask?: boolean; back?: string; belly?: number; scale?: number }
+export interface ManLook { shirt: string; pants: string; skin?: string; hair?: string; hat?: 'non' | 'cap' | 'bun' | 'scarf' | 'none'; hold?: 'broom' | 'rod' | 'phone' | 'tray' | 'fan' | 'gift' | 'net' | 'tickets' | 'gong' | 'torch'; /** Woven skirt. */ wrap?: string; /** Coloured bands on hem, cuffs and waist. */ trim?: string; cap?: string; skirt?: string; mask?: boolean; back?: string; belly?: number; scale?: number }
 
 export function makeMan(mat: THREE.Material, L: ManLook) {
   const r = new Rig(), sk = L.skin ?? '#d99a6c', hair = L.hair ?? '#241a18', b = L.belly ?? 1;
@@ -186,6 +186,11 @@ export function makeMan(mat: THREE.Material, L: ManLook) {
   if (L.trim) { r.cyl('body', L.trim, 0, 0.03, 0, 0.208, 0.212, 0.06, undefined, 12); for (const f of ['foreL', 'foreR']) r.cyl(f, L.trim, 0, -0.02, 0, 0.052, 0.056, 0.05); }
   if (L.hold === 'gong') r.cyl('foreL', '#c08a3a', 0, -0.32, 0.08, 0.2, 0.2, 0.05, [Math.PI / 2, 0, 0], 14).ball('foreL', '#e0b050', 0, -0.32, 0.12, 0.06, 0.06, 0.04);
   if (L.hold === 'torch') r.cyl('foreR', '#2c3138', 0, -0.24, 0.1, 0.035, 0.05, 0.26, [Math.PI / 2, 0, 0], 8).cyl('foreR', '#fff3b0', 0, -0.24, 0.235, 0.052, 0.052, 0.02, [Math.PI / 2, 0, 0], 8);
+  if (L.hold === 'rod') { // bamboo fishing rod held out over the water (sitting): pole up and forward from the hand, a line, a red float
+    const up = 0.44, dy = Math.sin(up), dz = Math.cos(up), hx = 0.2, hy = 0.2, hz = 0.5, a = -0.4, b = 2.6, mid = (a + b) / 2;
+    r.cyl('body', '#c9a15a', hx, hy + dy * mid, hz + dz * mid, 0.03, 0.01, b - a, [Math.PI / 2 - up, 0, 0], 5);
+    r.cyl('body', '#eeeeee', hx, hy + dy * b - 0.85, hz + dz * b, 0.006, 0.006, 1.7, undefined, 3).ball('body', '#d5281e', hx, hy + dy * b - 1.62, hz + dz * b, 0.05, 0.05, 0.05);
+  }
   if (L.hold === 'phone') r.box('foreR', '#20242c', 0, -0.25, 0.05, 0.08, 0.02, 0.15);
   if (L.hold === 'fan') r.ball('foreR', '#d9b56a', 0, -0.33, 0.06, 0.13, 0.13, 0.012);
   if (L.hold === 'tray') { r.cyl('body', '#b9884c', 0, 0.3, 0.44, 0.27, 0.3, 0.07, undefined, 12); for (let i = 0; i < 7; i++) r.ball('body', '#d98a32', Math.cos(i * 0.9) * (i ? 0.17 : 0), 0.36, 0.44 + Math.sin(i * 0.9) * (i ? 0.17 : 0), 0.06, 0.05, 0.06); }

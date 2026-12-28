@@ -345,9 +345,9 @@ export function buildWorld(scene: THREE.Scene) {
   compound(b, 52, 9, 66, 28, 'N', 59); house(b, 59, 24.2, 11, 5, -1); palm(b, 63.5, 12.5, 7); banana(b, 54, 12); hay(b, 56, 14);
   compound(b, 52, -24, 66, -1, 'S', 59); house(b, 59, -20.4, 11, 5, 1); palm(b, 63.5, -4, 7.4); banana(b, 54, -5); hay(b, 55.5, -8);
   compound(b, 52, -48, 66, -27, 'W', -37); house(b, 59, -42.5, 11, 5, 1); palm(b, 63.5, -30, 7); banana(b, 54, -31);
-  house(b, 89.5, -14, 7, 4.2, -1); banana(b, 92, -8); hay(b, 86.8, -8); palm(b, 92, -20, 7);
-  house(b, 89.5, 22, 7, 4.2, 1); palm(b, 92, 28, 7.2); banana(b, 87, 29); hay(b, 92, 15.5);
-  tree(b, 88, -34, 3); tree(b, 90, 30, 2.8); tree(b, 72, -34, 2.8); tree(b, 72, 29, 2.6, '#f0b632');
+  compound(b, 85.3, -22, 93.6, -6, 'S', 89.5); house(b, 89.5, -14, 7, 4.2, 1); banana(b, 92, -8); hay(b, 86.8, -8); palm(b, 92, -20, 7);
+  compound(b, 85.3, 10, 93.6, 30, 'N', 89.5); house(b, 89.5, 22, 7, 4.2, -1); palm(b, 92, 28, 7.2); banana(b, 87, 29); hay(b, 92, 15.5);
+  tree(b, 88, -34, 3); tree(b, 90, 31.8, 2.8); tree(b, 72, -34, 2.8); tree(b, 72, 29, 2.6, '#f0b632');
   pole(b, 60, 7); wire(b, [44, 6.6], [60, 7]); pole(b, 88, 7); wire(b, [60, 7], [88, 7]);
   // the banyan at the head of the village, by the bridge, with a tiny shrine and a bench
   const ax = 70, az = 12;
