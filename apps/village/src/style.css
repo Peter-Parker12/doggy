@@ -88,3 +88,18 @@ h1, h2, #pts b, #banner b, #rank, #job b, #go { font-family: 'Lalezar', 'Be Viet
 @media (max-width: 380px) { #mode button { font-size: 17px; } }
 @media (orientation: portrait) and (max-height: 719px) { .foot { gap: 7px; } #go { height: 56px; } #where button, .seg button, #name { min-height: 40px; } #how { font-size: 13px; line-height: 1.25; } #title { padding-bottom: calc(10px + var(--sab)); } }
 @media (orientation: landscape) and (max-height: 520px) { .foot { gap: 9px; } #how { display: none; } #mode button { font-size: 16px; } }
+
+/* Dog catchers: sick screen and the escape timing game */
+body.sick::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 4; background: radial-gradient(ellipse at center, transparent 35%, rgba(96, 190, 40, .5) 100%); animation: sick 1.6s ease-in-out infinite; }
+@keyframes sick { 50% { opacity: .55; } }
+#chase { position: fixed; inset: 0; z-index: 12; pointer-events: none; display: flex; flex-direction: column; align-items: center; padding: calc(70px + var(--sat, 0px)) 16px 0; text-align: center; color: #fff; }
+#chase[hidden] { display: none; }
+#chase.hurt { background: rgba(213, 40, 30, .28); }
+#chase .hearts { display: flex; gap: 8px; font-size: 38px; line-height: 1; } #chase .hearts i { font-style: normal; color: #ff4a5e; -webkit-text-stroke: 3px var(--ink, #2a1510); paint-order: stroke fill; transition: .2s; } #chase .hearts i.off { color: #555; transform: scale(.7); opacity: .6; }
+#chase .say { margin: 6px 0 0; font: 400 46px/1 'Lalezar', 'Be Vietnam Pro', sans-serif; color: var(--yel, #ffc72e); -webkit-text-stroke: 8px var(--ink, #2a1510); paint-order: stroke fill; } #chase.go .say { color: #7dff4a; transform: scale(1.12); }
+#chase .gap { margin: 6px 0 0; background: var(--ink, #2a1510); padding: 3px 12px; border-radius: 20px; font-size: 13px; font-weight: 800; }
+#chase .track { position: absolute; left: 50%; bottom: calc(34% + var(--sab, 0px)); transform: translateX(-50%); width: min(86vw, 520px); height: 30px; border-radius: 16px; background: rgba(20, 12, 8, .78); border: 3px solid #fff; overflow: hidden; }
+#chase .zone { position: absolute; top: 0; bottom: 0; background: #62d83a; box-shadow: 0 0 14px #9dff6a inset; }
+#chase .mark { position: absolute; top: -2px; bottom: -2px; width: 8px; margin-left: -4px; border-radius: 4px; background: #fff; box-shadow: 0 0 8px #fff; }
+#chase .tap { pointer-events: auto; position: absolute; left: 50%; bottom: calc(10% + var(--sab, 0px)); transform: translateX(-50%); width: min(70vw, 340px); height: 18%; min-height: 64px; border: 4px solid var(--ink, #2a1510); border-radius: 22px; background: var(--yel, #ffc72e); color: var(--ink, #2a1510); display: flex; flex-direction: column; align-items: center; justify-content: center; font: inherit; cursor: pointer; touch-action: manipulation; } #chase .tap b { font: 400 34px/1 'Lalezar', 'Be Vietnam Pro', sans-serif; } #chase .tap span { font-size: 12px; font-weight: 800; } #chase .tap.on { transform: translateX(-50%) scale(.95); background: #fff0a6; }
+@media (orientation: landscape) and (max-height: 520px) { #chase { padding-top: calc(52px + var(--sat, 0px)); } #chase .hearts { font-size: 28px; } #chase .say { font-size: 34px; } #chase .track { bottom: calc(30% + var(--sab, 0px)); } #chase .tap { height: 22%; min-height: 48px; bottom: calc(5% + var(--sab, 0px)); width: min(46vw, 300px); } #chase .tap b { font-size: 26px; } }

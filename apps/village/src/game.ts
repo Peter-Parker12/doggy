@@ -5,6 +5,7 @@ import { Batch, type Tex } from './build';
 import { input } from './input';
 import { MAPS, type MapId } from './maps';
 import type { MapArt } from './minimap';
+import { Catchers } from './catchers';
 import { BONG, BONG_YES, L, NIGHT, RANKS, VEN, pick } from './lines';
 import type { Deed, Pal, Pals } from './pals';
 import { makeDog, makeGoose, makeMan, type DogLook, type ManLook, type Rig } from './rig';
@@ -97,6 +98,8 @@ export class Game {
   /** Id of the current mission. */
   get mid() { return this.missions[this.mi].id; }
   dog!: Dog; ven!: Dog; vang!: Dog; lu!: Dog; bong!: Dog; goose!: Dog; protected dogs: Dog[] = []; protected pups: Dog[] = [];
+  /** The two dog catchers, their baits and the escape game (see catchers.ts). */
+  catchers!: Catchers;
   foe: Foe | null = null; protected foeCd = 0; protected soft = 0;
   love = { step: 0, t: 0 }; protected nest!: THREE.Mesh;
   /** Night watch: visitor i, who is on the way in, back out, or into the house. */
@@ -161,6 +164,16 @@ export class Game {
 
     this.missions = this.jobs();
     this.moon = new THREE.Mesh(new THREE.CircleGeometry(9, 28), new THREE.MeshBasicMaterial({ color: '#fff4cf', fog: false })); this.moon.position.set(14, 92, 150); this.moon.lookAt(0, 0, 0); this.moon.visible = false; this.scene.add(this.moon);
+    this.catchers = new Catchers({
+      scene: this.scene, dog: this.dog, mat,
+      newMan: (d) => new Man(d, mat),
+      calm: () => { this.endAct(); if (this.foe) this.endFoe(); this.dash = false; },
+      score: () => this.score, addScore: (n) => { this.score = Math.max(0, this.score + n); this.best = Math.max(this.best, this.score); this.save(); },
+      steer: (yaw) => { this.camYaw = this.vyaw = this.mdir = yaw; },
+      lift: () => this.lift, fps: () => this.fps, view: (f) => this.setView(f), pause: (on) => { this.paused = on; }, breath: () => { this.power = 100; this.winded = false; },
+      burst: (p, c, n, sp, size, g, life) => this.burst(p, c, n, sp, size, g, life),
+      home: () => { const d = this.dog; d.x = BED.x; d.z = BED.z; d.y = standY(d.x, d.z, 2); d.v = 0; this.camYaw = this.vyaw = this.mdir = d.yaw; this.trail.length = 0; },
+    });
     this.setSky(0, true); this.load(); this.fps = Game.savedView();
     this.camYaw = 2.5; this.titleCam(0);
   }
@@ -332,7 +345,7 @@ export class Game {
     if (this.skyK < 1) { this.skyK = Math.min(1, this.skyK + dt / 2.5); this.paintSky(); }
     if (!this.started) { this.titleCam(dt); this.stepNpc(dt); this.syncAll(dt); return; }
     if (this.cut) { this.stepCut(dt); this.stepNpc(dt); this.syncAll(dt); this.clearPress(); return; }
-    if (!this.over) this.stepDog(dt); this.stepNpc(dt); this.stepJob(dt); this.syncAll(dt); this.stepCam(dt); this.stepHud(dt);
+    if (!this.over) { this.catchers.pre(dt); this.stepDog(dt); } this.stepNpc(dt); if (!this.over) this.catchers.step(dt); this.stepJob(dt); this.syncAll(dt); this.stepCam(dt); this.stepHud(dt);
   }
   /** Another map's own minimap picture and place names. */
   mapArt(): MapArt | null { return null; }
@@ -340,7 +353,7 @@ export class Game {
   mapData() {
     const d = this.dog, near = (p: P2) => dist(p, d) < 40;
     return { x: d.x, z: d.z, yaw: d.yaw, cam: this.camYaw, goal: this.goal, flags: marks.filter((m) => m.mine), food: this.foods.filter((f) => f.back <= 0 && near(f)), bikes: this.bikes.filter((b) => b.mesh.visible && b.z < 58),
-      men: [...this.men, ...this.guests].filter((m) => !m.hidden).map((m) => ({ x: m.x, z: m.z, angry: m.chase > 0, friend: m.friend })), dogs: this.dogs.filter((o) => o !== d && !o.hidden).map((o) => ({ x: o.x, z: o.z, color: o.id ? (o as Pal).color : o === this.ven ? '#3f8fd0' : o === this.vang ? '#f0b02c' : o === this.bong ? '#ff8fc0' : o === this.goose ? '#ff7a1a' : '#b9b3aa', pal: !!o.id })) };
+      men: [...this.men, ...this.guests, ...this.catchers.men].filter((m) => !m.hidden).map((m) => ({ x: m.x, z: m.z, angry: m.chase > 0 || this.catchers.men.includes(m), friend: m.friend })), dogs: this.dogs.filter((o) => o !== d && !o.hidden).map((o) => ({ x: o.x, z: o.z, color: o.id ? (o as Pal).color : o === this.ven ? '#3f8fd0' : o === this.vang ? '#f0b02c' : o === this.bong ? '#ff8fc0' : o === this.goose ? '#ff7a1a' : '#b9b3aa', pal: !!o.id })) };
   }
   protected clearPress() { const p = input.press; p.act = p.bark = p.pee = p.poop = p.lick = p.jump = p.dash = false; }
   protected titleCam(dt: number) {
@@ -359,7 +372,7 @@ export class Game {
     if (this.act && wants && input.mag > 0.5 && (this.act.type === 'sleep' || this.act.type === 'groom' || (this.act.type === 'drink' && this.act.t > 0.4))) { this.endAct(); }
     if (!this.act && wants) {
       const run = input.mag > 0.72, gal = (sprint = run && !this.winded && (this.dash || input.gallop));
-      speed = (gal ? 8.6 : run ? (this.winded ? 4.4 : 5.9) : 2.7) * (this.belly < 3 ? 0.85 : 1) * (this.carry ? 0.94 : 1); if (d.y < -0.2) speed *= 0.6;
+      speed = (gal ? 8.6 : run ? (this.winded ? 4.4 : 5.9) : 2.7) * (this.belly < 3 ? 0.85 : 1) * (this.carry ? 0.94 : 1) * (this.catchers.slow ? 0.55 : 1); if (d.y < -0.2) speed *= 0.6;
       if (gal && !this.air) this.power -= dt * (this.carry ? 13 : 17); if (this.power <= 0 && !this.winded) { this.power = 0; this.winded = true; this.dash = false; pop('Hụt hơi!', d.pos(), 'bad'); }
       // Both views steer the same way. The camera only ever turns because the player turned it.
       if (input.locked) this.mdir = this.camYaw - Math.atan2(input.x, input.y); // mouse turns the head, keys move
@@ -383,7 +396,7 @@ export class Game {
 
     // Buttons
     // Food is eaten by walking up to it (no button). Things that are stolen or carried (the ham, the bone for Bông, other people's plates) still need the yellow button.
-    if (!this.act && this.started && !this.over && !this.cut && !this.air && !this.carry && this.belly < 100) {
+    if (!this.act && this.started && !this.over && !this.cut && !this.air && !this.carry && this.belly < 100 && !this.catchers.run) {
       const f = this.foods.find((q) => q.back <= 0 && !q.steal && q.kind !== 'gio' && !(q.kind === 'bone' && this.mid === 'tan' && this.love.step === 4) && dist(q, d) < 1.1 && Math.abs(q.y - d.y) < 1.2);
       if (f) { this.act = { type: 'eat', t: 0, dur: 0.95, to: f }; d.yaw = Math.atan2(f.x - d.x, f.z - d.z); }
     }
@@ -898,9 +911,9 @@ export class Game {
   /** A crowded map hides who is far away here, before the shadows under everybody are laid out. */
   protected thin() { /* everybody is drawn */ }
   protected syncAll(dt: number) {
-    for (const d of this.dogs) d.sync(dt); for (const d of this.pups) d.sync(dt); for (const m of [...this.men, ...this.guests]) { m.rig.group.visible = !m.hidden && !this.cut; if (m.hidden) continue; poseMan(m.rig, m, dt); m.rig.group.position.set(m.x, m.y, m.z); m.rig.group.rotation.y = m.yaw; }
+    for (const d of this.dogs) d.sync(dt); for (const d of this.pups) d.sync(dt); for (const m of [...this.men, ...this.guests, ...this.catchers.men]) { m.rig.group.visible = !m.hidden && !this.cut; if (m.hidden) continue; poseMan(m.rig, m, dt); m.rig.group.position.set(m.x, m.y, m.z); m.rig.group.rotation.y = m.yaw; }
     const c: Record<string, number> = {}; let ring = 0; for (const f of this.foods) { const i = (c[f.kind] = (c[f.kind] ?? -1) + 1); if (f.back > 0) { this.inst[f.kind].setMatrixAt(i, this.ZERO); continue; } this.put(f.kind, i, f.x, f.y, f.z, f.x * 3); if (dist(f, this.dog) < 16) this.put('ring', ring++, f.x, this.low(f) ? (land.y ? groundY(f.x, f.z) : 0) + 0.04 : f.y + 0.01, f.z, 0, (f.steal ? 0.55 : 1) * (1 + Math.sin(this.time * 5) * 0.12)); } this.inst.ring.count = ring; for (const k of new Set(['bowl', 'bone', 'banhmi', 'gio', 'ga', 'ran', ...Object.keys(c)])) this.inst[k].count = (c[k] ?? -1) + 1;
-    this.thin(); let k = 0; for (const d of [...this.dogs, ...this.pups]) { const g = d === this.dog || d.id ? standY(d.x, d.z, d.y) : land.y ? groundY(d.x, d.z) : 0; if (!d.hidden && (d === this.dog || d.rig.group.visible) && (d.y > -0.1 || land.floor(d.x, d.z) > 0) && (d === this.dog || d.id || d.y - g < 0.5) && g > -0.1) this.put('blob', k++, d.x, g + 0.045, d.z, d.yaw, 0.36 * Math.min(1, d.rig.group.scale.x) / (1 + (d.y - g) * 0.35)); } for (const m of [...this.men, ...this.guests]) if (!m.hidden && m.rig.group.visible) this.put('blob', k++, m.x, m.y + 0.045, m.z, 0, 0.38); for (const b of this.bikes) if (b.mesh.visible) this.put('blob', k++, b.x, 0.045, b.z, 0, 0.6); if (this.thief.visible) this.put('blob', k++, this.thief.position.x, 0.045, this.thief.position.z, 0, 0.7); this.inst.blob.count = k;
+    this.thin(); let k = 0; for (const d of [...this.dogs, ...this.pups]) { const g = d === this.dog || d.id ? standY(d.x, d.z, d.y) : land.y ? groundY(d.x, d.z) : 0; if (!d.hidden && (d === this.dog || d.rig.group.visible) && (d.y > -0.1 || land.floor(d.x, d.z) > 0) && (d === this.dog || d.id || d.y - g < 0.5) && g > -0.1) this.put('blob', k++, d.x, g + 0.045, d.z, d.yaw, 0.36 * Math.min(1, d.rig.group.scale.x) / (1 + (d.y - g) * 0.35)); } for (const m of [...this.men, ...this.guests, ...this.catchers.men]) if (!m.hidden && m.rig.group.visible) this.put('blob', k++, m.x, m.y + 0.045, m.z, 0, 0.38); for (const b of this.bikes) if (b.mesh.visible) this.put('blob', k++, b.x, 0.045, b.z, 0, 0.6); if (this.thief.visible) this.put('blob', k++, this.thief.position.x, 0.045, this.thief.position.z, 0, 0.7); this.inst.blob.count = k;
     let q = 0, w = 0; const pals = this.gang ? [...this.gang.all.values()] : []; marks.forEach((m, i) => { const o = m.mine ? this.mineC : pals.find((p) => p.flags.has(i))?.flagC; if (!o) return; const a = Math.atan2(-m.x * 0.3 + 1, 1), r = m.r * 0.8, y = land.y ? groundY(m.x + Math.sin(a) * r, m.z + Math.cos(a) * r) : 0; if (m.mine) this.put('puddle', w++, m.x + Math.sin(a) * r, y + 0.05, m.z + Math.cos(a) * r, 0, 0.5); this.put('flag', q, m.x + Math.sin(a) * (r + 0.1), y, m.z + Math.cos(a) * (r + 0.1), Math.sin(this.time * 1.5 + m.x) * 0.5, 1.15); this.inst.flag.setColorAt(q++, o); }); this.inst.puddle.count = w; this.inst.flag.count = q; if (this.inst.flag.instanceColor) this.inst.flag.instanceColor.needsUpdate = true;
     this.poops.forEach((p, i) => { const s = Math.min(1, p.t * 6); this.put('poop', i, p.x, p.y + 0.03, p.z, p.x * 5, s * 1.25); }); this.inst.poop.count = this.poops.length;
     let h = 0, u = 0; for (const n of this.hens) if (n.duck) this.put('duck', u++, n.x, n.y, n.z, n.yaw); else { const bob = n.v > 0.1 ? Math.abs(Math.sin(this.time * 12 + n.home.x)) * 0.03 : 0; this.put('hen', h++, n.x, n.y + bob, n.z, n.yaw, 1.15, 1.15, n.v < 0.1 && Math.sin(this.time * 3 + n.home.x) > 0.4 ? 0.7 : 0); } this.inst.hen.count = h; this.inst.duck.count = u;

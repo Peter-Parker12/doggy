@@ -66,10 +66,12 @@ function intro() {
     ['Chạy và nhìn', 'Kéo ngón trái để chạy, kéo mạnh để chạy nhanh. Vuốt nửa màn hình bên phải để quay camera. Nút Phi rồi Nhảy là bay qua tường.'],
     ['Ăn thì cứ lại gần', 'Đồ ăn rơi hay bày ở đâu, chỉ cần chạy tới là tự ăn. Bốn thanh ở góc: Bụng, Nước, Sức, Oai. Oai càng cao càng được nể.'],
     ['Các nút', 'Nút vàng lớn tự đổi theo tình huống: chào, xin, cắn, tán, đào... Mấy nút nhỏ là Sủa, Tè, Ị, Liếm. Làm theo thẻ nhiệm vụ ở trên.'],
+    ['Coi chừng người bắt chó', 'Hai gã đi rải bả: miếng thịt có khói xanh. Ăn vào là choáng và bị rượt. Khi đó bấm nút NHẢY (chạm) đúng lúc vạch trắng chạy vào vùng xanh để né. Sai ba lần là bị bắt và mất điểm.'],
   ] : [
     ['Chạy và nhìn', 'W A S D để chạy. Giữ Shift để phi, phím cách để nhảy (phi rồi nhảy là bay qua tường). Bấm vào màn hình rồi di chuột để quay camera.'],
     ['Ăn thì cứ lại gần', 'Đồ ăn rơi hay bày ở đâu, chỉ cần chạy tới là tự ăn. Bốn thanh ở góc: Bụng, Nước, Sức, Oai. Oai càng cao càng được nể.'],
     ['Các phím', 'E là hành động theo tình huống (chào, xin, cắn, tán, đào...). J sủa, K tè, L ị, I liếm. M bản đồ, V đổi góc nhìn, Esc nghỉ. Làm theo thẻ nhiệm vụ ở trên.'],
+    ['Coi chừng người bắt chó', 'Hai gã đi rải bả: miếng thịt có khói xanh. Ăn vào là choáng và bị rượt. Khi đó bấm phím Cách đúng lúc vạch trắng chạy vào vùng xanh để né. Sai ba lần là bị bắt và mất điểm.'],
   ];
   let i = 0; teaching = true; game.paused = true;
   const done = () => { teaching = false; keep(key, '1'); sheet(null); game.paused = false; };
