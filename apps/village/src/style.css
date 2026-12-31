@@ -113,3 +113,4 @@ body.sick::after { content: ''; position: fixed; inset: 0; pointer-events: none;
 #title.dress .logo, #title.dress .account { visibility: hidden; } #title.dress { justify-content: flex-end; }
 #dressing { max-height: 44vh; }
 @media (orientation: landscape) { #dressing { max-height: 86vh; align-self: flex-end; width: min(44vw, 400px); } }
+#title.dress { touch-action: none; }

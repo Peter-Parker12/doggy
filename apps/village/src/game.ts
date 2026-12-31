@@ -394,9 +394,11 @@ export class Game {
   protected clearPress() { const p = input.press; p.act = p.bark = p.pee = p.poop = p.lick = p.jump = p.bite = false; }
   /** While the player dresses Mực the camera circles him up close, with him kept clear of the panel (below on a phone held upright, beside it when held sideways). */
   dressing = false;
+  /** Where the player has dragged the view around the dog (angle) and how high (metres). The camera does not turn by itself. */
+  dressA = 0; dressH = 0;
   protected dressCam() {
-    const d = this.dog, s = d.rig.group.scale.x, port = this.camera.aspect < 1, a = this.time * 0.7, r = 1.7 + s * 0.9, y = 0.3 + s * 0.35;
-    this.camera.position.set(d.x + Math.sin(a) * r, y + 0.25, d.z + Math.cos(a) * r);
+    const d = this.dog, s = d.rig.group.scale.x, port = this.camera.aspect < 1, a = this.dressA, r = 1.7 + s * 0.9, y = 0.3 + s * 0.35, h = this.dressH;
+    this.camera.position.set(d.x + Math.sin(a) * r, y + 0.25 + h, d.z + Math.cos(a) * r);
     this.camera.lookAt(d.x + Math.cos(a) * (port ? 0 : 0.5 + s * 0.3), y - (port ? 0.55 + s * 0.1 : 0.05), d.z - Math.sin(a) * (port ? 0 : 0.5 + s * 0.3)); this.camPos.copy(this.camera.position);
   }
   protected titleCam(dt: number) {

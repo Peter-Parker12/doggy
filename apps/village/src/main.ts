@@ -118,7 +118,13 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 const dressing = document.querySelector<HTMLElement>('#dressing')!, foot = document.querySelector<HTMLElement>('.foot')!;
 mountDress(dressing, (d) => game.restyle(d), () => { dressing.hidden = true; foot.hidden = false; game.dressing = false; el.title.classList.remove('dress'); dressBtn.hidden = locked(); });
 const dressBtn = document.querySelector<HTMLButtonElement>('#dress')!;
-dressBtn.hidden = locked(); dressBtn.onclick = () => { dressing.hidden = false; foot.hidden = true; game.dressing = true; el.title.classList.add('dress'); };
+// Drag anywhere outside the panel to look around the dog: sideways walks around it, up and down raises or lowers the camera.
+{ let id = -1, px = 0, py = 0;
+  el.title.addEventListener('pointerdown', (e) => { if (!game.dressing || id >= 0 || (e.target as HTMLElement).closest('#dressing, button, input')) return; id = e.pointerId; px = e.clientX; py = e.clientY; el.title.setPointerCapture(id); });
+  el.title.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; game.dressA -= (e.clientX - px) * 0.012; game.dressH = Math.max(-0.2, Math.min(1.2, game.dressH + (e.clientY - py) * 0.006)); px = e.clientX; py = e.clientY; });
+  for (const n of ['pointerup', 'pointercancel']) el.title.addEventListener(n, (e) => { if ((e as PointerEvent).pointerId === id) id = -1; });
+}
+dressBtn.hidden = locked(); dressBtn.onclick = () => { game.dressA = game.dog.yaw; game.dressH = 0; dressing.hidden = false; foot.hidden = true; game.dressing = true; el.title.classList.add('dress'); };
 el.go.onclick = () => { account.hide(); startAudio(); el.title.hidden = true; el.hud.hidden = false; game.start(); intro(); if (together) { keep('doggy.ten', el.name.value); game.gang = pals = new Pals(game, here.id, cleanName(el.name.value)); } void goWide(); sfx.bark(1, 0.8, 0.15); sfx.bark(1.05, 0.8, 0.42); };
 
 let last = 0, slow = 0, frames = 0, auto = true;
