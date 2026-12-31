@@ -43,8 +43,8 @@ try {
   await a.evaluate(() => __doggy.fakeStick(0, 1)); await run(all, 0.6); await b.screenshot({ path: join(shots, 'together-b.png') }); await a.evaluate(() => __doggy.fakeStick(0, 0));
 
   await at(a, 0.3, 10.9); await at(b, 0.3, 12.3, Math.PI); await at(c, -6, 4); await run(all, 0.8);
-  const oai = await b.evaluate(() => __doggy.game.oai); const label = await a.evaluate(() => __doggy.game.context().label); check('near another player the gold button bites', label === 'Cắn', label);
-  await tap(a, 'act'); await run(all, 1.4); check('the bitten one feels it', (await b.evaluate(() => __doggy.game.oai)) === oai - 3, [oai, await b.evaluate(() => __doggy.game.oai)]);
+  const label = await a.evaluate(() => __doggy.game.context().label); check('near another player the gold button bites', label === 'Cắn', label);
+  await tap(a, 'act'); await run(all, 1.4); check('the bitten one feels it', (await b.evaluate(() => __doggy.game.act?.type)) === 'hit');
   check('no boss fight starts over it', await a.evaluate(() => !__doggy.game.foe));
   await run(all, 2.5); await at(a, 0.3, 10.9); await at(b, 0.3, 12.3, Math.PI); await run(all, 0.6); const pts = await b.evaluate(() => __doggy.game.score);
   await tap(a, 'lick'); await run(all, 1.8); check('a lick makes both happy', (await b.evaluate(() => __doggy.game.score)) > pts);

@@ -29,7 +29,7 @@ export const barAt = (ph: number) => 0.5 - 0.5 * Math.cos(Math.PI * ph);
 /** Is the bar inside the zone? */
 export const inZone = (u: number, c: number, w: number) => Math.abs(u - c) <= w;
 /** Points lost when caught: a fifth, at least 200, never more than there is. */
-export const penalty = (score: number) => Math.min(score, Math.max(200, Math.round(score * 0.2)));
+export const penalty = (score: number) => Math.min(score, Math.max(50, Math.round(score * 0.1)));
 
 const WINS = 5, LIVES = 3, MAX_BAITS = 3, BAIT_LIFE = 150, START_GAP = 7;
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
@@ -143,7 +143,7 @@ export class Catchers {
     this.heading += wrap(to - this.heading) * Math.min(1, 6 * dt);
     this.jam = d.v > 3 && this.lastMoved < 0.25 * d.v * dt ? this.jam + dt : Math.max(0, this.jam - dt); if (this.jam > 0.35) { this.heading += this.bias * 1.3; this.jam = 0; }
     this.h.steer(this.heading); input.x = 0; input.y = 1; input.mag = 1; input.gallop = true;
-    const p = input.press, hit = this.tap || p.jump || p.act; this.tap = false; p.act = p.bark = p.pee = p.poop = p.lick = p.jump = p.dash = false;
+    const p = input.press, hit = this.tap || p.jump || p.act; this.tap = false; p.act = p.bark = p.pee = p.poop = p.lick = p.jump = p.bite = false;
     this.runBeat(dt, hit);
     this.follow(dt);
     this.paint();

@@ -45,7 +45,9 @@ export const NIGHT: { who: number; kind: 'ship' | 'khach' | 'trom'; say: string[
   { who: 0, kind: 'ship', say: ['Lại em đây, lúc nãy giao thiếu mắm tôm!', 'Bà ơi, còn một gói nữa!'] },
   { who: 1, kind: 'trom', say: ['Xúc xích này, theo anh lên phố không?', 'Ngoan, chui vào bao nào...'] },
 ];
-export const RANKS: [number, string][] = [[0, 'Chó vô danh'], [18, 'Chó có tiếng'], [38, 'Chó đầu ngõ'], [60, 'Chó gộc'], [82, 'Đại ca xóm']];
+/** Score a player needs for each of the five titles. */
+export const RANK_AT = [0, 500, 1500, 3500, 7000];
+export const RANKS: [number, string][] = [[RANK_AT[0], 'Chó vô danh'], [RANK_AT[1], 'Chó có tiếng'], [RANK_AT[2], 'Chó đầu ngõ'], [RANK_AT[3], 'Chó gộc'], [RANK_AT[4], 'Đại ca xóm']];
 export const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 /** Map 2: what changes in the alley. Anything not listed here is said the same way in both maps. */
 export const HEM_L: Partial<typeof L> = {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { myLook } from './look';
 import { sfx } from './audio';
 import { V, Dog, Game, Man, dist, ease, rand, shape, type ManDef, type Mission, type P2 } from './game';
-import { HEM_L, L, RANKS, VEN, pick } from './lines';
+import { HEM_L, L, RANKS, RANK_AT, VEN, pick } from './lines';
 import type { MapArt } from './minimap';
 import { ACROSS, DOWN, EDGE, FOUNTAIN, MARKET, PARK, PIER, SIGHTS, blocks, buildQuanMot, pads, type Street } from './quanmotworld';
 import { banner, say } from './ui';
@@ -30,7 +30,7 @@ export class QuanMot extends Game {
   protected override cast(mat: THREE.Material) {
     Object.assign(L, HEM_L, { vangStart: ['Quận 1 này tao coi hết!', 'Dân quê mà đòi cắm cờ trung tâm hả?', 'Biết tao là ai không?'], gooseStart: ['Bến này của tao, đi chỗ khác!', 'Muốn hóng gió sông thì thắng tao đã!', 'Nhỏ xíu mà gan dữ!'], goose: ['Bến này tao coi.', 'Nhìn gì? Đợi tàu hả?', 'Gió mát, đừng làm phiền.'], gooseLost: ['Thôi thôi, tao thua! Bến này của mày.', 'Đại ca ra hóng gió hả?', 'Ai ăn hiếp đại ca thì nói em.'], rival: ['Trung tâm là của tao.', 'Đè lên nè!', 'Hôi quá, để tao sửa.'] } satisfies Partial<typeof L>);
     Object.assign(VEN, { tham: 'Đi theo mũi tên vàng. Mỏi chân thì ngủ một giấc.', bua: 'Đồ ăn rớt đầy đường, chịu khó ngó.', xe: 'Đi đều chân. Xe tự né mày, đừng né xe!', co: 'Cột đèn nào cũng tè được. Cột có cờ người khác cũng được luôn!', ki: 'Ki nó gừ là sắp lao. Né ra rồi hẵng cắn.', seo: 'Sẹo da dày lắm. Đợi nó lao hụt đã.', tudo: 'Rủ thêm chó vô đây quậy cho vui!' });
-    RANKS.splice(0, 9, [0, 'Chó dạo phố'], [18, 'Chó quen mặt'], [38, 'Chó trung tâm'], [60, 'Chó gộc'], [82, 'Đại ca Quận 1']);
+    RANKS.splice(0, 9, [RANK_AT[0], 'Chó dạo phố'], [RANK_AT[1], 'Chó quen mặt'], [RANK_AT[2], 'Chó trung tâm'], [RANK_AT[3], 'Chó gộc'], [RANK_AT[4], 'Đại ca Quận 1']);
     Object.assign(this.n, { see: 0 } satisfies Extra); this.shade = { x: 999, z: 999 }; this.cullT = this.bumpT = this.honkT = 0;
     this.hello = 'Rủ bạn vào chung cho đông'; this.tough = 'Da nó dày quá! Né đã.'; this.gate = { x: -146, z: 28, label: 'Ngay sạp trái cây!', who: UT, cry: 'Trời ơi, sạp của tui!' };
     this.vangWay = [{ x: KI.x, z: KI.z - 5 }, { x: KI.x - 14, z: 30 }, { x: -132, z: 30 }, { x: KI.x, z: 34 }];
@@ -152,7 +152,7 @@ export class QuanMot extends Game {
   // ------------------------------------------------------------------ sights, Ki and Sẹo
   protected override stepDog(dt: number) {
     super.stepDog(dt); const d = this.dog, i = SIGHTS.findIndex((s, k) => !(this.x.see & (1 << k)) && dist(s, d) < 1.7); if (i < 0) return;
-    this.x.see |= 1 << i; banner(SIGHTS[i].name, 'Mực đã tới đây', 1600); this.add(80, 'Tới nơi rồi!', d.pos(), 'big'); this.gainOai(2); this.burst(V(SIGHTS[i].x, 0.5, SIGHTS[i].z), '#ffc72e', 16, 2.4, 0.07, 4, 1); this.save();
+    this.x.see |= 1 << i; banner(SIGHTS[i].name, 'Mực đã tới đây', 1600); this.add(80, 'Tới nơi rồi!', d.pos(), 'big'); this.burst(V(SIGHTS[i].x, 0.5, SIGHTS[i].z), '#ffc72e', 16, 2.4, 0.07, 4, 1); this.save();
   }
   protected override thanks(to: Dog) { return to === this.goose ? 'Ê, đang giữ hình tượng nha!' : to === this.lu ? 'Ờ, chỗ đó, gãi thêm chút.' : pick(['Thôi sến quá!', 'Người ta nhìn kìa.', 'Mày ăn gì mà thơm vậy?']); }
   protected override beaten(q: Dog) {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { myLook } from './look';
 import { sfx } from './audio';
 import { Dog, Game, Man, V, cry, dist, ease, goTo, rand, type ManDef, type P2 } from './game';
-import { L, RANKS, VEN, pick } from './lines';
+import { L, RANKS, RANK_AT, VEN, pick } from './lines';
 import type { MapId } from './maps';
 import { banner, clearFloats, el, pop, say, sheet, talk } from './ui';
 import { LIMIT, collide, cutaway, groundY, land, standY, type Mark } from './world';
@@ -36,7 +36,7 @@ export abstract class Tour extends Game {
   protected got(k: string) { return this.x[k] - ((this.b0 as Record<string, number>)[k] ?? 0); }
 
   protected crew(mat: THREE.Material, o: { say: Partial<typeof L>; hints: Record<string, string>; ranks: string[]; count: string[]; home: { x: number; z: number; yaw: number }; guide: Dog; boss: Dog; den: { id: string; x: number; z: number; r: number }; men: ManDef[]; more?: Dog[] }) {
-    Object.assign(L, o.say); Object.assign(VEN, o.hints); RANKS.splice(0, 9, ...o.ranks.map((r, i): [number, string] => [[0, 18, 38, 60, 82][i], r])); for (const k of o.count) this.x[k] = 0;
+    Object.assign(L, o.say); Object.assign(VEN, o.hints); RANKS.splice(0, 9, ...o.ranks.map((r, i): [number, string] => [RANK_AT[i], r])); for (const k of o.count) this.x[k] = 0;
     this.home = o.home; this.den = o.den; this.mouth = {}; this.smell = { path: [], t: 0, color: new THREE.Color('#ffd86b') };
     this.dog = new Dog('Mực', myLook(), mat, o.home.x, o.home.z, o.home.yaw);
     const none = () => { const d = new Dog('', { fur: '#fff', belly: '#fff', accent: '#fff', collar: '' }, mat, 500, 500); d.hidden = true; return d; }; this.vang = none(); this.lu = none(); this.bong = none(); // these three only live in map 1
@@ -140,7 +140,7 @@ export abstract class Tour extends Game {
     if (c.t < end + 0.6) { const g = this.toward(v.x, v.y + 0.6, v.z); this.look(g[0], g[1], 5, dt); } else { if (hit(end + 0.7)) this.vyaw = r.yaw + Math.PI; this.look(r.yaw + Math.PI + 0.5 + Math.sin(c.t * 0.5) * 0.25, 0.05, 6, dt); }
   }
   protected override finish() {
-    const T = this.tale(); this.cut = null; this.over = true; for (const m of this.men) m.rig.group.visible = true; this.score += 1000; this.best = Math.max(this.best, this.score); sfx.gong(); this.did.add(T.id); this.mi = this.next(); this.save();
+    const T = this.tale(); this.cut = null; this.over = true; for (const m of this.men) m.rig.group.visible = true; this.score += 1500; this.best = Math.max(this.best, this.score); sfx.gong(); this.did.add(T.id); this.mi = this.next(); this.save();
     sheet({ title: T.title, lead: T.lead, rows: this.summary(), buttons: [...(T.next ? [[T.next[1], () => goTo(T.next![0])] as [string, () => void]] : []), ['Quậy tiếp ở đây', () => {
       sheet(null); this.over = false; el.hud.hidden = false; T.ride.mesh.visible = false; Object.assign(this.dog, { x: this.home.x, z: this.home.z, y: groundY(this.home.x, this.home.z), v: 0, yaw: this.home.yaw }); this.trail = []; const m = this.enter(); this.camYaw = this.mdir = this.dog.yaw; this.setView(this.fps); clearFloats(); banner(m.title, T.stay);
     }], ['Chơi lại từ đầu', () => this.reset()]] });

@@ -5,7 +5,7 @@ import '@fontsource/be-vietnam-pro/latin-600.css';
 import '@fontsource/be-vietnam-pro/vietnamese-800.css';
 import '@fontsource/be-vietnam-pro/latin-800.css';
 import './style.css';
-import { initAccount, mountAccount } from './account';
+import { initAccount, mountAccount, signedIn, topScores } from './account';
 import * as THREE from 'three';
 import { isMuted, pauseAudio, setMuted, sfx, startAudio } from './audio';
 import { fakeStick, initInput, input, readInput } from './input';
@@ -45,7 +45,7 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 const touch = matchMedia('(hover: none), (pointer: coarse)').matches;
-el.how.textContent = touch ? 'Ngón trái để chạy và rẽ, vuốt nửa phải để quay hướng. Bấm Phi rồi Nhảy là bay qua tường.' : 'WASD chạy, Shift phi, phím cách nhảy, E hành động. J sủa, K tè, L mìn, I liếm. M bản đồ, V đổi góc nhìn. Bấm vào hình để lái bằng chuột.';
+el.how.textContent = touch ? 'Ngón trái để chạy và rẽ, vuốt nửa phải để quay hướng. Kéo ngón cái ra sát mép vòng để phi, rồi Nhảy là bay qua tường.' : 'WASD chạy (tay trái), giữ Shift để phi. Tay phải: phím cách nhảy, J hành động, K cắn, L sủa, U tè, I mìn, O liếm. M bản đồ, V đổi góc nhìn. Bấm vào hình để lái bằng chuột.';
 const pickView = (fps: boolean) => { game.fps = fps; for (const b of el.pick.querySelectorAll('button')) b.setAttribute('aria-checked', String((b.dataset.v === '1') === fps)); };
 for (const b of el.pick.querySelectorAll('button')) b.onclick = () => pickView(b.dataset.v === '1');
 pickView(game.fps);
@@ -65,14 +65,14 @@ let teaching = false;
 function intro() {
   const key = `doggy.intro.${here.id}`; if (kept(key)) return;
   const steps: [string, string][] = touch ? [
-    ['Chạy và nhìn', 'Kéo ngón trái để chạy, kéo mạnh để chạy nhanh. Vuốt nửa màn hình bên phải để quay camera. Nút Phi rồi Nhảy là bay qua tường.'],
-    ['Ăn thì cứ lại gần', 'Đồ ăn rơi hay bày ở đâu, chỉ cần chạy tới là tự ăn. Bốn thanh ở góc: Bụng, Nước, Sức, Oai. Oai càng cao càng được nể.'],
+    ['Chạy và nhìn', 'Kéo ngón trái để chạy, kéo ra sát mép vòng để phi nhanh. Vuốt nửa màn hình bên phải để quay camera. Phi rồi Nhảy là bay qua tường.'],
+    ['Ăn thì cứ lại gần', 'Đồ ăn rơi hay bày ở đâu, chỉ cần chạy tới là tự ăn. Ba thanh ở góc: Bụng, Nước, Sức. Điểm càng cao, danh hiệu càng to.'],
     ['Các nút', 'Nút vàng lớn tự đổi theo tình huống: chào, xin, cắn, tán, đào... Mấy nút nhỏ là Sủa, Tè, Ị, Liếm. Làm theo thẻ nhiệm vụ ở trên.'],
     ['Coi chừng người bắt chó', 'Hai gã đi rải bả: miếng thịt có khói xanh. Ăn vào là choáng và bị rượt. Khi đó bấm nút NHẢY (chạm) đúng lúc vạch trắng chạy vào vùng xanh để né. Sai ba lần là bị bắt và mất điểm.'],
   ] : [
     ['Chạy và nhìn', 'W A S D để chạy. Giữ Shift để phi, phím cách để nhảy (phi rồi nhảy là bay qua tường). Bấm vào màn hình rồi di chuột để quay camera.'],
-    ['Ăn thì cứ lại gần', 'Đồ ăn rơi hay bày ở đâu, chỉ cần chạy tới là tự ăn. Bốn thanh ở góc: Bụng, Nước, Sức, Oai. Oai càng cao càng được nể.'],
-    ['Các phím', 'E là hành động theo tình huống (chào, xin, cắn, tán, đào...). J sủa, K tè, L ị, I liếm. M bản đồ, V đổi góc nhìn, Esc nghỉ. Làm theo thẻ nhiệm vụ ở trên.'],
+    ['Ăn thì cứ lại gần', 'Đồ ăn rơi hay bày ở đâu, chỉ cần chạy tới là tự ăn. Ba thanh ở góc: Bụng, Nước, Sức. Điểm càng cao, danh hiệu càng to.'],
+    ['Các phím', 'Tay trái WASD, tay phải các phím còn lại. J là hành động theo tình huống (chào, xin, tán, đào...). K cắn, L sủa, U tè, I mìn, O liếm. M bản đồ, V đổi góc nhìn, Esc nghỉ. Làm theo thẻ nhiệm vụ ở trên.'],
     ['Coi chừng người bắt chó', 'Hai gã đi rải bả: miếng thịt có khói xanh. Ăn vào là choáng và bị rượt. Khi đó bấm phím Cách đúng lúc vạch trắng chạy vào vùng xanh để né. Sai ba lần là bị bắt và mất điểm.'],
   ];
   let i = 0; teaching = true; game.paused = true;
@@ -85,7 +85,8 @@ function pause(p: boolean) {
   if (p && held) { held = false; el.turn.hidden = true; } // the pause sheet takes over from the hint
   if (map.big) { showMap(false); if (!p) return; }
   if (!game.started || game.over) return; game.paused = p; pauseAudio(p);
-  sheet(p ? { title: 'Nghỉ tí', lead: 'Chó cũng cần nghỉ. Tiến trình đã được lưu.', rows: [...(pals?.list() ?? []), ...game.summary()], buttons: [['Quậy tiếp', () => pause(false)], ['Chơi lại từ đầu', () => { pause(false); game.reset(); }]] } : null);
+  const rest = (top: [string, string][]) => sheet({ title: pals && game.mapId === 'quanmot' ? 'Bảng điểm phòng' : 'Nghỉ tí', lead: 'Chó cũng cần nghỉ. Tiến trình đã được lưu.', rows: [...(pals?.list() ?? []), ...game.summary(), ...top], buttons: [['Quậy tiếp', () => pause(false)], ['Chơi lại từ đầu', () => { pause(false); game.reset(); }]] });
+  if (p) { rest([]); if (game.mapId !== 'quanmot' && signedIn()) void topScores(game.mapId).then((t) => { if (game.paused && t.length) rest([['— Bảng điểm map này —', ''], ...t.map((q, i): [string, string] => [`${i + 1}. ${q.name}`, `${q.score.toLocaleString('vi-VN')} điểm`])]); }); } else sheet(null);
   if (p) game.save(); else void goWide();
 }
 

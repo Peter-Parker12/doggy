@@ -66,6 +66,20 @@ export async function initAccount() {
   await Promise.race([syncSaves().then((c) => { if (c) sessionStorage.setItem('doggy.synced', '1'); }), new Promise((ok) => setTimeout(ok, 2500))]);
 }
 
+// ---- leaderboard: the best score of each signed-in player on each map
+const sent = new Map<string, { at: number; score: number }>();
+/** Tells the server this player's score on a map. Signed in only, at most once every 20 s per map, and only when it is higher than the last one sent. */
+export function reportScore(map: string, score: number, name: string) {
+  if (!signedIn() || !/^[a-z]{2,16}$/.test(map) || score <= 0) return;
+  const q = sent.get(map), t = Date.now(); if (q && (score <= q.score || t - q.at < 20_000)) return;
+  sent.set(map, { at: t, score }); void api('/api/score', 'PUT', { map, score, name });
+}
+/** The ten best players on a map (empty when the server is out of reach). */
+export async function topScores(map: string): Promise<{ name: string; score: number }[]> {
+  const r = await api<{ top?: { name: string; score: number }[] }>('/api/top?map=' + encodeURIComponent(map));
+  return r.ok && Array.isArray(r.data.top) ? r.data.top.slice(0, 10).map((q) => ({ name: String(q.name).slice(0, 16), score: Math.max(0, Math.floor(+q.score || 0)) })) : [];
+}
+
 // ---- the sign-in window
 const CSS = `
 #acct-btn{position:fixed;z-index:300;font:700 12px system-ui,sans-serif;padding:6px 11px;border-radius:9px;border:1px solid rgba(0,0,0,.25);background:rgba(255,255,255,.88);color:#1b2733;cursor:pointer;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

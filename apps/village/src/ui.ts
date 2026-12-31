@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const $ = <T extends HTMLElement>(q: string) => document.querySelector(q) as T;
-export const el = { hud: $('#hud'), title: $('#title'), go: $<HTMLButtonElement>('#go'), how: $('#how'), rank: $('#rank'), pts: $('#pts b'), combo: $('#combo'), job: $('#job'), act: $('#act'), pee: $('#pee'), poop: $('#poop'), bark: $('#bark'), jump: $('#jump'), lick: $('#lick'), dash: $('#dash'), beat: $('#beat'), beatNow: $('#beat .now'), mute: $('#mute'), pause: $('#pause'), sheet: $('#sheet'), edge: $('#edge'), fade: $('#fade'), talk: $('#talk'), stick: $('#stick'), map: $('#map'), view: $('#view'), lids: $('#lids'), foe: $('#foe'), pick: $('#pick'), where: $('#where'), mode: $('#mode'), name: $<HTMLInputElement>('#name'), turn: $('#turn'), stay: $('#stay'), knob: $('#stick i') };
+export const el = { hud: $('#hud'), title: $('#title'), go: $<HTMLButtonElement>('#go'), how: $('#how'), rank: $('#rank'), pts: $('#pts b'), combo: $('#combo'), job: $('#job'), act: $('#act'), pee: $('#pee'), poop: $('#poop'), bark: $('#bark'), jump: $('#jump'), lick: $('#lick'), bite: $('#bite'), beat: $('#beat'), beatNow: $('#beat .now'), mute: $('#mute'), pause: $('#pause'), sheet: $('#sheet'), edge: $('#edge'), fade: $('#fade'), talk: $('#talk'), stick: $('#stick'), map: $('#map'), view: $('#view'), lids: $('#lids'), foe: $('#foe'), pick: $('#pick'), where: $('#where'), mode: $('#mode'), name: $<HTMLInputElement>('#name'), turn: $('#turn'), stay: $('#stay'), knob: $('#stick i') };
 
 const svg = (p: string) => `<svg viewBox="0 0 40 40" aria-hidden="true">${p}</svg>`;
 export const ICON: Record<string, string> = {
@@ -25,10 +25,12 @@ export const ICON: Record<string, string> = {
   howl: svg('<path d="M10 34c0-10 2-15 8-19L30 6l-4 12c3 3 3 9 3 16M32 14c3 2 4 5 3 9"/>'),
 };
 const fillIcon = { on: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9zM17 8c2 2 2 6 0 8l1.4 1.4c3-3 3-8 0-11z"/></svg>', off: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9zM16 9l5 6M21 9l-5 6" stroke="#2a1510" stroke-width="2.4"/></svg>', view: '<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.7 9.5 1.5 12c1.2 2.5 5 7 10.500 7s9.300-4.500 10.500-7C21.300 9.500 17.500 5 12 5z"/><circle cx="12" cy="12" r="4.200" fill="#ffeec2"/><circle cx="12" cy="12" r="2"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' };
-for (const k of ['bark', 'pee', 'poop', 'lick', 'jump', 'dash'] as const) el[k].querySelector('.ic')!.innerHTML = ICON[k];
+for (const k of ['bark', 'pee', 'poop', 'lick', 'jump', 'bite'] as const) el[k].querySelector('.ic')!.innerHTML = ICON[k];
 el.pause.innerHTML = fillIcon.pause; el.view.innerHTML = fillIcon.view;
 export const muteIcon = (m: boolean) => { el.mute.innerHTML = m ? fillIcon.off : fillIcon.on; el.mute.setAttribute('aria-label', m ? 'Bật tiếng' : 'Tắt tiếng'); };
 
+/** The fixed bite button: lit when there is something in reach to bite. */
+export function setBite(ready: boolean, hot: boolean) { el.bite.classList.toggle('dim', !ready); el.bite.classList.toggle('hot', ready && hot); }
 let actKey = '', card = { left: 0, right: 0, bottom: 0 };
 export function setAct(label: string, icon: string, hot: boolean) {
   const k = label + icon + hot; if (k === actKey) return; actKey = k;

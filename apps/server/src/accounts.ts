@@ -24,6 +24,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS resets (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS saves (user_id INTEGER NOT NULL, key TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (user_id, key));
+  CREATE TABLE IF NOT EXISTS scores (map TEXT NOT NULL, user_id INTEGER NOT NULL, name TEXT NOT NULL, score INTEGER NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (map, user_id));
 `);
 
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
@@ -104,6 +105,7 @@ export function storeSave(userId: number, key: string, data: string): boolean {
   db.prepare('INSERT INTO saves (user_id, key, data, updated) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET data = excluded.data, updated = excluded.updated').run(userId, key, data, now());
   return true;
 }
+const MAP = /^[a-z]{2,16}$/, MAX_SCORE = 500_000;
 const KEY = /^(doggy\.[a-z0-9]{2,16}\.v1|city)$/;
 
 // ---------------------------------------------------------------- HTTP API
@@ -165,6 +167,13 @@ async function route(req: IncomingMessage, res: ServerResponse, url: string) {
     return send(res, 200, { token: newSession(r.user_id), email });
   }
 
+  // The leaderboard is public: the best score of each signed-in player on one map, names only (never emails).
+  if (method === 'GET' && url === '/api/top') {
+    const map = new URLSearchParams((req.url ?? '').split('?')[1] ?? '').get('map') ?? '';
+    if (!MAP.test(map)) return send(res, 400, { error: 'Bad map' });
+    return send(res, 200, { top: db.prepare('SELECT name, score FROM scores WHERE map = ? ORDER BY score DESC, updated ASC LIMIT 10').all(map) });
+  }
+
   const me = userFor(req);
   if (method === 'GET' && url === '/api/me') return me ? send(res, 200, { email: me.email }) : send(res, 401, { error: 'Not signed in' });
   if (method === 'POST' && url === '/api/logout') {
@@ -177,6 +186,13 @@ async function route(req: IncomingMessage, res: ServerResponse, url: string) {
   if (method === 'GET' && url === '/api/saves') {
     const rows = db.prepare('SELECT key, data, updated FROM saves WHERE user_id = ?').all(me.id) as { key: string; data: string; updated: number }[];
     return send(res, 200, { saves: Object.fromEntries(rows.map((r) => [r.key, { data: r.data, updated: r.updated }])) });
+  }
+  if (method === 'PUT' && url === '/api/score') {
+    // The game reports its own score, so this keeps honest players honest; it is not proof against someone who edits the page.
+    const b = await readJson(req), map = String(b.map ?? ''), score = Math.floor(Number(b.score)), name = String(b.name ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 16) || 'Chó ẩn danh';
+    if (!MAP.test(map) || !Number.isFinite(score) || score < 0 || score > MAX_SCORE) return send(res, 400, { error: 'Bad score' });
+    db.prepare('INSERT INTO scores (map, user_id, name, score, updated) VALUES (?, ?, ?, ?, ?) ON CONFLICT (map, user_id) DO UPDATE SET name = excluded.name, score = MAX(score, excluded.score), updated = excluded.updated').run(map, me.id, name, score, now());
+    return send(res, 200, { ok: true });
   }
   if (method === 'PUT' && url === '/api/save') {
     const b = await readJson(req), key = String(b.key ?? ''), data = typeof b.data === 'string' ? b.data : '';

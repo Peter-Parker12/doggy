@@ -118,7 +118,7 @@ export class TayNguyen extends Tour {
   /** The howl: does what the moment needs. */
   protected call() {
     const x = this.x; this.howl(() => {
-      x.call++; const d = this.dog, h = HILLS.findIndex((q) => dist(q, d) < 3); if (this.mid === 'hu' && h >= 0 && !(x.howl & (1 << h))) { x.howl |= 1 << h; this.add(90, 'Cả rừng nghe!', d.pos(), 'big'); this.gainOai(3); this.later(0.9, () => { sfx.howl(); say(this.ven, 'Ú uuu! Nghe rõ lắm!', 2.4); }); this.save(); return; }
+      x.call++; const d = this.dog, h = HILLS.findIndex((q) => dist(q, d) < 3); if (this.mid === 'hu' && h >= 0 && !(x.howl & (1 << h))) { x.howl |= 1 << h; this.add(90, 'Cả rừng nghe!', d.pos(), 'big'); this.later(0.9, () => { sfx.howl(); say(this.ven, 'Ú uuu! Nghe rõ lắm!', 2.4); }); this.save(); return; }
       if (this.mid === 'lac') { const c = this.pack.filter((p) => p.st === 'lost').sort((a, b) => dist(a.q, d) - dist(b.q, d))[0]; if (c) this.later(0.8, () => { sfx.howl(); c.q.pose.bark = 0.5; say(c.q, 'Ú uuu!', 2); pop('Có tiếng đáp!', d.pos()); this.smell.color.set('#8fd8ff'); this.smell.path = this.route(d, c.q); this.smell.t = 14; }); return; }
       let k = 0; for (const p of this.pack) if (p.st === 'stray' || p.st === 'post') { p.st = 'pack'; p.t = rand(8, 15); k++; p.q.pose.bark = 0.3; } if (k) { this.add(20 * k, 'Bầy về!', d.pos()); sfx.bark(1.2, 0.4); }
       if (this.foe && this.foe.st === 'daze' && this.callT <= 0) this.charge();
@@ -130,9 +130,9 @@ export class TayNguyen extends Tour {
     const d = this.dog, x = this.x, out: Spot[] = [], m = this.mid, on = (q: P2, r: number, label: string, icon: string, run: () => void, hot = true) => out.push({ x: q.x, z: q.z, r, label, icon, hot, run }); if (this.act) return [];
     if (m === 'chao') return [this.greet([[true, 'Hắt xì! Mùi tiêu Phú Quốc. Tao là Nâu, chó săn của làng.'], [false, 'Tao tìm thằng Vện. Nó trốn trong bao tiêu lên đây.'], [true, 'Rừng rộng lắm. Một mình tìm không ra đâu.'], [true, 'Phải có bầy. Mà muốn có bầy thì phải biết hú.']], () => { x.hi++; })];
     if (m === 'hu') HILLS.forEach((q, i) => { if (!(x.howl & (1 << i))) on(q, 2.8, 'Hú', 'howl', () => this.call()); });
-    if (m === 'lac') this.pack.forEach((p, i) => { if (p.st === 'lost') on(p.q, 2.6, 'Gọi', 'heart', () => { p.st = 'pack'; p.t = 12; x.found |= 1 << i; this.smell.t = 0; sfx.bark(1.3, 0.4); say(p.q, CALLS[(i + 1) % 4], 2.8); this.add(110, `${p.q.name} về bầy!`, d.pos(), 'big'); this.gainOai(4); this.save(); }); });
+    if (m === 'lac') this.pack.forEach((p, i) => { if (p.st === 'lost') on(p.q, 2.6, 'Gọi', 'heart', () => { p.st = 'pack'; p.t = 12; x.found |= 1 << i; this.smell.t = 0; sfx.bark(1.3, 0.4); say(p.q, CALLS[(i + 1) % 4], 2.8); this.add(100, `${p.q.name} về bầy!`, d.pos(), 'big'); this.save(); }); });
     if (m === 'heo' && d.x > FIELD.x0 - 3) { const p = this.pack.find((q) => q.st !== 'post'); on(d, 1, p ? 'Canh' : 'Hú', p ? 'wake' : 'howl', () => { if (!p) { this.call(); return; } p.st = 'post'; p.at = { x: d.x, z: d.z }; sfx.bark(1, 0.4); say(p.q, 'Rõ!', 1.4); }, !!p && this.pack.filter((q) => q.st === 'post').length < 3); }
-    if (m === 'lua') { if (this.carry === 'cui') on(FIRE, 2.7, 'Thêm', 'wake', () => { this.hold(''); x.wood++; this.fire = Math.min(100, this.fire + 38); sfx.whoosh(); this.burst(V(FIRE.x, 0.8, FIRE.z), '#ffb03c', 24, 2.6, 0.06, 1); this.add(50, 'Lửa bùng lên!', d.pos(), 'big'); this.gainOai(1); }); else for (const q of WOOD) on(q, 1.9, 'Tha', 'eat', () => { this.hold('cui'); sfx.munch(); }); }
+    if (m === 'lua') { if (this.carry === 'cui') on(FIRE, 2.7, 'Thêm', 'wake', () => { this.hold(''); x.wood++; this.fire = Math.min(100, this.fire + 38); sfx.whoosh(); this.burst(V(FIRE.x, 0.8, FIRE.z), '#ffb03c', 24, 2.6, 0.06, 1); this.add(50, 'Lửa bùng lên!', d.pos(), 'big'); }); else for (const q of WOOD) on(q, 1.9, 'Tha', 'eat', () => { this.hold('cui'); sfx.munch(); }); }
     if (m === 'hoi') on(this.goose, 3.4, 'Hỏi', 'talk', () => this.beginCut());
     return out;
   }
@@ -148,11 +148,11 @@ export class TayNguyen extends Tour {
       this.follow(q, i, dt);
     });
     if (!this.started) return;
-    if (m === 'bay' && this.jobDone <= 0) { const g = PATH[x.way]; if (g && dist(d, g) < 2.6) { if (this.pack.every((p) => dist(p.q, d) < 7)) { x.way++; this.add(80, 'Đủ bầy!', d.pos(), 'big'); this.gainOai(2); } else if (this.time % 3 < dt) pop('Chưa đủ bầy, hú đi!', d.pos(), 'bad'); } }
+    if (m === 'bay' && this.jobDone <= 0) { const g = PATH[x.way]; if (g && dist(d, g) < 2.6) { if (this.pack.every((p) => dist(p.q, d) < 7)) { x.way++; this.add(80, 'Đủ bầy!', d.pos(), 'big'); } else if (this.time % 3 < dt) pop('Chưa đủ bầy, hú đi!', d.pos(), 'bad'); } }
     if (m === 'heo') this.stepPigs(dt);
     if (m === 'lua' && this.jobDone <= 0) {
       this.party += dt; this.fire -= dt * 2.6; this.gongT -= dt; if (this.gongT < 0) { this.gongT = 1.5; sfx.gong(); this.men[TUAN].rig.group.position.y += 0.02; }
-      if (this.fire <= 0) { this.fire = 60; this.party = Math.max(0, this.party - 25); say(this.men[0], 'Lửa tàn rồi! Nhóm lại nào.', 3); this.gainOai(-2); } else if (this.fire < 25 && this.time % 4 < dt) pop('Lửa sắp tắt!', V(FIRE.x, 1.4, FIRE.z), 'bad');
+      if (this.fire <= 0) { this.fire = 60; this.party = Math.max(0, this.party - 25); say(this.men[0], 'Lửa tàn rồi! Nhóm lại nào.', 3); } else if (this.fire < 25 && this.time % 4 < dt) pop('Lửa sắp tắt!', V(FIRE.x, 1.4, FIRE.z), 'bad');
       if (dist(d, FIRE) < 1.9 && Math.random() < dt * 0.6) say(d, 'Nóng! Ấm! Nóng!', 1.6);
     }
   }
@@ -164,7 +164,7 @@ export class TayNguyen extends Tour {
       else if (p.st === 'run') { if (p.t < 0) p.st = 'eat'; else this.roll(q, { x: q.x + Math.sin(q.yaw) * 2, z: q.z + Math.cos(q.yaw) * 2 }, 3, dt); }
       else if (dist(q, p.at) < 0.7) { q.pose.mode = 'eat'; if (p.t < 0) { p.t = rand(2, 5); p.at = { x: rand(F.x0 + 2, F.x1 - 2), z: rand(F.z0 + 6, F.z1 - 2) }; } } else this.roll(q, p.at, 1.6, dt);
       q.x = Math.max(F.x0, Math.min(F.x1, q.x)); q.z = Math.min(F.z1, q.z);
-      if (q.z < F.z0) { p.st = 'out'; this.x.pig++; sfx.oink(1.5, 0.8); say(q, pick(['Éc! Chạy về rừng thôi!', 'Éc éc! Mẹ ơi!']), 1.8); this.add(60, 'Ra khỏi rẫy!', q.pos(), 'big'); this.gainOai(3); }
+      if (q.z < F.z0) { p.st = 'out'; this.x.pig++; sfx.oink(1.5, 0.8); say(q, pick(['Éc! Chạy về rừng thôi!', 'Éc éc! Mẹ ơi!']), 1.8); this.add(60, 'Ra khỏi rẫy!', q.pos(), 'big'); }
     }
   }
   protected override stepMan(m: Man, dt: number) {

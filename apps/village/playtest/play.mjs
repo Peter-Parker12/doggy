@@ -109,9 +109,9 @@ if (!process.env.ONLY || process.env.ONLY === 'saigon') { // Map 2: Hẻm Sài G
   check('three stalls, three tempers', r.out.join() === '1,1,3,7' && r.mid === 'qua', r); await p.context().close();
 
   p = await open({ map: 'saigon', w: 844, h: 390, save: at2('qua') });
-  r = await p.evaluate(() => { const D = __doggy, G = D.game, out = { close: 9, hits: 0 }, h = G.hurt.bind(G); G.hurt = (...a) => { out.hits++; h(...a); }; const oai = G.oai;
+  r = await p.evaluate(() => { const D = __doggy, G = D.game, out = { close: 9, hits: 0 }, h = G.hurt.bind(G); G.hurt = (...a) => { out.hits++; h(...a); }; const sc = G.score;
     for (let i = 0; i < 24; i++) { const x = [-14, 0, 10, -30][i % 4]; D.tp(x, i % 2 ? 42.2 : 29.6); D.run((i * 0.37) % 2); const to = i % 2 ? 29.6 : 42.2; for (let t = 0; t < 12 && Math.abs(G.dog.z - to) > 0.5; t += 1 / 30) { G.camYaw = i % 2 ? Math.PI : 0; D.fakeStick(0, i % 3 ? 1 : 0.55); D.run(1 / 30); for (const b of G.bikes) out.close = Math.min(out.close, Math.hypot(b.x - G.dog.x, b.z - G.dog.z)); } D.fakeStick(0, 0); }
-    return { ...out, cross: G.x.cross, did: G.did.has('qua'), oai: G.oai >= oai }; }); check('24 steady crossings, nobody touches him', r.hits === 0 && r.close > 0.6 && r.cross >= 20 && r.did, r);
+    return { ...out, cross: G.x.cross, did: G.did.has('qua'), pts: G.score >= sc }; }); check('24 steady crossings, nobody touches him', r.hits === 0 && r.close > 0.6 && r.cross >= 20 && r.did, r);
   r = await p.evaluate(() => { const D = __doggy, G = D.game; let hits = 0; const h = G.hurt.bind(G); G.hurt = (...a) => { hits++; h(...a); }; const c = G.x.cross; for (let i = 0; i < 16; i++) { D.tp(-14 + i, i % 2 ? 42.2 : 29.6); D.run(0.3 * i); D.press('dash'); D.dir(i % 2 ? Math.PI : 0, 2); } return { hits, n: G.x.cross - c }; }); check('galloping across gets him bumped now and then', r.hits > 0 && r.hits < 14, r);
   await p.evaluate(() => { const D = __doggy; D.tp(-2, 34.4); D.game.camYaw = 0.5; D.run(1.6); }); await shot(p, '25-crossing'); await p.context().close();
 
@@ -134,7 +134,7 @@ if (!process.env.ONLY || process.env.ONLY === 'saigon') { // Map 2: Hẻm Sài G
   r = await p.evaluate(() => { const D = __doggy, G = D.game, m = G.men[8], out = []; for (let i = 0; i < 3; i++) { m.x = -0.6; m.z = 8; m.mode = 'idle'; D.tp(0.2, 14.4); G.dog.yaw = G.camYaw = 0; for (let t = 0; t < 8 && m.chase <= 0; t += 0.1) D.run(0.1); out.push(m.chase > 0); if (!i) window.pic = 1; D.go(1.35, 17.2, 4); D.run(2); out.push(G.x.bat); D.run(4); } return { out, mid: G.mid }; }); check('hiding under a trike shakes the dogcatcher off', r.out.join() === 'true,1,true,2,true,3' && r.mid === 'cot', r); await p.context().close();
   p = await open({ map: 'saigon', w: 844, h: 390, save: at2('bat') });
   r = await p.evaluate(() => { const D = __doggy, G = D.game, m = G.men[8]; m.x = -0.6; m.z = 8; D.tp(0.2, 13); G.dog.yaw = G.camYaw = Math.PI; for (let t = 0; t < 8 && m.chase <= 0; t += 0.1) D.run(0.1); D.run(1.4); }); await shot(p, '26-catcher');
-  r = await p.evaluate(() => { const D = __doggy, G = D.game, o = G.oai; D.run(4); return { bat: G.x.bat, drop: o - G.oai }; }); check('getting caught costs Oai and does not count', r.bat === 0 && r.drop > 0, r); await p.context().close();
+  r = await p.evaluate(() => { const D = __doggy; D.run(4); const G = D.game; return { bat: G.x.bat }; }); check('getting caught does not count', r.bat === 0, r); await p.context().close();
 
   p = await open({ map: 'saigon', w: 844, h: 390, save: at2('cot') }); await p.evaluate(fight);
   r = await p.evaluate(() => { const D = __doggy, G = D.game; for (const z of [23, 10.6, 1, -11.6, -24]) { G.bladder = 90; D.tp(24, z); D.press('pee'); D.run(1.6); } D.run(1); return { mid: G.mid, jobDone: G.did.has('cot') }; }); check('four posts in alley 47', r.jobDone, r);
@@ -145,7 +145,7 @@ if (!process.env.ONLY || process.env.ONLY === 'saigon') { // Map 2: Hẻm Sài G
     await p.evaluate(() => { const D = __doggy, G = D.game; D.go(12.2, -20.5, 3); for (let i = 0; i < 300 && G.foe?.st !== 'wind'; i++) { G.camYaw = Math.atan2(G.goose.x - G.dog.x, G.goose.z - G.dog.z); D.run(1 / 30); } D.run(0.3); }); await shot(p, `28-seo-view${view}`);
     r = await p.evaluate(() => { const D = __doggy, G = D.game; let q; for (let i = 0; i < 4 && !G.n.goose; i++) { D.tp(12.2, -20.5); D.run(5); q = D.duel(); if (G.foe) break; } D.run(3); return { ...q, n: G.n.goose, mid: G.mid }; }); check(`Sẹo can be beaten in the open (view ${view})`, r.n === 1 && r.mid === 'vet', r); await p.context().close(); }
   p = await open({ map: 'saigon', w: 844, h: 390, save: at2('trum') });
-  r = await p.evaluate(() => { const D = __doggy, G = D.game; let hit = 0; const b = G.bonk.bind(G); G.bonk = () => { const h = G.foe.hp; b(); hit = Math.max(hit, h - (G.foe?.hp ?? 0)); }; D.go(12.2, -20.6, 6); D.run(1); const o = G.oai; D.tp(17.8, -29); G.camYaw = 0; for (let t = 0; t < 25 && !hit; t += 1 / 30) D.run(1 / 30); return { hit, foe: G.foe?.hp, oai: o - G.oai }; }); check('Sẹo rams the truck Mực hides under', r.hit === 2 && r.oai <= 0, r); await shot(p, '29-seo-truck'); await p.context().close();
+  r = await p.evaluate(() => { const D = __doggy, G = D.game; let hit = 0; const b = G.bonk.bind(G); G.bonk = () => { const h = G.foe.hp; b(); hit = Math.max(hit, h - (G.foe?.hp ?? 0)); }; D.go(12.2, -20.6, 6); D.run(1); D.tp(17.8, -29); G.camYaw = 0; for (let t = 0; t < 25 && !hit; t += 1 / 30) D.run(1 / 30); return { hit, foe: G.foe?.hp }; }); check('Sẹo rams the truck Mực hides under', r.hit === 2, r); await shot(p, '29-seo-truck'); await p.context().close();
 
   for (const view of [3, 1]) { p = await open({ map: 'saigon', w: view === 1 ? 844 : 390, h: view === 1 ? 390 : 844, view, save: at2('vet') });
     await p.evaluate(() => { const D = __doggy, G = D.game; D.go(12.2, -20, 1); D.tp(12.2, -23.4); D.press('act'); D.run(8); }); await shot(p, `30-ask-view${view}`); await p.evaluate(() => { __doggy.run(13); }); await shot(p, `31-lorry-view${view}`);
@@ -207,7 +207,7 @@ if (process.env.ONLY !== 'phase2') { // Phones start fullscreen and sideways, or
   await p.evaluate(() => { const D = __doggy, G = D.game; for (let i = 0; i < 200 && G.foe?.st !== 'wind'; i++) D.run(1 / 30); D.run(0.3); }); await shot(p, '11-fight-vang');
   r = await p.evaluate(() => __doggy.duel()); check('a careful beginner beats Vàng', await p.evaluate(() => { __doggy.run(3); return __doggy.game.did.has('can'); }), r);
   await p.context().close(); p = await open({ w: 844, h: 390, save: at('can') });
-  r = await p.evaluate(() => { const D = __doggy, G = D.game, g = G.vang, o = G.oai; D.tp(g.x - 1.4, g.z); D.press('act'); D.run(0.3); for (let t = 0; t < 40 && G.foe; t += 1 / 30) D.run(1 / 30); return { foe: !!G.foe, bar: document.querySelector('#foe').hidden, drop: o - G.oai }; }); check('standing still loses, and only costs Oai', !r.foe && r.bar && r.drop > 0, r);
+  r = await p.evaluate(() => { const D = __doggy, G = D.game, g = G.vang, o = G.score; D.tp(g.x - 1.4, g.z); D.press('act'); D.run(0.3); for (let t = 0; t < 40 && G.foe; t += 1 / 30) D.run(1 / 30); return { foe: !!G.foe, bar: document.querySelector('#foe').hidden, drop: o - G.oai }; }); check('standing still loses, and only costs Oai', !r.foe && r.bar && r.drop > 0, r);
   await p.context().close();
 
   p = await open({ w: 844, h: 390, save: at('ga') }); await p.evaluate(() => { __doggy.tp(-15, 21); __doggy.game.camYaw = Math.PI / 2; __doggy.run(0.5); }); await shot(p, '12-rice');

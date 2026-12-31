@@ -66,5 +66,9 @@ export class Pals {
       if (p.raw === raw) continue; p.raw = raw; for (const [what, arg] of p.hear(s)) this.game.palDid(p, what, arg, arg === me);
     }
   }
-  list(): [string, string][] { return [...this.all.values()].map((p) => [p.name, `${p.score.toLocaleString('vi-VN')} điểm`]); }
+  /** Everyone in the room, best first, this player included. */
+  list(): [string, string][] {
+    const all = [{ name: this.name || 'Mực', score: this.game.score, me: true }, ...[...this.all.values()].map((p) => ({ name: p.name, score: p.score, me: false }))].sort((a, b) => b.score - a.score);
+    return all.map((p, i) => [`${i + 1}. ${p.name}${p.me ? ' (bạn)' : ''}`, `${p.score.toLocaleString('vi-VN')} điểm`]);
+  }
 }

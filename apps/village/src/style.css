@@ -49,8 +49,8 @@ h1, h2, #pts b, #banner b, #rank, #job b, #go { font-family: 'Lalezar', 'Be Viet
 #pad small { font: 400 16px/1 'Lalezar'; } #pad .ic svg { display: block; width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 #pad #act { right: 0; bottom: 0; width: 100px; height: 100px; background: var(--yel); color: var(--ink); } #pad #act .ic svg { width: 44px; height: 44px; } #pad #act small { font-size: 23px; }
 #pad #act.hot { animation: pulse .7s infinite alternate; } @keyframes pulse { to { background: #ffe58a; scale: 1.05; } }
-#pad #jump, #pad #dash { width: 76px; height: 76px; } #pad #jump .ic svg, #pad #dash .ic svg { width: 31px; height: 31px; } #pad #jump small, #pad #dash small { font-size: 19px; }
-#pad #jump { right: 108px; bottom: 0; background: #2f8a55; } #pad #dash { right: 90px; bottom: 84px; background: var(--blu); } #pad #dash.go { background: #fff; color: var(--blu); }
+#pad #jump, #pad #bite { width: 76px; height: 76px; } #pad #jump .ic svg, #pad #bite .ic svg { width: 31px; height: 31px; } #pad #jump small, #pad #bite small { font-size: 19px; }
+#pad #jump { right: 108px; bottom: 0; background: #2f8a55; } #pad #bite { right: 90px; bottom: 84px; background: #b3261e; } #pad #bite.hot { animation: pulse .7s infinite alternate; }
 #pad #bark { right: 137px; bottom: 173px; background: var(--red); } #pad #pee { right: 71px; bottom: 173px; background: #d99a00; } #pad #lick { right: 5px; bottom: 173px; background: #d9567c; } #pad #poop { right: 3px; bottom: 107px; background: var(--brn); }
 #pad .dim { filter: saturate(.25) brightness(.8); }
 #pad q { quotes: none; position: absolute; right: -6px; top: -6px; min-width: 25px; height: 25px; border-radius: 13px; background: #fff; color: var(--ink); border: 2.5px solid var(--ink); font: 800 14px/20px 'Be Vietnam Pro'; text-align: center; }

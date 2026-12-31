@@ -1,7 +1,7 @@
 import { el } from './ui';
 
 /** Touch first: left half is a floating stick, right half drags the camera, buttons sit under the right thumb. */
-export const input = { x: 0, y: 0, mag: 0, look: 0, lookY: 0, lookAt: 0, locked: false, gallop: false, press: { act: false, bark: false, pee: false, poop: false, lick: false, jump: false, dash: false } };
+export const input = { x: 0, y: 0, mag: 0, look: 0, lookY: 0, lookAt: 0, locked: false, gallop: false, press: { act: false, bark: false, pee: false, poop: false, lick: false, jump: false, bite: false } };
 const keys = new Set<string>();
 let stickId = -1, ox = 0, oy = 0, lookId = -1, lx = 0, ly = 0, sx = 0, sy = 0;
 const R = 52;
@@ -28,7 +28,7 @@ export function initInput(canvas: HTMLElement, active: () => boolean, onPause: (
   // Turning the phone moves everything under the thumbs: let go of the stick.
   matchMedia('(orientation: portrait)').addEventListener('change', () => { stickId = lookId = -1; sx = sy = 0; el.stick.style.cssText = el.knob.style.transform = ''; });
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-  for (const k of ['act', 'bark', 'pee', 'poop', 'lick', 'jump', 'dash'] as const) {
+  for (const k of ['act', 'bark', 'pee', 'poop', 'lick', 'jump', 'bite'] as const) {
     const b = el[k];
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('on'); if (active()) input.press[k] = true; });
     for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => b.classList.remove('on'));
@@ -40,8 +40,8 @@ export function initInput(canvas: HTMLElement, active: () => boolean, onPause: (
     if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); // arrows do nothing, but must not scroll the page
     keys.add(e.code);
     if ((e.target as HTMLElement)?.tagName === 'BUTTON') (e.target as HTMLElement).blur();
-    if (e.code === 'Space') input.press.jump = true; if (e.code === 'KeyE' || e.code === 'Enter') input.press.act = true;
-    if (e.code === 'KeyJ') input.press.bark = true; if (e.code === 'KeyK') input.press.pee = true; if (e.code === 'KeyL') input.press.poop = true; if (e.code === 'KeyI') input.press.lick = true;
+    if (e.code === 'Space') input.press.jump = true; if (e.code === 'KeyJ' || e.code === 'Enter') input.press.act = true;
+    if (e.code === 'KeyK') input.press.bite = true; if (e.code === 'KeyL') input.press.bark = true; if (e.code === 'KeyU') input.press.pee = true; if (e.code === 'KeyI') input.press.poop = true; if (e.code === 'KeyO') input.press.lick = true;
   });
   addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); });
   for (const n of ['contextmenu', 'gesturestart', 'dblclick', 'selectstart']) addEventListener(n, (e) => e.preventDefault());
@@ -51,7 +51,7 @@ export function readInput() {
   let x = sx, y = sy;
   const kx = k('KeyD', '') - k('KeyA', ''), ky = k('KeyW', '') - k('KeyS', ''); // WASD only
   if (kx || ky) { const d = Math.hypot(kx, ky), m = 1; x = (kx / d) * m; y = (ky / d) * m; }
-  input.gallop = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  input.gallop = keys.has('ShiftLeft') || keys.has('ShiftRight') || (!kx && !ky && Math.hypot(sx, sy) > 0.97); // keys: hold Shift. Touch: push the stick to its very edge
   const d = Math.hypot(x, y); input.mag = d < 0.14 ? 0 : Math.min(1, d); input.x = x; input.y = y;
 }
 /** Used by the automated play-through. */
