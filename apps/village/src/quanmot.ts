@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { myLook } from './look';
 import { sfx } from './audio';
 import { V, Dog, Game, Man, dist, ease, rand, shape, type ManDef, type Mission, type P2 } from './game';
 import { HEM_L, L, RANKS, VEN, pick } from './lines';
@@ -33,7 +34,7 @@ export class QuanMot extends Game {
     Object.assign(this.n, { see: 0 } satisfies Extra); this.shade = { x: 999, z: 999 }; this.cullT = this.bumpT = this.honkT = 0;
     this.hello = 'Rủ bạn vào chung cho đông'; this.tough = 'Da nó dày quá! Né đã.'; this.gate = { x: -146, z: 28, label: 'Ngay sạp trái cây!', who: UT, cry: 'Trời ơi, sạp của tui!' };
     this.vangWay = [{ x: KI.x, z: KI.z - 5 }, { x: KI.x - 14, z: 30 }, { x: -132, z: 30 }, { x: KI.x, z: 34 }];
-    this.dog = new Dog('Mực', { fur: '#38333c', belly: '#efe0c4', accent: '#c98a4b', collar: '#d5402b' }, mat, 0, -13, 0);
+    this.dog = new Dog('Mực', myLook(), mat, 0, -13, 0);
     this.ven = new Dog('Mì Gói', { fur: (x, _y, z) => (Math.sin(z * 13 + Math.sin(x * 9) * 2) > 0 ? '#e6b45c' : '#f0cf8a'), belly: '#fff3d6', accent: '#e8c07a', collar: '#e0487f', floppy: true, scale: 0.9, thin: 0.92 }, mat, 3.6, -9, 0);
     this.vang = new Dog('Ki', { fur: (x, y) => (y > 0.02 ? '#8d5a3c' : '#c99a70'), belly: '#e6cba6', accent: '#5a3626', collar: '#2f7d4f', scale: 1.08, thin: 1.1 }, mat, KI.x, KI.z - 5);
     this.lu = new Dog('Bác Mập', { fur: '#c9b79a', belly: '#efe6d4', accent: '#a98f70', collar: '#2f6fae', floppy: true, scale: 1.05, thin: 1.4 }, mat, 3.4, 23, 0.6);

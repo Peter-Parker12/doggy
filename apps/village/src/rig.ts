@@ -69,7 +69,7 @@ export class Rig {
   lock() { for (const n in this.bones) { this.localY[n] = this.bones[n].position.y; this.localZ[n] = this.bones[n].position.z; } return this; }
 }
 
-export interface DogLook { fur: Col; belly: string; accent: string; collar: string; floppy?: boolean; scale?: number; thin?: number; bow?: string; /** Same bones, other animal. */ kind?: 'cat' | 'boar'; /** Phú Quốc: hair growing the wrong way along the back. */ ridge?: string; /** H'Mông: born with a stump for a tail. */ bob?: boolean; /** Bắc Hà: long coat. */ shaggy?: boolean }
+export interface DogLook { fur: Col; belly: string; accent: string; collar: string; floppy?: boolean; scale?: number; thin?: number; bow?: string; /** Same bones, other animal. */ kind?: 'cat' | 'boar'; /** Phú Quốc: hair growing the wrong way along the back. */ ridge?: string; /** H'Mông: born with a stump for a tail. */ bob?: boolean; /** Bắc Hà: long coat. */ shaggy?: boolean; /** Ear shape for both ears (default: the village mix). */ ears?: 'prick' | 'floppy' | 'big' | 'small'; /** Muzzle length. */ muzzle?: 'long' | 'short' | 'flat'; /** Tail shape. */ tail?: 'plume' | 'sickle' | 'bob'; /** Extra coat. */ coat?: 'poodle' | 'pom' | 'golden'; /** Bandana colour. */ scarf?: string }
 
 export function makeDog(mat: THREE.Material, L: DogLook) {
   const r = new Rig(), t = L.thin ?? 1, cat = L.kind === 'cat', pig = L.kind === 'boar';
@@ -92,21 +92,29 @@ export function makeDog(mat: THREE.Material, L: DogLook) {
   r.ball('face', L.fur, 0, 0.05, 0.02, 0.165, 0.15, 0.16, undefined, 14);
   if (cat) { r.ball('head', L.accent, 0, 0.005, 0.135, 0.075, 0.05, 0.06, undefined, 10).ball('head', '#e58a8a', 0, 0.035, 0.192, 0.02, 0.015, 0.014); for (const s of [1, -1]) for (const q of [-0.2, 0.1]) r.box('head', '#f4f0e6', s * 0.13, 0.005 + q * 0.06, 0.15, 0.16, 0.006, 0.006, [0, s * 0.4, s * q]); }
   else if (pig) { r.cyl('head', L.fur, 0, 0, 0.2, 0.105, 0.07, 0.26, [Math.PI / 2, 0, 0], 9).cyl('head', '#b98078', 0, 0, 0.335, 0.075, 0.072, 0.03, [Math.PI / 2, 0, 0], 9); for (const s of [1, -1]) r.cyl('head', '#fff6de', s * 0.09, 0.0, 0.24, 0.02, 0.004, 0.14, [-0.3, 0, -s * 0.5], 5).ball('head', '#4a2a28', s * 0.028, 0, 0.352, 0.014, 0.02, 0.008); }
-  else { r.ball('head', L.accent, 0, -0.005, 0.16, 0.085, 0.066, 0.12, undefined, 10); r.ball('head', '#17120f', 0, 0.035, 0.27, 0.038, 0.03, 0.028); }
-  r.ball('jaw', L.accent, 0, -0.012, 0.03, 0.066, 0.03, 0.1);
-  r.ball('jaw', '#e8697a', 0, 0.006, 0.06, 0.036, 0.013, 0.085);
+  else {
+    const m = L.muzzle === 'long' ? 1.25 : L.muzzle === 'short' ? 0.75 : L.muzzle === 'flat' ? 0.5 : 1, len = 0.12 * m, cz = 0.04 + len, wide = L.muzzle === 'flat' ? 1.1 : 1;
+    r.ball('head', L.accent, 0, -0.005, cz, 0.085 * wide, 0.066, len, undefined, 10); r.ball('head', '#17120f', 0, 0.035, cz + len - 0.01, 0.038 * wide, 0.03, 0.028);
+  }
+  { const m = !cat && !pig ? (L.muzzle === 'long' ? 1.25 : L.muzzle === 'short' ? 0.75 : L.muzzle === 'flat' ? 0.5 : 1) : 1; r.ball('jaw', L.accent, 0, -0.012, 0.03 * m, 0.066, 0.03, 0.1 * m); r.ball('jaw', '#e8697a', 0, 0.006, 0.06 * m, 0.036, 0.013, 0.085 * m); }
   r.ball('tongue', '#f0788a', 0, 0, 0.09, 0.042, 0.014, 0.11); r.box('tongue', '#cf5468', 0, 0.013, 0.08, 0.008, 0.004, 0.15);
   for (const s of [1, -1]) {
     r.ball('face', '#ffffff', s * 0.075, 0.085, 0.135, 0.046, 0.052, 0.034, undefined, 9);
     r.ball('face', '#17120f', s * 0.07, 0.082, 0.163, 0.025, 0.03, 0.016, undefined, 8);
     r.ball('face', L.accent, s * 0.07, 0.15, 0.125, 0.034, 0.018, 0.024);
     r.ball('lid', L.fur, s * 0.076, 0.087, 0.14, 0.052, 0.058, 0.042, undefined, 9); r.box('lid', '#17120f', s * 0.074, 0.066, 0.178, 0.06, 0.008, 0.01);
-    const e = s > 0 ? 'earL' : 'earR', flop = !cat && !pig && (L.floppy || s < 0);
+    const e = s > 0 ? 'earL' : 'earR', es = L.ears === 'big' ? 1.45 : L.ears === 'small' ? 0.7 : 1, flop = !cat && !pig && (L.ears ? L.ears === 'floppy' : L.floppy || s < 0);
     if (flop) { r.ball(e, L.fur, s * 0.045, 0.02, 0.02, 0.06, 0.03, 0.05, [0, 0, -s * 0.4]); r.ball(e, L.fur, s * 0.09, -0.035, 0.035, 0.03, 0.075, 0.05, [0, 0, s * 0.35]); }
-    else { r.cyl(e, L.fur, s * 0.01, 0.07, 0, 0.062, 0.006, 0.19, [-0.1, 0, -s * 0.18], 5); r.cyl(e, L.accent, s * 0.01, 0.06, 0.018, 0.038, 0.004, 0.13, [-0.02, 0, -s * 0.18], 4); }
+    else { r.cyl(e, L.fur, s * 0.01, 0.07 * es, 0, 0.062 * es, 0.006, 0.19 * es, [-0.1, 0, -s * 0.18], 5); r.cyl(e, L.accent, s * 0.01, 0.06 * es, 0.018, 0.038 * es, 0.004, 0.13 * es, [-0.02, 0, -s * 0.18], 4); }
   }
   if (L.bow) { for (const s of [1, -1]) r.ball('head', L.bow, s * 0.055, 0.215, 0.03, 0.055, 0.038, 0.025, [0, 0, s * 0.45]); r.ball('head', '#f2c23c', 0, 0.21, 0.045, 0.022); }
-  if (L.bob) r.ball('tail', L.fur, 0, 0.02, -0.03, 0.05, 0.05, 0.05);
+  if (L.scarf) { r.cyl('neck', L.scarf, 0, 0.07, 0.03, 0.14, 0.13, 0.07, [0.5, 0, 0], 10); r.box('neck', L.scarf, 0, 0.0, 0.14, 0.1, 0.1, 0.012, [-0.25, 0, Math.PI / 4]); }
+  if (L.coat === 'poodle') { r.ball('head', L.fur, 0, 0.19, 0.0, 0.14, 0.1, 0.14, undefined, 9); for (const s of [1, -1]) { r.ball('head', L.fur, s * 0.14, 0.02, 0.0, 0.07, 0.11, 0.08, undefined, 8); r.ball('neck', L.fur, s * 0.07, 0.08, 0.03, 0.09, 0.1, 0.09, undefined, 8); } r.ball('neck', L.fur, 0, 0.12, 0.05, 0.14, 0.12, 0.12, undefined, 9); r.ball('body', L.fur, 0, 0.14, -0.02, 0.16, 0.11, 0.26, undefined, 10); for (const n of ['FL', 'FR', 'BL', 'BR']) r.ball(n, L.fur, 0, -0.1, 0, 0.085, 0.07, 0.085, undefined, 8); }
+  if (L.coat === 'pom') { r.ball('body', L.fur, 0, 0.04, -0.03, 0.27, 0.24, 0.38, undefined, 12); r.ball('neck', L.fur, 0, 0.09, 0.07, 0.2, 0.18, 0.16, undefined, 10); r.ball('head', L.fur, 0, 0.0, 0.0, 0.19, 0.17, 0.17, undefined, 10); for (const n of ['FL', 'FR', 'BL', 'BR']) r.ball(n, L.fur, 0, -0.07, 0, 0.075, 0.1, 0.08, undefined, 7); }
+  if (L.coat === 'golden') { r.ball('neck', L.fur, 0, 0.06, 0.07, 0.17, 0.16, 0.14, undefined, 9); r.ball('body', L.belly, 0, -0.1, 0.05, 0.14, 0.09, 0.28, undefined, 9); for (const n of ['BL', 'BR']) r.ball(n, L.fur, 0, -0.04, -0.03, 0.09, 0.13, 0.09, undefined, 8); for (const n of ['FL', 'FR']) r.ball(n, L.belly, 0, -0.11, -0.03, 0.05, 0.07, 0.05, undefined, 7); }
+  if (L.bob || L.tail === 'bob') r.ball('tail', L.fur, 0, 0.02, -0.03, 0.05, 0.05, 0.05);
+  else if (L.tail === 'plume') { r.cyl('tail', L.fur, 0, 0.06, -0.05, 0.05, 0.045, 0.17, [-0.6, 0, 0]); r.ball('tail2', L.fur, 0, 0.0, -0.02, 0.1, 0.13, 0.1); r.ball('tail2', L.belly, 0, 0.1, 0.05, 0.075, 0.08, 0.09); }
+  else if (L.tail === 'sickle') { r.cyl('tail', L.fur, 0, 0.09, -0.07, 0.04, 0.03, 0.26, [-0.9, 0, 0]); r.cyl('tail2', L.fur, 0, 0.1, 0.03, 0.03, 0.02, 0.22, [-0.2, 0, 0]); }
   else if (cat) r.cyl('tail', L.fur, 0, 0.09, -0.07, 0.034, 0.03, 0.24, [-0.6, 0, 0]).cyl('tail2', L.fur, 0, 0.17, -0.05, 0.03, 0.024, 0.28, [0.05, 0, 0]).ball('tail2', L.belly, 0, 0.32, -0.045, 0.03, 0.05, 0.03);
   else if (pig) r.cyl('tail', L.fur, 0, 0, -0.09, 0.02, 0.012, 0.2, [-1.9, 0, 0], 5);
   else {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { myLook } from './look';
 import { sfx } from './audio';
 import { clearFloats, el, banner, pop, postcard, say, sheet, talk } from './ui';
 import { Dog, Game, Man, V, dist, ease, goTo, rand, shape, wrap, type Food, type ManDef, type Mission } from './game';
@@ -44,7 +45,7 @@ export class Hem extends Game {
     this.under = null; this.underT = 0; this.tried = new Set(); this.kerb = 'n'; this.clean = true; this.bumpT = this.honkT = this.lostT = 0; this.nabbed = false; this.huntAt = 40; this.card = null; this.cue = -2;
     this.hello = 'Quá giang xe dưa, tới Sài Gòn rồi'; this.tough = 'Da nó dày quá! Né đã.'; this.gate = { x: -11.4, z: 4, label: 'Ngay quán cơm!', who: SAU, cry: 'Trời ơi, chỗ người ta ăn uống!' };
     this.vangWay = [{ x: 23.5, z: 18 }, { x: 23.5, z: 2 }, { x: 23.5, z: -14 }, { x: 23.5, z: -28 }];
-    this.dog = new Dog('Mực', { fur: '#38333c', belly: '#efe0c4', accent: '#c98a4b', collar: '#d5402b' }, mat, 0, 30.2, Math.PI);
+    this.dog = new Dog('Mực', myLook(), mat, 0, 30.2, Math.PI);
     this.ven = new Dog('Mì Gói', { fur: (x, _y, z) => (Math.sin(z * 13 + Math.sin(x * 9) * 2) > 0 ? '#e6b45c' : '#f0cf8a'), belly: '#fff3d6', accent: '#e8c07a', collar: '#e0487f', floppy: true, scale: 0.9, thin: 0.92 }, mat, 0.9, 21.6, 0);
     this.vang = new Dog('Ki', { fur: (x, y) => (y > 0.02 ? '#8d5a3c' : '#c99a70'), belly: '#e6cba6', accent: '#5a3626', collar: '#2f7d4f', scale: 1.08, thin: 1.1 }, mat, 23.5, 2);
     this.lu = new Dog('Bác Mập', { fur: '#c9b79a', belly: '#efe6d4', accent: '#a98f70', collar: '#2f6fae', floppy: true, scale: 1.05, thin: 1.4 }, mat, -8.6, -0.2, 0.6);

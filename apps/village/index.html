@@ -50,11 +50,13 @@
       <div class="logo"><h1>Doggy</h1><p>Một ngày làm chó ở xóm quê</p></div>
       <div class="foot">
         <button id="go" disabled>Đang dựng map…</button>
+        <button id="dress" class="dressbtn">Đổi dáng cho Mực</button>
         <div id="where" class="seg" role="radiogroup" aria-label="Map"></div>
         <div id="mode" class="seg" role="radiogroup" aria-label="Chơi mấy người"><button role="radio" data-c="0">Một mình</button><button role="radio" data-c="1">Chơi chung</button><input id="name" maxlength="12" placeholder="Tên chó" aria-label="Tên chó của bạn" autocomplete="off" enterkeyhint="done" /></div>
         <div id="pick" class="seg" role="radiogroup" aria-label="Góc nhìn"><button role="radio" data-v="3">Nhìn từ sau</button><button role="radio" data-v="1">Mắt chó (FPS)</button></div>
         <p id="how"></p>
       </div>
+      <div id="dressing" hidden></div>
     </main>
 
     <div id="turn" class="sheet" role="dialog" aria-labelledby="turn-h" hidden><div><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="12" y="4" width="16" height="32" rx="3" /><path d="M18 31h4" /></svg><h2 id="turn-h">Xoay ngang máy</h2><p class="lead">Nằm ngang nhìn xóm rộng hơn. Máy không tự xoay thì tắt khoá xoay màn hình rồi thử lại.</p><div class="row"><button id="stay">Cứ chơi dọc</button></div></div></div>

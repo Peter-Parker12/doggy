@@ -21,6 +21,8 @@ import { Pals, cleanName } from './pals';
 import { QuanMot } from './quanmot';
 import { TayNguyen } from './taynguyen';
 import { Minimap } from './minimap';
+import { mountDress } from './dress';
+import { locked } from './look';
 
 await initAccount(); // signed in: start from the saves on the server
 const account = mountAccount('tr');
@@ -112,6 +114,10 @@ initInput(canvas, () => game.started && !game.paused && !game.over, () => (map.b
 el.view.onclick = () => { if (game.started && !game.paused) game.setView(!game.fps, true); el.view.blur(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
+const dressing = document.querySelector<HTMLElement>('#dressing')!, foot = document.querySelector<HTMLElement>('.foot')!;
+mountDress(dressing, (d) => game.restyle(d), () => { dressing.hidden = true; foot.hidden = false; game.dressing = false; el.title.classList.remove('dress'); dressBtn.hidden = locked(); });
+const dressBtn = document.querySelector<HTMLButtonElement>('#dress')!;
+dressBtn.hidden = locked(); dressBtn.onclick = () => { dressing.hidden = false; foot.hidden = true; game.dressing = true; el.title.classList.add('dress'); };
 el.go.onclick = () => { account.hide(); startAudio(); el.title.hidden = true; el.hud.hidden = false; game.start(); intro(); if (together) { keep('doggy.ten', el.name.value); game.gang = pals = new Pals(game, here.id, cleanName(el.name.value)); } void goWide(); sfx.bark(1, 0.8, 0.15); sfx.bark(1.05, 0.8, 0.42); };
 
 let last = 0, slow = 0, frames = 0, auto = true;

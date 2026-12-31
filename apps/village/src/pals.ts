@@ -4,6 +4,7 @@ import { brindle, dist, Dog, ease, wrap, type Game } from './game';
 import { ROOM, type MapId } from './maps';
 import { connect, type Net } from './net';
 import type { DogLook } from './rig';
+import { COLLARS, lookOf, unpack } from './look';
 
 const MODES: DogMode[] = ['idle', 'move', 'eat', 'pee', 'poop', 'sleep', 'beg', 'sit', 'hit', 'howl', 'drink', 'jump', 'lick', 'nuzzle', 'groom', 'growl', 'lunge', 'dazed', 'crawl', 'dig'];
 const LOOKS: DogLook[] = [
@@ -19,7 +20,7 @@ export const cleanName = (v: unknown) => (typeof v === 'string' ? v.normalize('N
 
 /** Another player's dog. */
 export class Pal extends Dog {
-  color: string; flagC: THREE.Color; score = 0; flags = new Set<number>(); seq = -1; raw: unknown = null; private to = { x: 0, z: 0, y: 0, yaw: 0, v: 0, age: 0 }; private asleep = false; private tag: THREE.Sprite;
+  color: string; flagC: THREE.Color; score = 0; flags = new Set<number>(); seq = -1; raw: unknown = null; private to = { x: 0, z: 0, y: 0, yaw: 0, v: 0, age: 0 }; private asleep = false; private tag: THREE.Sprite; private code = -1;
   constructor(id: string, name: string, mat: THREE.Material) {
     let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; const look = LOOKS[h % LOOKS.length]; super(name, look, mat, 0, 0); this.id = id; this.color = look.collar; this.flagC = new THREE.Color(look.collar);
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d')!; g.font = "400 40px 'Lalezar'"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = '#2a1510'; g.strokeText(name, 128, 34, 240); g.fillStyle = '#fff6de'; g.fillText(name, 128, 34, 240);
@@ -27,6 +28,9 @@ export class Pal extends Dog {
   }
   /** Takes in a new state; returns what this dog did since the last one. */
   hear(s: Record<string, unknown>): [Deed, unknown][] {
+    if (Number.isInteger(s.c) && s.c !== this.code) { // dressed by its player: clamped field by field in unpack
+      this.code = s.c as number; const d = unpack(this.code), look = lookOf(d); this.reskin(look); this.color = look.collar || '#d5402b'; this.flagC = new THREE.Color(this.color);
+    }
     const t = this.to, first = this.seq < 0; t.x = num(s.x, -500, 500); t.z = num(s.z, -500, 500); t.y = num(s.y, -20, 60); t.yaw = num(s.r, -7, 7); t.v = num(s.v, -10, 10); t.age = 0; this.asleep = false;
     const mode = MODES.includes(s.k as DogMode) ? (s.k as DogMode) : 'idle'; if (mode !== this.pose.mode) this.pose.t = 0; this.pose.mode = mode; this.pose.vy = num(s.j, -30, 30); this.hidden = s.h === 1; this.score = Math.round(num(s.p, 0, 1e9));
     this.flags = new Set(Array.isArray(s.f) ? s.f.slice(0, 200).filter((i) => Number.isInteger(i)) : []);

@@ -8,6 +8,7 @@ import type { MapArt } from './minimap';
 import { Catchers } from './catchers';
 import { BONG, BONG_YES, L, NIGHT, RANKS, VEN, pick } from './lines';
 import type { Deed, Pal, Pals } from './pals';
+import { loadDress, lookOf, myLook, pack, type Dress } from './look';
 import { makeDog, makeGoose, makeMan, type DogLook, type ManLook, type Rig } from './rig';
 import { banner, bar, clearFloats, el, job, pop, say, setAct, sheet, talk } from './ui';
 import { BED, BOWL, FEAST, HAY, LIMIT, NEST, RICE, SHADOW, WATER, blocked, buildWorld, cutaway, collide, groundY, standY, wallAt, land, marks, motorbike, onLane, pond, type Mark } from './world';
@@ -38,13 +39,21 @@ const OUTLINE: Partial<Record<DogMode, number[][]>> = {
 export const brindle = (x: number, _y: number, z: number) => (Math.sin(z * 9 + x * 2) > 0.25 ? '#5a3a24' : '#b07b45');
 export class Dog {
   pose = newPose(); /** Another player's dog: who (see Pal). */ id = ''; /** Fits under parked cars and carts. */ crawl = false; x = 0; z = 0; y = 0; yaw = 0; v = 0; dog = true; name: string; rig: Rig; hidden = false; /** What it sounds like in a fight. */ voice: 'dog' | 'goose' | 'cat' | 'pig' | 'man' = 'dog';
-  constructor(name: string, look: DogLook, mat: THREE.Material, x: number, z: number, yaw = 0, rig = makeDog(mat, look)) { this.name = name; this.thick = look.thin ?? 1; this.rig = rig; this.x = x; this.z = z; this.yaw = yaw; }
+  constructor(name: string, look: DogLook, protected mat: THREE.Material, x: number, z: number, yaw = 0, rig = makeDog(mat, look)) { this.name = name; this.thick = look.thin ?? 1; this.rig = rig; this.x = x; this.z = z; this.yaw = yaw; }
   pos = () => V(this.x, this.y + 1.12 + this.tall, this.z);
   /** Extra height for speech bubbles: long necks. */
   tall = 0;
   /** Seen from inside: no eyeballs in front of the camera. */
   inside = false; thick: number;
   sync(dt: number) { const g = this.rig.group; g.visible = !this.hidden; if (this.hidden) return; poseDog(this.rig, this.pose, dt); this.rig.bones.face.scale.setScalar(this.inside ? 0.01 : 1); for (const n of ['earL', 'earR']) this.rig.bones[n].scale.setScalar(this.inside ? 0.01 : 1); if (this.inside) this.rig.bones.lid.scale.setScalar(0.01); g.position.set(this.x, this.y, this.z); g.rotation.y = this.yaw; }
+  /** New fur, shape and extras in place: the old skin is swapped for a new one and whatever hangs on the head or the group (a bone in the mouth, a name tag) moves over. */
+  reskin(look: DogLook) {
+    const old = this.rig, rig = makeDog(this.mat, look), parent = old.group.parent;
+    for (const [from, to] of [[old.bones.head, rig.bones.head], [old.group, rig.group]] as const) for (const c of [...from.children]) if (!(c instanceof THREE.Bone) && !(c instanceof THREE.SkinnedMesh)) to.add(c);
+    rig.group.position.copy(old.group.position); rig.group.rotation.copy(old.group.rotation); rig.group.visible = old.group.visible;
+    old.group.removeFromParent(); old.mesh.geometry.dispose(); old.mesh.skeleton.dispose(); parent?.add(rig.group);
+    this.rig = rig; this.thick = look.thin ?? 1;
+  }
   turn(yaw: number, dt: number, k = 11) { this.yaw += wrap(yaw - this.yaw) * ease(k, dt); }
 }
 export class Goose extends Dog {
@@ -183,7 +192,7 @@ export class Game {
   protected place() { const { mats, nest } = buildWorld(this.scene); this.nest = nest; return mats; }
   /** Dogs, people, food and animals. */
   protected cast(mat: THREE.Material) {
-    this.dog = new Dog('Mực', { fur: '#38333c', belly: '#efe0c4', accent: '#c98a4b', collar: '#d5402b' }, mat, -8.2, 20.4, 0.5);
+    this.dog = new Dog('Mực', myLook(), mat, -8.2, 20.4, 0.5);
     this.ven = new Dog('Vện', { fur: brindle, belly: '#e8d2ae', accent: '#d6a566', collar: '#1f7fb0', floppy: true }, mat, -0.9, 14.6, -2.2);
     this.vang = new Dog('Vàng', { fur: '#dca445', belly: '#f7e6bf', accent: '#f1d79c', collar: '#3b3b3f', scale: 1.12, thin: 1.12 }, mat, 20, 3.2);
     this.lu = new Dog('Lu', { fur: '#a9a39a', belly: '#e6e2da', accent: '#d6d1c7', collar: '#7a5a3a', floppy: true, scale: 1.05, thin: 1.25 }, mat, 11.6, -14.6, 0.9);
@@ -288,9 +297,12 @@ export class Game {
 
   // ------------------------------------------------------------------ other players
   /** What the others need to draw Mực: see Pal.hear. */
+  /** Dress Mực up again, live (title screen). */
+  restyle(d: Dress) { this.dress = d; this.dog.reskin(lookOf(d)); }
+  dress?: Dress;
   myState() {
     const d = this.dog, r = (v: number) => Math.round(v * 100) / 100, busy = !!this.cut || this.over;
-    return { x: r(d.x), z: r(d.z), y: r(d.y), r: r(wrap(d.yaw)), v: this.paused || this.act ? 0 : r(d.v), j: r(this.vy), k: this.paused || busy ? 'sit' : d.pose.mode, h: d.hidden ? 1 : 0, p: this.score, f: marks.flatMap((m, i) => (m.mine ? [i] : [])) };
+    return { x: r(d.x), z: r(d.z), y: r(d.y), r: r(wrap(d.yaw)), v: this.paused || this.act ? 0 : r(d.v), j: r(this.vy), k: this.paused || busy ? 'sit' : d.pose.mode, h: d.hidden ? 1 : 0, c: pack(this.dress ?? loadDress()), p: this.score, f: marks.flatMap((m, i) => (m.mine ? [i] : [])) };
   }
   note(t: string) { pop(t, this.dog.pos()); }
   palCame(p: Pal, early: boolean) { this.dogs.push(p); this.scene.add(p.rig.group); if (!early) sfx.bark(1.2, 0.3); this.note(early ? `${p.name} đang ở đây!` : `${p.name} vừa tới!`); }
@@ -356,7 +368,7 @@ export class Game {
   step(dt: number) {
     this.time += dt; for (const q of this.soon) q.t -= dt; const due = this.soon.filter((q) => q.t <= 0); if (due.length) { this.soon = this.soon.filter((q) => q.t > 0); for (const q of due) q.f(); }
     if (this.skyK < 1) { this.skyK = Math.min(1, this.skyK + dt / 2.5); this.paintSky(); }
-    if (!this.started) { this.titleCam(dt); this.stepNpc(dt); this.syncAll(dt); return; }
+    if (!this.started) { this.titleCam(dt); if (this.dressing) this.dressCam(); this.stepNpc(dt); this.syncAll(dt); return; }
     if (this.cut) { this.stepCut(dt); this.stepNpc(dt); this.syncAll(dt); this.clearPress(); return; }
     if (!this.over) { this.catchers.pre(dt); this.stepDog(dt); } this.stepNpc(dt); if (!this.over) this.catchers.step(dt); this.stepJob(dt); this.syncAll(dt); this.stepCam(dt); this.stepHud(dt);
   }
@@ -369,6 +381,13 @@ export class Game {
       men: [...this.men, ...this.guests, ...this.catchers.men].filter((m) => !m.hidden).map((m) => ({ x: m.x, z: m.z, angry: m.chase > 0 || this.catchers.men.includes(m), friend: m.friend })), dogs: this.dogs.filter((o) => o !== d && !o.hidden).map((o) => ({ x: o.x, z: o.z, color: o.id ? (o as Pal).color : o === this.ven ? '#3f8fd0' : o === this.vang ? '#f0b02c' : o === this.bong ? '#ff8fc0' : o === this.goose ? '#ff7a1a' : '#b9b3aa', pal: !!o.id })) };
   }
   protected clearPress() { const p = input.press; p.act = p.bark = p.pee = p.poop = p.lick = p.jump = p.dash = false; }
+  /** While the player dresses Mực the camera circles him up close, with him kept clear of the panel (below on a phone held upright, beside it when held sideways). */
+  dressing = false;
+  protected dressCam() {
+    const d = this.dog, s = d.rig.group.scale.x, port = this.camera.aspect < 1, a = this.time * 0.7, r = 1.7 + s * 0.9, y = 0.3 + s * 0.35;
+    this.camera.position.set(d.x + Math.sin(a) * r, y + 0.25, d.z + Math.cos(a) * r);
+    this.camera.lookAt(d.x + Math.cos(a) * (port ? 0 : 0.5 + s * 0.3), y - (port ? 0.55 + s * 0.1 : 0.05), d.z - Math.sin(a) * (port ? 0 : 0.5 + s * 0.3)); this.camPos.copy(this.camera.position);
+  }
   protected titleCam(dt: number) {
     this.dog.pose.mode = 'sit'; const a = 0.5 + Math.sin(this.time * 0.18) * 0.28, r = 3.1, port = this.camera.aspect < 1; void dt;
     const c = V(this.dog.x + Math.sin(a) * r, 0.95, this.dog.z + Math.cos(a) * r); this.camera.position.copy(c); this.camera.lookAt(this.dog.x + (port ? 0 : -0.5), port ? 0.1 : 0.75, this.dog.z); this.camPos.copy(c); this.aim.set(this.dog.x, 0.7, this.dog.z);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { myLook } from './look';
 import { sfx } from './audio';
 import { Dog, Game, Man, V, cry, dist, ease, goTo, rand, type ManDef, type P2 } from './game';
 import { L, RANKS, VEN, pick } from './lines';
@@ -37,7 +38,7 @@ export abstract class Tour extends Game {
   protected crew(mat: THREE.Material, o: { say: Partial<typeof L>; hints: Record<string, string>; ranks: string[]; count: string[]; home: { x: number; z: number; yaw: number }; guide: Dog; boss: Dog; den: { id: string; x: number; z: number; r: number }; men: ManDef[]; more?: Dog[] }) {
     Object.assign(L, o.say); Object.assign(VEN, o.hints); RANKS.splice(0, 9, ...o.ranks.map((r, i): [number, string] => [[0, 18, 38, 60, 82][i], r])); for (const k of o.count) this.x[k] = 0;
     this.home = o.home; this.den = o.den; this.mouth = {}; this.smell = { path: [], t: 0, color: new THREE.Color('#ffd86b') };
-    this.dog = new Dog('Mực', { fur: '#38333c', belly: '#efe0c4', accent: '#c98a4b', collar: '#d5402b' }, mat, o.home.x, o.home.z, o.home.yaw);
+    this.dog = new Dog('Mực', myLook(), mat, o.home.x, o.home.z, o.home.yaw);
     const none = () => { const d = new Dog('', { fur: '#fff', belly: '#fff', accent: '#fff', collar: '' }, mat, 500, 500); d.hidden = true; return d; }; this.vang = none(); this.lu = none(); this.bong = none(); // these three only live in map 1
     this.ven = o.guide; this.goose = o.boss; this.dogs = [this.dog, this.ven, this.goose, ...(o.more ?? [])]; for (const d of this.dogs) this.scene.add(d.rig.group); this.ven.pose.mode = 'sit';
     this.men = o.men.map((d) => new Man(d, mat)); for (const m of this.men) { this.scene.add(m.rig.group); m.y = groundY(m.x, m.z) + 1; } // from above, so that those on a pier land on it
