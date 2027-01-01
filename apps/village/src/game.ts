@@ -46,6 +46,8 @@ export class Dog {
   tall = 0;
   /** Seen from inside: no eyeballs in front of the camera. */
   inside = false; thick: number;
+  /** Radius against walls and props: small breeds slip through tighter gaps, big ones keep the standard 0.3 so no gap on any map is ever too narrow for them. */
+  get body() { return Math.max(0.2, Math.min(0.3, 0.3 * this.rig.group.scale.x)); }
   sync(dt: number) { const g = this.rig.group; g.visible = !this.hidden; if (this.hidden) return; poseDog(this.rig, this.pose, dt); this.rig.bones.face.scale.setScalar(this.inside ? 0.01 : 1); for (const n of ['earL', 'earR']) this.rig.bones[n].scale.setScalar(this.inside ? 0.01 : 1); if (this.inside) this.rig.bones.lid.scale.setScalar(0.01); g.position.set(this.x, this.y, this.z); g.rotation.y = this.yaw; }
   /** New fur, shape and extras in place: the old skin is swapped for a new one and whatever hangs on the head or the group (a bone in the mouth, a name tag) moves over. */
   reskin(look: DogLook) {
@@ -431,7 +433,7 @@ export class Game {
     this.idleT = wants ? 0 : Math.min(1, this.idleT + dt); if (this.idleT > 0.6) this.dash = false; 
     d.v += (speed - d.v) * ease(this.air ? (speed ? 1.2 : 4.5) : speed ? 9 : 14, dt);
     if (this.fps) { const h = { x: d.x + Math.sin(d.yaw) * 0.36, z: d.z + Math.cos(d.yaw) * 0.36, crawl: d.crawl }, o = { ...h }; if (collide(h, 0.2, d.y)) { d.x += h.x - o.x; d.z += h.z - o.z; } } // keep the nose out of walls
-    if (Math.abs(d.v) > 0.05) { d.x += Math.sin(this.mdir) * d.v * dt; d.z += Math.cos(this.mdir) * d.v * dt; collide(d, 0.3, d.y); d.x = Math.max(LIMIT.x0, Math.min(LIMIT.x1, d.x)); d.z = Math.max(LIMIT.z0, Math.min(LIMIT.z1, d.z)); }
+    if (Math.abs(d.v) > 0.05) { d.x += Math.sin(this.mdir) * d.v * dt; d.z += Math.cos(this.mdir) * d.v * dt; collide(d, d.body, d.y); d.x = Math.max(LIMIT.x0, Math.min(LIMIT.x1, d.x)); d.z = Math.max(LIMIT.z0, Math.min(LIMIT.z1, d.z)); }
     this.unmix(d, dt * (Math.abs(d.v) + 4), from); this.stepJump(dt, pr.jump);
     const lt = this.trail[this.trail.length - 1]; if (!lt || dist(lt, d) > 0.6) { this.trail.push({ x: d.x, z: d.z }); if (this.trail.length > 400) { this.trail.splice(0, 200); for (const m of this.men) m.trail = Math.max(0, m.trail - 200); } }
     p.speed = Math.abs(d.v); p.vy = this.vy; p.tilt = this.fps ? this.tilt * 0.8 : 0; if (!this.act) p.mode = this.air ? 'jump' : Math.abs(d.v) > 0.35 ? 'move' : 'idle';
@@ -545,7 +547,7 @@ export class Game {
     if (!to) { this.act = { type: 'groom', t: 0, dur: 2.4 }; say(d, pick(L.groom)); return; }
     d.yaw = Math.atan2(to.x - d.x, to.z - d.z); const e = dist(to, d) || 1, w = to instanceof Man ? (to.mode === 'slip' ? 0.8 : 0.62) : 0.78; d.x = to.x + ((d.x - to.x) / e) * w; d.z = to.z + ((d.z - to.z) / e) * w;
     if (to instanceof Dog) { d.pose.mode = 'nuzzle'; for (let i = 0; i < 40 && this.overlap(d).deep; i++) { d.x -= Math.sin(d.yaw) * 0.03; d.z -= Math.cos(d.yaw) * 0.03; } } // back off until only the tongue reaches
-    collide(d, 0.3);
+    collide(d, d.body);
     this.act = { type: to instanceof Man && to.mode !== 'slip' ? 'lick' : 'nuzzle', t: 0, dur: 1.55, to };
     if (to instanceof Man && to.chase > 0) { // begging for mercy: works once in a while
       if (this.time - to.begged > 25) { to.begged = this.time; this.quit(to); to.wait = 3; say(to, pick(L.mercy)); this.add(90, 'Liếm xin tha!', this.fps ? d.pos().setY(0.2) : V(d.x, -0.75, d.z), 'big'); }
