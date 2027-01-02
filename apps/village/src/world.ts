@@ -51,6 +51,17 @@ export const river = { on: false, x: 80, w: 4.5 };
 /** Half the width of the sun's shadow box: the bigger Xóm quê needs more than the others. */
 export const SHADOW = { half: 68 };
 /** The market stalls of Xóm quê: counter centre, which way the customers stand (f = +1: they stand south of it), what it sells. The vendors are placed from this table too. */
+/** What each stall and workshop sells: name on the board, board colour, ink. The first seven are the market stalls in STALLS order. Boards start at row 7 of the sign sheet. */
+const SHOP_BOARDS: [string, string, string][] = [
+  ['CÁ ĐỒNG TƯƠI', '#2f6fae', '#f3efe2'], ['THỊT HEO', '#a8321f', '#f3efe2'], ['RAU SẠCH', '#2f7d4f', '#f7e8a0'], ['TRÁI CÂY', '#f28c2e', '#fff3c4'], ['DÉP LÀO', '#7a4aa0', '#f3efe2'], ['XÔI - GẠO', '#e0487f', '#fff3c4'], ['GÀ VỊT', '#b9402c', '#f7e8a0'],
+  ['BÚN RIÊU', '#c04a78', '#fff3c4'], ['SỬA XE', '#3a3a3a', '#f2c23c'], ['VÁN GỖ', '#7d4a2e', '#f3efe2'], ['MAY ÁO', '#e58a2e', '#3b2b52'], ['NƯỚC MÍA', '#3d6fa5', '#e8f5c8'], ['THUỐC NAM', '#5c7a3a', '#f3efe2'], ['THỢ ĐIỆN', '#3c78c2', '#f2c23c'], ['CÂU ĐỐI', '#8f2416', '#f2d16a'],
+];
+/** Where the motorbikes ride: closed loops along the roads (centre line; they keep to the right). */
+export const CIRCUITS: number[][][] = [
+  [[-74, 4], [51.5, 4], [51.5, 52], [-74, 52]], // the ring road round the village
+  [[0, 58.2], [76.4, 58.2], [76.4, 95], [0, 95]], // east half of the dike road
+  [[0, 58.2], [-75, 58.2], [-75, 95], [0, 95]], // west half
+];
 export const STALLS = [
   { cx: 29.5, cz: -22, f: 1, g: 'fish', tarp: ['#2f6fae', '#f3efe2'] }, { cx: 35, cz: -22, f: 1, g: 'meat', tarp: ['#d5402b', '#f3efe2'] },
   { cx: 40.5, cz: -22, f: 1, g: 'veg', tarp: ['#2f7d4f', '#f2c23c'] }, { cx: 46, cz: -22, f: 1, g: 'fruit', tarp: ['#f28c2e', '#f2c23c'] },
@@ -268,7 +279,7 @@ export function buildWorld(scene: THREE.Scene) {
   for (let i = 0; i < 90; i++) { const x = rr(-96, 70), z = rr(33.5, 55); if (Math.abs(x) < 3 || Math.hypot(x - P.x, z - P.z) < P.r + 0.6) continue; b.ball(x, 0.02, z, rr(0.3, 0.9), 0.05, rr(0.3, 0.8), '#87a048', { det: 0, jit: 0.05 }); }
 
   // Village gate, house on top and gate below
-  for (const s of [-1, 1]) { b.box(s * 3.1, 0, 38, 2.2, 3.1, 4.2, LAT, { tex: 'stone' }); solid(s * 3.1, 38, 2.2, 4.2, 6); wall(b, s > 0 ? 4.2 : -8.6, 38, s > 0 ? 25 : -4.2, 38, 1.7); }
+  for (const s of [-1, 1]) { b.box(s * 3.1, 0, 38, 2.2, 3.1, 4.2, LAT, { tex: 'stone' }); solid(s * 3.1, 38, 2.2, 4.2, 6); }
   b.box(0, 2.95, 36.6, 4.2, 0.28, 0.3, DARK).box(0, 2.95, 39.4, 4.2, 0.28, 0.3, DARK).box(0, 2.95, 38, 4.2, 0.28, 0.3, DARK);
   b.gable(0, 3.1, 38, 8.6, 5, 2.3, ROOF, LAT, 0.7);
   mark(-2.1, 39.6, 1.6, 'cổng làng', 40, 'Cổng làng năm trăm năm, giờ của anh'); mark(3.1, 35.6, 1.7, 'chân cổng', 30);
@@ -350,7 +361,7 @@ export function buildWorld(scene: THREE.Scene) {
   wire(b, poles[0], poles[1]); wire(b, poles[1], poles[2]); wire(b, poles[2], poles[3]); wire(b, poles[2], poles[4]); wire(b, poles[1], poles[5]); wire(b, poles[5], poles[6]);
 
   // Bamboo hedge and rice fields around the village
-  for (let x = -98; x <= 146; x += 8) { const wet = x > 68 && x < 92; if (!wet) bamboo(b, x, -69); if (Math.abs(x) > 27 && !wet) bamboo(b, x, 35.5); }
+  for (let x = -98; x <= 146; x += 8) { const wet = x > 68 && x < 92; if (!wet) bamboo(b, x, -69); }
   for (let z = -64; z <= 32; z += 8) { bamboo(b, -102, z); bamboo(b, 154, z); }
   b.floor(-2.4, 38, 2.4, 113, 0.015, '#b99c6b');
   for (const [x, z, a] of [[-14, 66, 0.6], [17, 70, 2.2]]) { // water buffalo
@@ -361,7 +372,7 @@ export function buildWorld(scene: THREE.Scene) {
   for (let i = 0; i < 10; i++) { const x = -130 + i * 32; b.geo(new THREE.ConeGeometry(rr(18, 26), rr(10, 20), 6), '#86a8a2', new THREE.Matrix4().makeTranslation(x, 3, 196 + (i % 2) * 8), { jit: 0.02 }); }
 
   // Ad positions (frames only; the text is one texture shared by all signs)
-  const sign = signSheet(ads.slots, [['LÀNG GÂU', '#8f2416'], ['ĐÌNH LÀNG GÂU', '#5a1810'], ['CHỢ LÀNG GÂU', '#1f5f3a', '#f2d16a']]);
+  const sign = signSheet(ads.slots, [['LÀNG GÂU', '#8f2416'], ['ĐÌNH LÀNG GÂU', '#5a1810'], ['CHỢ LÀNG GÂU', '#1f5f3a', '#f2d16a'], ...SHOP_BOARDS.map(([t, bg, ink]) => [t, bg, ink])]);
   for (const x of [6.4, 10.6]) b.bar([x, 0, 35.2], [x, 3.7, 35.2], 0.09, '#6a7075'); b.box(8.5, 1.6, 35.2, 4.9, 2.2, 0.1, '#51565a'); rounds.push({ x: 6.4, z: 35.2, r: 0.15 }, { x: 10.6, z: 35.2, r: 0.15 }); mark(6.4, 35.2, 1.3, 'chân biển quảng cáo', 30);
   sign.add(0, 8.5, 2.7, 35.13, 4.7, 2.0, Math.PI); sign.add(0, 8.5, 2.7, 35.27, 4.7, 2.0, 0);
   b.bar([-2.9, 4.5, 0.6], [2.9, 4.5, 0.6], 0.015, '#dddddd', 3); sign.add(1, 0, 3.95, 0.6, 4.6, 0.95, 0); sign.add(1, 0, 3.95, 0.58, 4.6, 0.95, Math.PI);
@@ -475,7 +486,24 @@ export function buildWorld(scene: THREE.Scene) {
   for (let x = -98; x <= 74; x += 7) bamboo(b, x, 113.5);
   for (let z = 60; z <= 112; z += 7) bamboo(b, -100, z);
 
-  boxes.push({ x0: -200, x1: 200, z0: -200, z1: LIMIT.z0, h: 9 }, { x0: -200, x1: LIMIT.x0, z0: -200, z1: 200, h: 9 }, { x0: LIMIT.x1, x1: 200, z0: -200, z1: 200, h: 9 }, { x0: -200, x1: 200, z0: LIMIT.z1, z1: 200, h: 0 }, { x0: -200, x1: -27, z0: 32.5, z1: 60, h: 6 }, { x0: 27, x1: 200, z0: 32.5, z1: 60, h: 6 }, { x0: 86, x1: 200, z0: 58, z1: 200, h: 6 });
+  // Roads. A ring road round the village (brick alleys west and east, a road on the field side), the dike road along the edge of the paddies, dirt dikes between the plots.
+  const CLAY = '#c9a36b', EDGE = '#8a7044';
+  b.floor(-75.6, 4, -72.4, 53.6, 0.02, LANE, 'brick').floor(49.9, 4, 53.1, 53.6, 0.02, LANE, 'brick').floor(-75.6, 50.4, 53.1, 53.6, 0.02, LANE, 'brick');
+  for (const x of [-40, 40]) b.floor(x - 1.4, 53.6, x + 1.4, 56.6, 0.02, CLAY);
+  b.floor(-99, 56.4, 78, 59.9, 0.024, CLAY).floor(-99, 56.0, 78, 56.4, 0.026, EDGE).floor(-99, 59.9, 78, 60, 0.026, EDGE);
+  b.floor(74, 58, 86, 113, 0, '#8fae4e').floor(74.9, 56.4, 78, 112, 0.024, CLAY).floor(74.5, 56.4, 74.9, 112, 0.026, EDGE).floor(78, 56.4, 78.4, 112, 0.026, EDGE);
+  for (const z of [77, 95]) b.floor(-98, z - 1, 74.9, z + 1, 0.022, CLAY);
+  for (const x of [-75, -51, -27, 27, 51]) b.floor(x - 1, 60, x + 1, 111, 0.022, CLAY);
+  b.floor(-2.4, 58, 2.4, 113, 0.026, CLAY);
+  for (let x = -90; x <= 70; x += 20) palm(b, x + (x % 40 ? 0 : 6), 55, 6.5 + (x % 3 === 0 ? 1 : 0)); // coconut palms along the dike
+  for (let x = -84; x <= 72; x += 24) { b.ball(x, 0.03, 60.4, 0.5, 0.05, 0.3, '#7fa83c', { det: 0, jit: 0.04 }); pole(b, x + 3, 56.2); }
+  // Shop boards: each stall shows what it sells on a board under its awning, and the workshops have a board on a post
+  STALLS.forEach((t, i) => { const z = t.cz + t.f * 0.99; sign.add(7 + i, t.cx, 1.95, z, 2.9, 0.52, t.f > 0 ? 0 : Math.PI); });
+  for (const [k, x, z, ry] of [[7, -88.6, 14, 0], [8, -81.4, 17.4, 0], [9, -58.2, 25.3, 0], [10, -80.4, -5.4, Math.PI], [11, 121.6, -8.6, Math.PI], [12, 103.4, 16.8, Math.PI], [13, 119.4, 12.6, Math.PI], [14, -84.6, -10, Math.PI]] as const) {
+    for (const dx of [-0.9, 0.9]) b.bar([x + dx, 0, z], [x + dx, 2.0, z], 0.04, '#6a7075'); b.box(x, 1.55, z + (ry ? 0.05 : -0.05), 2.0, 0.66, 0.05, '#3a2a20'); sign.add(k, x, 1.55, z, 1.9, 0.56, ry); rounds.push({ x: x - 0.9, z, r: 0.1 }, { x: x + 0.9, z, r: 0.1 });
+  }
+
+  boxes.push({ x0: -200, x1: 200, z0: -200, z1: LIMIT.z0, h: 9 }, { x0: -200, x1: LIMIT.x0, z0: -200, z1: 200, h: 9 }, { x0: LIMIT.x1, x1: 200, z0: -200, z1: 200, h: 9 }, { x0: -200, x1: 200, z0: LIMIT.z1, z1: 200, h: 0 }, { x0: 86, x1: 200, z0: 58, z1: 200, h: 6 });
   b.floor(RICE.x - RICE.w / 2, RICE.z - RICE.d / 2, RICE.x + RICE.w / 2, RICE.z + RICE.d / 2, 0.035, '#e8bd45'); for (let i = 0; i < 6; i++) b.box(RICE.x - 1.9 + i * 0.76, 0.035, RICE.z, 0.16, 0.035, RICE.d - 0.3, '#f3d16a');
   const q = new Batch(); hay(q, NEST.x, NEST.z); const nest = new THREE.Mesh(q.single(), mats.plain); scene.add(nest); // its own mesh, because it shakes
   for (const m of b.meshes(mats)) scene.add(m);

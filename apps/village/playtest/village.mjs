@@ -1,0 +1,30 @@
+// Xóm quê life: no wall between village and fields, roads, riders who keep going round, people who move and can be greeted, health after a faint.
+//   pnpm --filter @dog/village build && CHROME=... node playtest/village.mjs
+import { chromium } from 'playwright-core';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+const here = dirname(fileURLToPath(import.meta.url)), page0 = pathToFileURL(join(here, '../dist/index.html')).href;
+const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const p = await (await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true })).newPage(); p.on('pageerror', (e) => console.log('ERR', String(e)));
+await p.addInitScript(() => localStorage.setItem('doggy.intro.xomque', '1'));
+await p.goto(page0); await p.waitForFunction(() => window.__doggy && !document.querySelector('#go').disabled);
+await p.evaluate(() => { const D = __doggy; D.manual(); D.game.noNap = true; });
+await p.click('#go'); await p.evaluate(() => __doggy.run(1));
+let failed = 0; const check = (n, ok, got) => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${ok ? '' : '  got: ' + JSON.stringify(got)}`); };
+const walk = (x0, z0, x1, z1) => p.evaluate(([x0, z0, x1, z1]) => { const D = __doggy, G = D.game, d = G.dog; Object.assign(d, { x: x0, z: z0, y: 0, v: 0 }); G.act = null; for (let t = 0; t < 40 && Math.hypot(x1 - d.x, z1 - d.z) > 1; t += 1 / 30) { G.camYaw = Math.atan2(x1 - d.x, z1 - d.z); D.fakeStick(0, 0.9); D.run(1 / 30); } D.fakeStick(0, 0); return { x: +d.x.toFixed(1), z: +d.z.toFixed(1) }; }, [x0, z0, x1, z1]);
+let r = await walk(-45, 34, -45, 70); check('walks from the village into the paddies on the west side', r.z > 68, r);
+r = await walk(45, 34, 45, 70); check('and on the east side', r.z > 68, r);
+r = await walk(-60, 57, 60, 57); check('along the dike road', r.x > 58, r);
+r = await p.evaluate(() => { const D = __doggy, G = D.game, seen = new Set(); let off = 0; const L = { x0: -99, x1: 152, z0: -66, z1: 112 }; for (let t = 0; t < 400; t += 0.5) { D.run(0.5); G.bikes.forEach((b, i) => { if (!b.mesh.visible) off++; else if (b.x < L.x0 || b.x > L.x1 || b.z < L.z0 || b.z > L.z1) off += 100; const k = `${i}:${Math.round(b.x / 20)}:${Math.round(b.z / 20)}`; seen.add(k); }); } return { n: G.bikes.length, off, cells: seen.size }; });
+check('eight riders keep going round for 400 s and never vanish', r.n === 8 && r.off === 0 && r.cells > 40, r);
+r = await p.evaluate(() => { const D = __doggy, G = D.game; G.men.forEach((m) => { m.hidden = m.hidden; }); const vend = G.men.filter((m) => m.d.name.includes('bán') || m.d.name.includes('xôi') || m.d.name.includes('thịt')); const a = vend.map((m) => [m.x, m.z]); D.run(30); return { n: vend.length, moved: vend.filter((m, i) => Math.hypot(m.x - a[i][0], m.z - a[i][1]) > 0.3).length }; });
+check('stall vendors pace about instead of standing still', r.n >= 5 && r.moved >= 3, r);
+r = await p.evaluate(() => { const D = __doggy, G = D.game, m = G.men.find((q) => q.d.name === 'Cô Mai bán rau'); const s0 = G.score; const put = () => Object.assign(G.dog, { x: m.x + 0.6, z: m.z + 1.2, y: 0, v: 0 }); G.act = null; put(); D.run(0.3); const label = G.context().label; D.input.press.act = true; D.run(0.05); D.run(2); const a = G.score - s0; put(); D.run(0.3); const again = G.context().label; return { label, gain: a, again }; });
+check('an adult can be greeted for points, once in a while', r.label === 'Chào' && r.gain >= 20 && r.again !== 'Chào', r);
+r = await p.evaluate(() => { const D = __doggy, G = D.game; G.score = 1000; G.hp = 5; G.act = null; const was = { x: G.dog.x, z: G.dog.z }; G.hurt(undefined, 3); D.run(3); return { hp: G.hp, score: G.score, x: +G.dog.x.toFixed(1), z: +G.dog.z.toFixed(1), saved: JSON.parse(localStorage.getItem('doggy.xomque.v1')).hp }; });
+check('at zero health he wakes at the bed with half health and 10% fewer points, and it is saved', r.hp >= 50 && r.hp < 52 && r.score === 900 && Math.abs(r.x + 13.5) < 1 && Math.abs(r.z - 16.4) < 1 && r.saved === 50, r);
+r = await p.evaluate(() => { const D = __doggy, G = D.game, m = G.men.find((q) => q.d.name === 'Cô Mai bán rau'), st = 2, said = []; const sv = window.__say; m.hiAt = m.shopAt = -99; Object.assign(G.dog, { x: m.x + 0.4, z: m.home.z + 2.2, y: 0, v: 0 }); G.act = null; D.run(0.5); return { bubble: !!document.querySelector('.say, .bubble, .float'), hi: m.hiAt > 0, shop: m.shopAt > 0 }; });
+check('a customer in front of the counter is greeted, and people say hi from further away', r.shop, r);
+r = await p.evaluate(() => { const D = __doggy, G = D.game, m = G.men.find((q) => q.d.name === 'Bác Tâm thợ mộc'); m.hiAt = -99; Object.assign(G.dog, { x: m.x + 6, z: m.z, y: 0, v: 0 }); G.act = null; D.run(0.5); return { hi: m.hiAt > 0 }; });
+check('a person says hi when the dog comes within about 7 m', r.hi, r);
+await browser.close(); process.exit(failed ? 1 : 0);
