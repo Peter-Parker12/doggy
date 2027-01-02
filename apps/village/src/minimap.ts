@@ -2,14 +2,14 @@ import type { Game } from './game';
 import { BOWL, FEAST, HAY, boxes, eaves, pond, rounds, yards } from './world';
 
 /** Round minimap (turns with the camera). Tap it for the whole village, north up, with place names. */
-const PLACES: [string, number, number][] = [['Nhà Mực', -14, 20], ['Nhà trưởng thôn', -16, -14], ['Nhà bà Lụa', 14, 20], ['Tạp hoá', 16, -13.6], ['Giếng', 9, -6], ['Đình', 0, -41], ['Cổng làng', 0, 35.5], ['Ao sen', pond.x, pond.z], ['Gốc đa', 11, 45], ['Cây đa đầu làng', 70, 12], ['Giếng đầu làng', 70.5, -8], ['Cầu', 80, 4], ['Sông', 80, -34]];
+const PLACES: [string, number, number][] = [['Nhà Mực', -14, 20], ['Nhà trưởng thôn', -16, -14], ['Nhà bà Lụa', 14, 20], ['Tạp hoá', 16, -13.6], ['Giếng', 9, -6], ['Đình', 0, -55], ['Chợ', 37, -13], ['Xóm Tây', -74, 4], ['Xóm Đông', 120, 4], ['Vườn ổi', -63, -47], ['Ruộng lúa', -30, 86], ['Ruộng lúa', 40, 88], ['Cổng làng', 0, 35.5], ['Ao sen', pond.x, pond.z], ['Gốc đa', 11, 45], ['Cây đa đầu làng', 70, 12], ['Giếng đầu làng', 70.5, -8], ['Cầu', 80, 4], ['Sông', 80, -34]];
 export interface MapArt { /** What the picture covers, where that is not the usual 112 by 130 m. */ area?: { x0: number; z0: number; w: number; h: number }; places: [string, number, number][]; paint(box: (x0: number, z0: number, x1: number, z1: number, c: string) => void, dot: (x: number, z: number, r: number, c: string) => void): void }
 const INK = '#2a1510';
 
 export class Minimap {
   big = false;
   private base = document.createElement('canvas'); private g: CanvasRenderingContext2D; private tick = 0; private X0 = -56; private Z0 = -56; private W = 156; private H: number; private S = 6;
-  constructor(private btn: HTMLElement, private cv: HTMLCanvasElement, private art: MapArt | null = null) { this.g = cv.getContext('2d')!; this.H = art ? 130 : 118; if (art?.area) { const a = art.area; this.X0 = a.x0; this.Z0 = a.z0; this.W = a.w; this.H = a.h; this.S = 3; } this.paintBase(); }
+  constructor(private btn: HTMLElement, private cv: HTMLCanvasElement, private art: MapArt | null = null) { this.g = cv.getContext('2d')!; this.H = art ? 130 : 186; if (!art) { this.X0 = -104; this.Z0 = -72; this.W = 256; this.S = 5; } if (art?.area) { const a = art.area; this.X0 = a.x0; this.Z0 = a.z0; this.W = a.w; this.H = a.h; this.S = 3; } this.paintBase(); }
 
   /** The village itself never changes: draw it once. */
   private paintBase() {
@@ -17,13 +17,13 @@ export class Minimap {
     const box = (x0: number, z0: number, x1: number, z1: number, c: string) => { g.fillStyle = c; g.fillRect(x0, z0, x1 - x0, z1 - z0); };
     const dot = (x: number, z: number, r: number, c: string) => { g.fillStyle = c; g.beginPath(); g.arc(x, z, r, 0, 7); g.fill(); };
     if (this.art) { box(X0, Z0, X0 + W, Z0 + this.H, '#8d8a84'); this.art.paint(box, dot); return; }
-    box(X0, Z0, X0 + W, Z0 + this.H, '#6f9b3c'); box(-50, -51, 98, 33.5, '#d9c48c'); box(-27, 33, 27, 57, '#d9c48c');
+    box(X0, Z0, X0 + W, Z0 + this.H, '#6f9b3c'); box(-100, -70, 160, 33.5, '#d9c48c'); box(-27, 33, 27, 58, '#d9c48c'); box(-98, 58, 74, 113, '#a9c24e');
     for (const y of yards) box(y.x0, y.z0, y.x1, y.z1, '#e8b796');
-    box(-2.3, -30, 2.3, 62, '#fff3d6'); box(-48, 1.8, 96, 6.2, '#fff3d6'); box(75.5, -51, 84.5, 57, '#5aa3b8'); box(75, 1.8, 85, 6.2, '#b07a48');
+    box(-2.3, -44, 2.3, 113, '#fff3d6'); box(-96, 1.8, 136, 6.2, '#fff3d6'); box(75.5, -72, 84.5, 114, '#5aa3b8'); box(75, 1.8, 85, 6.2, '#b07a48');
     dot(pond.x, pond.z, pond.r, '#5aa3b8');
     for (const b of boxes) if (b.h > 1 && b.h < 3) box(b.x0 - 0.15, b.z0 - 0.15, b.x1 + 0.15, b.z1 + 0.15, '#9a5a34');
     for (const b of eaves) box(b.x0, b.z0, b.x1, b.z1, '#c8553a');
-    box(-10.5, -47, 10.5, -35.4, '#a8301c'); box(-4.6, 35.4, 4.6, 40.6, '#a8301c');
+    box(-10.5, -61, 10.5, -49.4, '#a8301c'); box(24, -25, 49.5, -1.6, '#d8b98f'); box(-4.6, 35.4, 4.6, 40.6, '#a8301c');
     for (const c of rounds) { if (c.r === 0.28) dot(c.x, c.z, 1.7, '#4f8a35'); else if (c.r === 0.2) dot(c.x, c.z, 1.2, '#5f9a3e'); else if (c.r === 1.6) dot(c.x, c.z, 1.6, '#f0c53c'); else if (c.r === 1.3) dot(c.x, c.z, 1.4, '#5aa3b8'); else if (c.r === 1.75) dot(c.x, c.z, 4.6, '#3f7a2c'); }
     box(BOWL.x - 0.4, BOWL.z - 0.4, BOWL.x + 0.4, BOWL.z + 0.4, '#1f5f8b'); box(FEAST.x - 1.6, FEAST.z - 0.9, FEAST.x + 1.6, FEAST.z + 0.9, '#c8321f'); void HAY;
   }
