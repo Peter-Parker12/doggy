@@ -5,6 +5,7 @@ import '@fontsource/be-vietnam-pro/latin-600.css';
 import '@fontsource/be-vietnam-pro/vietnamese-800.css';
 import '@fontsource/be-vietnam-pro/latin-800.css';
 import './style.css';
+import { fmt, mapBoard, totalBoard } from './scores';
 import { initAccount, mountAccount, signedIn, topScores } from './account';
 import * as THREE from 'three';
 import { isMuted, pauseAudio, setMuted, sfx, startAudio } from './audio';
@@ -29,7 +30,8 @@ mark('imports');
 await initAccount(); // signed in: start from the saves on the server
 const account = mountAccount('tr');
 const canvas = document.querySelector<HTMLCanvasElement>('#c')!;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' });
+// Multisampling on a big canvas is what slows laptops, so it is only for small windows.
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2 && innerWidth * innerHeight < 700_000, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE.NoToneMapping;
 // Phones often report 3x: 2x already means four times the pixels of a normal screen, which is what slows a weak GPU, so touch devices start lower. The auto step-down below still applies.
@@ -43,8 +45,10 @@ mark('game built');
 initPerf(here.id);
 const map = new Minimap(el.map, el.map.querySelector('canvas')!, game.mapArt());
 let W = 0, H = 0;
+/** Resolution scale actually used: never more than about 1.3 million pixels, however big the window or sharp the screen. */
+const eff = () => Math.max(0.6, Math.min(ratio, Math.sqrt(1_300_000 / Math.max(1, innerWidth * innerHeight))));
 function resize() {
-  W = innerWidth; H = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(W, H, false);
+  W = innerWidth; H = innerHeight; renderer.setPixelRatio(eff()); renderer.setSize(W, H, false);
   camera.aspect = W / H; if (!game.started) camera.fov = W < H ? 74 : 52; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
@@ -91,7 +95,8 @@ function pause(p: boolean) {
   if (map.big) { showMap(false); if (!p) return; }
   if (!game.started || game.over) return; game.paused = p; pauseAudio(p);
   const rest = (top: [string, string][]) => sheet({ title: pals && game.mapId === 'quanmot' ? 'Bảng điểm phòng' : 'Nghỉ tí', lead: 'Chó cũng cần nghỉ. Tiến trình đã được lưu.', rows: [...(pals?.list() ?? []), ...game.summary(), ...top], buttons: [['Quậy tiếp', () => pause(false)], ['Chơi lại từ đầu', () => { pause(false); game.reset(); }]] });
-  if (p) { rest([]); if (game.mapId !== 'quanmot' && signedIn()) void topScores(game.mapId).then((t) => { if (game.paused && t.length) rest([['— Bảng điểm map này —', ''], ...t.map((q, i): [string, string] => [`${i + 1}. ${q.name}`, `${q.score.toLocaleString('vi-VN')} điểm`])]); }); } else sheet(null);
+  const mine = (): [string, string][] => [['— Bảng điểm map này —', ''], ...fmt(mapBoard(game.mapId, 5))];
+  if (p) { game.save(); rest(mine()); if (game.mapId !== 'quanmot' && signedIn()) void topScores(game.mapId).then((t) => { if (game.paused && t.length) rest([...mine(), ['— Bảng điểm online —', ''], ...t.map((q, i): [string, string] => [`${i + 1}. ${q.name}`, `${q.score.toLocaleString('vi-VN')} điểm`])]); }); } else sheet(null);
   if (p) game.save(); else void goWide();
 }
 
@@ -121,7 +126,11 @@ el.view.onclick = () => { if (game.started && !game.paused) game.setView(!game.f
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
 const dressing = document.querySelector<HTMLElement>('#dressing')!, foot = document.querySelector<HTMLElement>('.foot')!;
-mountDress(dressing, (d) => game.restyle(d), () => { dressing.hidden = true; foot.hidden = false; game.dressing = false; el.title.classList.remove('dress'); dressBtn.hidden = locked(); });
+const boardBtn = document.querySelector<HTMLButtonElement>('#boards')!;
+const showBoards = (v = 'all') => sheet({ title: 'Bảng điểm', lead: v === 'all' ? 'Tổng điểm tốt nhất của mỗi chú chó trên mọi map (trên máy này).' : `Điểm tốt nhất trên map ${MAPS.find((m) => m.id === v)!.name} (trên máy này).`, rows: fmt(v === 'all' ? totalBoard() : mapBoard(v)), pick: { options: [['all', 'Tổng tất cả các map'], ...MAPS.map((m): [string, string] => [m.id, m.name])], value: v, on: showBoards }, buttons: [['Đóng', () => sheet(null)]] });
+boardBtn.onclick = () => showBoards();
+mountDress(dressing, (d) => game.restyle(d), () => { dressing.hidden = true; foot.hidden = false; game.dressing = false; el.title.classList.remove('dress'); 
+dressBtn.hidden = locked(); });
 const dressBtn = document.querySelector<HTMLButtonElement>('#dress')!;
 // Drag anywhere outside the panel to look around the dog: sideways walks around it, up and down raises or lowers the camera.
 { let id = -1, px = 0, py = 0;
@@ -140,7 +149,7 @@ function frame(now: number) {
   pals?.tick(real); turnHint(); if (!game.paused) { readInput(); game.step(dt); }
   renderer.render(game.scene, camera); if (game.started) map.draw(game); if (!first) { first = true; mark('first frame'); } perfTick(real, game.dog.x, game.dog.z, renderer.info.render.triangles, renderer.info.render.calls, game.started); tickFloats(game.paused ? 0 : dt, camera, W, H);
   // Drop resolution on phones that cannot keep up.
-  if (game.started && !game.paused && ++frames > 40) { slow = slow * 0.97 + (real > 1 / 34 ? 1 : 0) * 0.03; if (slow > 0.6 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.78); slow = 0; frames = 0; resize(); } }
+  if (game.started && !game.paused && ++frames > 40) { slow = slow * 0.97 + (real > 1 / 45 ? 1 : 0) * 0.03; if (slow > 0.6 && eff() > 0.8) { ratio = Math.max(0.8, eff() * 0.78); slow = 0; frames = 0; resize(); } }
 }
 document.fonts.ready.then(() => { mark('button ready'); el.go.disabled = false; el.go.textContent = game.hasSave() ? 'Quậy tiếp' : here.go; });
 requestAnimationFrame(frame);

@@ -3,7 +3,7 @@ import { myLook } from './look';
 import { sfx } from './audio';
 import { clearFloats, el, banner, pop, postcard, say, sheet, talk } from './ui';
 import { Dog, Game, Man, V, dist, ease, goTo, rand, shape, wrap, type Food, type ManDef, type Mission } from './game';
-import { CHURCH, COM, MARKET, RIVAL, ROAD, SPOTS, SQUARE, blocks, buildHem, hides, lorry } from './hemworld';
+import { CHURCH, COM, DISTRICT, MARKET, RIVAL, ROAD, SPOTS, SQUARE, TOWER_MARKS, blocks, buildHem, hides, lorry } from './hemworld';
 import { input } from './input';
 import { HEM_L, L, MIGOI, RANKS, RANK_AT, VEN, pick } from './lines';
 import type { MapArt } from './minimap';
@@ -14,7 +14,8 @@ interface Bird { x: number; z: number; y: number; yaw: number; home: { x: number
 /** Who is who in `men`. */
 const SAU = 0, TAM = 1, HAI = 2, NAM = 3, LUOI = 8, BAY = 9, CHUP = 10;
 /** pic = which postcards he has (one bit each), wed = good wedding photos. */
-type Extra = { pic: number; wed: number; hi: number; hide: number; dish: number; cross: number; bat: number };
+type Extra = { pic: number; wed: number; hi: number; hide: number; dish: number; cross: number; bat: number; greetE: number };
+const SPOTS4 = SPOTS.slice(0, 4);
 
 /**
  * Map 2, Hẻm Sài Gòn. Same dog, same buttons; what is new is the city: crawling under parked cars, traffic that flows
@@ -41,7 +42,7 @@ export class Hem extends Game {
   protected override place() { const { mats, night } = buildHem(this.scene); this.night = night; return mats; }
   protected override cast(mat: THREE.Material) {
     Object.assign(L, HEM_L); Object.assign(VEN, MIGOI); RANKS.splice(0, 9, [RANK_AT[0], 'Chó mới lên'], [RANK_AT[1], 'Chó quen mặt'], [RANK_AT[2], 'Chó đầu hẻm'], [RANK_AT[3], 'Chó gộc'], [RANK_AT[4], 'Đại ca hẻm']);
-    Object.assign(this.n, { pic: 0, wed: 0, hi: 0, hide: 0, dish: 0, cross: 0, bat: 0 } satisfies Extra);
+    Object.assign(this.n, { pic: 0, wed: 0, hi: 0, hide: 0, dish: 0, cross: 0, bat: 0, greetE: 0 } satisfies Extra);
     this.under = null; this.underT = 0; this.tried = new Set(); this.kerb = 'n'; this.clean = true; this.bumpT = this.honkT = this.lostT = 0; this.nabbed = false; this.huntAt = 40; this.card = null; this.cue = -2;
     this.hello = 'Quá giang xe dưa, tới Sài Gòn rồi'; this.tough = 'Da nó dày quá! Né đã.'; this.gate = { x: -11.4, z: 4, label: 'Ngay quán cơm!', who: SAU, cry: 'Trời ơi, chỗ người ta ăn uống!' };
     this.vangWay = [{ x: 23.5, z: 18 }, { x: 23.5, z: 2 }, { x: 23.5, z: -14 }, { x: 23.5, z: -28 }];
@@ -68,11 +69,25 @@ export class Hem extends Game {
       { name: 'Cô dâu', look: { shirt: '#ffffff', pants: '#ffffff', hat: 'bun', hold: 'gift', skirt: '#ffffff' }, x: CHURCH.x + 0.42, z: 57, yaw: Math.PI, rest: 'idle', lick: 'Á, son của em!', lines: ['Nắng quá anh ơi.', 'Chụp nữa hả?'] },
       { name: 'Chú rể', look: { shirt: '#26324a', pants: '#26324a' }, x: CHURCH.x - 0.42, z: 57, yaw: Math.PI, rest: 'idle', lick: 'Vest đi thuê đó nha!', lines: ['Em đẹp nhất Sài Gòn.', 'Cười mỏi hàm rồi.'] },
       { name: 'Chị Thu cà phê', look: { shirt: '#c9785a', pants: '#2a2523', hat: 'non' }, x: -20.4, z: 47.5, yaw: 0, rest: 'idle', gives: 2, lick: 'Nhột! Đổ cà phê chị giờ.', lines: ['Cà phê sữa đá hông em?', 'Ngồi bệt mới đúng điệu.', 'Lấy tờ báo lót nè.'] },
+      // The tower district (added last: saved friendships are kept by position in this list)
+      { name: 'Chị Vy nhân viên', look: { shirt: '#f1ece0', pants: '#2a2a30', hair: '#2a2420', hold: 'phone' }, x: 64, z: 46, rest: 'idle', yaw: 0, route: [[64, 46], [76, 47], [76, 52], [64, 51]], lick: 'Ê, đang họp online mà!', lines: ['Sếp ơi em ra ngoài tí.', 'Meeting lúc hai giờ nha.', 'Chó ở đâu ra vậy trời?'] },
+      { name: 'Anh Tùng IT', look: { shirt: '#3c78c2', pants: '#2d333d', hair: '#2a2420', hold: 'phone' }, x: 52, z: 29, rest: 'idle', gives: 1, route: [[52, 29], [118, 29]], lick: 'Đừng liếm, laptop anh đó!', lines: ['Server sập lần nữa rồi.', 'Lỗi này anh fix hoài hổng xong.', 'Chó không bug, chó ngoan.'] },
+      { name: 'Cô Diệp thư ký', look: { shirt: '#c04a78', pants: '#2a2a30', hair: '#2a2420', hat: 'bun', hold: 'tray' }, x: 120, z: 43, rest: 'idle', gives: 1, route: [[120, 43], [58, 43]], lick: 'Ối, đổ cà phê sếp bây giờ!', lines: ['Cà phê của sếp, nóng lắm.', 'Trễ giờ rồi, trễ giờ rồi.', 'Mực xinh ghê.'] },
+      { name: 'Bác bảo vệ Hùng', look: { shirt: '#3a4a5e', pants: '#2d333d', hat: 'cap', cap: '#2a3a4e', belly: 1.2 }, x: 60, z: 28.6, rest: 'idle', route: [[58, 28.6], [68, 28.6]], lick: 'Ê, chó không được vào sảnh nha!', lines: ['Khách ghi sổ giúp bác.', 'Tháp này bảo vệ nghiêm lắm.', 'Mực, đứng ngoài sảnh nghe chưa.'] },
+      { name: 'Em Mít', look: { shirt: '#f2c23c', pants: '#2f6fae', hair: '#2a2420', scale: 0.7 }, x: 84, z: 58, rest: 'idle', gives: 1, route: [[84, 58], [92, 66], [100, 58], [92, 50]], lick: 'Hí hí, nhột quá!', lines: ['Chó vàng kìa mẹ ơi!', 'Mực đuổi em đi!', 'Em cũng muốn nuôi chó.'] },
+      { name: 'Bà Nga cho bồ câu ăn', look: { shirt: '#9a6a8a', pants: '#2a2523', hat: 'non' }, x: 84, z: 52.6, yaw: Math.PI, rest: 'sit', gives: 1, lick: 'Ối, bồ câu bay hết rồi!', lines: ['Cục cục, ăn đi con.', 'Bồ câu cũng như người, có đứa hiền có đứa dữ.', 'Mực, lại đây ngồi chơi.'] },
+      { name: 'Cô Hồng bánh tráng trộn', look: { shirt: '#e0487f', pants: '#2a2523', hat: 'non' }, x: 76.5, z: 63.3, yaw: Math.PI, rest: 'idle', gives: 2, route: [[75.4, 63.3], [77.6, 63.3]], lick: 'Trời, nước dãi vào bánh tráng!', lines: ['Bánh tráng trộn, cay không em?', 'Thêm trứng cút nha!', 'Mực ăn cay được hông?'] },
+      { name: 'Chú Phát bắp xào', look: { shirt: '#f2c23c', pants: '#3a3a42', hat: 'cap', cap: '#d5402b', belly: 1.2 }, x: 108, z: 47.8, yaw: 0, rest: 'idle', gives: 2, route: [[106.8, 47.8], [109.2, 47.8]], lick: 'Ê, đừng liếm nồi bắp!', lines: ['Bắp xào bơ nóng hổi!', 'Mua một bịch đi cô ơi.', 'Mực thích bắp không?'] },
+      { name: 'Anh Khoa trà sữa', look: { shirt: '#2f7fb0', pants: '#2d333d', hair: '#2a2420', hat: 'cap', cap: '#f2b92c' }, x: 110.6, z: 62, yaw: H, rest: 'idle', gives: 1, route: [[110.6, 61], [110.6, 63]], lick: 'Nhột! Trà sữa đổ bây giờ!', lines: ['Trà sữa trân châu đây!', 'Ít đá, ít đường nha?', 'Chó uống được trà sữa hông ta?'] },
+      { name: 'Chú Tư đánh giày', look: { shirt: '#7a6a4f', pants: '#4b4540', hair: '#cfcac0', hat: 'cap', cap: '#5a4a3a' }, x: 60.4, z: 43.2, yaw: 0, rest: 'sit', gives: 1, lick: 'Hà, chó liếm giày khách tốt lắm!', lines: ['Đánh giày không anh ơi?', 'Giày bóng như gương.', 'Chó cũng đánh được nha.'] },
+      { name: 'Anh Long chụp ảnh', look: { shirt: '#2a2a30', pants: '#6b5a48', hair: '#2a2420', hat: 'cap', cap: '#2f6fae', hold: 'phone' }, x: 88, z: 64, rest: 'idle', route: [[88, 64], [97, 64], [97, 70], [88, 70]], lick: 'Ê, coi chừng ống kính!', lines: ['Tượng chó vàng này ăn ảnh ghê.', 'Mực, đứng yên chút!', 'Nghiêng đầu nào.'] },
+      { name: 'Chị Lan chạy bộ', look: { shirt: '#3f9a5a', pants: '#2a2a30', hair: '#2a2420', hat: 'bun' }, x: 120, z: 72, rest: 'idle', route: [[120, 72], [62, 72], [62, 60], [120, 60]], lick: 'Khoan, đang đo nhịp tim!', lines: ['Chạy bộ giờ nghỉ trưa.', 'Mực đua với chị không?', 'Vòng quanh quảng trường năm lần.'] },
     ];
     this.men = men.map((d) => new Man(d, mat)); for (const m of this.men) this.scene.add(m.rig.group);
     const F = (kind: string, x: number, z: number, val: number, y = 0, by?: number) => this.foods.push({ kind, x, z, y, val, back: 0, steal: by !== undefined, by });
     for (const [x, z] of [[-9, 8.4], [-24, 20], [22.9, 13], [-32, -14.4], [0.6, -28], [14, -36.4], [-14, -35.6], [21, 28], [-38, 7.4], [-18, 43.4]]) F('bone', x, z, 16);
     for (const [x, z] of [[-23.6, -22], [36, -13.6], [1, 2.5]]) F('banhmi', x, z, 20);
+    for (const [x, z] of [[70, 60], [100, 55], [62, 50], [116, 66], [86, 72], [112, 44]]) F('banhmi', x, z, 20); for (const [x, z] of [[74, 46], [104, 70], [58, 44.4]]) F('bone', x, z, 16);
     for (const [x, z] of [[8.3, -33.2], [9.7, -33.2]]) F('ga', x, z, 28, 0.62, BAY);
     F('ga', -14.9, 3.6, 28, 0.8, SAU);
     // Pigeons: one flock at the church, two smaller ones along the square
@@ -82,28 +97,36 @@ export class Hem extends Game {
     this.lorry = new THREE.Mesh(shape((b) => { lorry(b, '#2f7fb0', ''); for (let i = 0; i < 3; i++) b.box(-0.45 + i * 0.45, 0.88, 0.6, 0.42, 0.34, 0.7, '#e9f1ee').box(-0.45 + i * 0.45, 1.2, 0.6, 0.36, 0.05, 0.62, '#9fb8c4'); }), this.mats.plain); this.lorry.visible = false; this.scene.add(this.lorry);
   }
   /** Drive on the right: westbound on the near side, eastbound on the far side. */
+  /** The city is long: people more than 28 m away are too small to matter, and a character costs as much as half a street of houses. */
+  protected override thin() { const d = this.dog; for (const b of this.bikes) if (b.mesh.visible && dist(b, d) > 46) b.mesh.visible = false; for (const m of this.men) if (m.rig.group.visible && dist(m, d) > 28 && m.chase <= 0) m.rig.group.visible = false; }
+  protected override onGreet(m: Man) { if (m.x > DISTRICT.x0) this.x.greetE++; }
   protected override traffic() {
     const geo = ([['#2f6fae', '#e8b23a', '#d5402b'], ['#c8321f', '#4d6b3a', '#f1ece0'], ['#e9e4d8', '#2f7d4f', '#2f7d4f'], ['#1d1d22', '#e0487f', '#f2b92c']] as const).map(([c, shirt, hat]) => shape((b) => motorbike(b, c, { shirt, hat }))); this.lanes = [];
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 12; i++) {
       const west = i % 2 === 0, m = new THREE.Mesh(geo[i % 4], this.mats.plain); m.scale.setScalar(1.12); this.scene.add(m);
       this.lanes.push({ dir: west ? -1 : 1, z: west ? (i % 4 ? 35.1 : 33.9) : i % 4 === 1 ? 37.2 : 39, v: 6 + (i % 3) * 0.8 });
-      this.bikes.push({ mesh: m, s: -60 + ((i * 47) % 120), v: 6, wait: 0, off: 0, offT: 0, delay: 0, asleep: false, honked: -9, x: 0, z: 99, yaw: 0 });
+      this.bikes.push({ mesh: m, s: -60 + ((i * 47) % 190), v: 6, wait: 0, off: 0, offT: 0, delay: 0, asleep: false, honked: -9, x: 0, z: 99, yaw: 0 });
     }
   }
   protected override jobs(): Mission[] {
-    const near = this.nearest.bind(this), x = () => this.x, x0 = () => this.x0, stalls = [SAU, TAM, HAI], foe = () => (this.foe ? (this.foe.st === 'daze' ? 'Nó choáng rồi, cắn!' : this.foe.st === 'wind' ? 'Né ngay!' : '') : ''), theirs = () => marks.filter((m) => this.vangReach(m));
+    const near = this.nearest.bind(this), towerMarks = () => marks.filter((m) => TOWER_MARKS.includes(m.name)), x = () => this.x, x0 = () => this.x0, stalls = [SAU, TAM, HAI], foe = () => (this.foe ? (this.foe.st === 'daze' ? 'Nó choáng rồi, cắn!' : this.foe.st === 'wind' ? 'Né ngay!' : '') : ''), theirs = () => marks.filter((m) => this.vangReach(m));
     return [
       { id: 'den', sky: 0, title: 'Lạ nước lạ cái', text: () => 'Đầu hẻm có con chó vàng sọc đang ngó mình. Lại hỏi thăm tin của Vện.', prog: () => '', done: () => x().hi > 0, at: () => this.ven },
       { id: 'gam', sky: 0, title: 'Chui gầm xe', text: () => 'Cứ đi thẳng vào gầm xe đậu, Mực tự nằm rạp xuống. Chui qua ba xe khác nhau.', prog: () => `${Math.min(3, this.tried.size)}/3 xe`, done: () => this.tried.size >= 3, at: near(() => hides.filter((h) => !this.tried.has(h)).map((h) => ({ x: (h.x0 + h.x1) / 2, z: (h.z0 + h.z1) / 2 }))), start: () => this.tried.clear() },
       { id: 'quan', sky: 0, title: 'Ăn ké ba quán', text: () => { const m = stalls.filter((i) => !(x().dish & (1 << i))).sort((a, b) => dist(this.men[a], this.dog) - dist(this.men[b], this.dog))[0]; return m === TAM ? 'Chú Tám hủ tiếu không cho người lạ. Liếm làm quen trước, rồi mới Xin.' : m === HAI ? 'Cô Hai bánh mì đang ế. Đứng cạnh xe, sủa đúng nhịp ba tiếng để rao giùm cô.' : 'Bà Sáu cơm tấm thương chó ngoan. Lại gần rồi bấm Xin.'; }, prog: () => `${stalls.filter((i) => x().dish & (1 << i)).length}/3 quán`, done: () => (x().dish & 7) === 7, at: near(() => stalls.filter((i) => !(x().dish & (1 << i))).map((i) => this.men[i])), start: () => { for (const i of [SAU, HAI]) this.men[i].gives = Math.max(1, this.men[i].gives); } },
       { id: 'qua', note: 'Buổi trưa', sky: 1, title: 'Qua đường kiểu Sài Gòn', text: () => 'Bên kia đường là chợ Bến Thành. Đi đều chân, xe tự né. Đừng bấm Phi giữa đường.', prog: () => '', done: () => x().cross - x0().cross >= 1, at: () => ({ x: 0, z: this.kerb === 'n' ? 43 : 28.6 }) },
-      { id: 'checkin', sky: 1, title: 'Lên Sài Gòn phải có hình', text: () => 'Đứng vào vòng tròn vàng rồi bấm Chụp. Đủ bốn tấm: chợ Bến Thành, Nhà thờ Đức Bà, Bitexco, Landmark 81.', prog: () => `${SPOTS.filter((_, i) => x().pic & (1 << i)).length}/${SPOTS.length} tấm`, done: () => !this.card && SPOTS.every((_, i) => x().pic & (1 << i)), at: near(() => SPOTS.filter((_, i) => !(x().pic & (1 << i)))) },
+      { id: 'checkin', sky: 1, title: 'Lên Sài Gòn phải có hình', text: () => 'Đứng vào vòng tròn vàng rồi bấm Chụp. Đủ bốn tấm: chợ Bến Thành, Nhà thờ Đức Bà, Bitexco, Landmark 81.', prog: () => `${SPOTS4.filter((_, i) => x().pic & (1 << i)).length}/${SPOTS4.length} tấm`, done: () => !this.card && SPOTS4.every((_, i) => x().pic & (1 << i)), at: near(() => SPOTS4.filter((_, i) => !(x().pic & (1 << i)))) },
       { id: 'cuoi', sky: 1, title: 'Phá đám cưới', text: () => 'Anh thợ ảnh muốn có bồ câu bay. Đợi anh đếm "Một, hai, BA!" rồi Phi thẳng vào bầy chim. Sớm quá là hỏng hình.', prog: () => `${Math.min(3, x().wed - x0().wed)}/3 tấm đẹp`, done: () => !this.card && x().wed - x0().wed >= 3, at: () => CHURCH, start: () => { this.cue = -2; } },
       { id: 'bat', sky: 1, title: 'Né chú Lưới', text: () => 'Chú Lưới đi bắt chó thả rông. Để chú thấy, rồi chạy: chui gầm xe nằm im một chút là chú mất dấu.', prog: () => (this.men[LUOI].chase > 0 ? (this.safe() ? 'Nằm im...' : 'Chui gầm xe!') : `${Math.min(3, x().bat - x0().bat)}/3 lần thoát`), done: () => x().bat - x0().bat >= 3, at: () => (this.men[LUOI].chase > 0 ? near(() => hides.map((h) => ({ x: (h.x0 + h.x1) / 2, z: (h.z0 + h.z1) / 2 })))() : this.men[LUOI]) },
       { id: 'cot', note: 'Buổi chiều', sky: 2, title: 'Giành cột hẻm 47', text: () => 'Hẻm bên là đất của thằng Ki. Tè lên bốn cột điện bên đó. Nó tới tè đè thì sủa hai nhịp đuổi đi.', prog: () => `${Math.min(4, theirs().filter((m) => m.mine).length)}/4 cột`, done: () => theirs().filter((m) => m.mine).length >= 4, at: near(() => theirs().filter((m) => !m.mine)) },
       { id: 'ki', sky: 2, title: 'Phân xử với Ki', text: () => 'Ki đòi lại cột. Lại gần rồi bấm Cắn. Nó gừ là sắp lao: né ra, đợi nó hụt rồi cắn tiếp.', prog: foe, done: () => this.n.win > this.b0.win, at: () => this.vang, start: () => { this.vangPal = this.vangRun = 0; } },
       { id: 'trum', note: 'Trời tối', sky: 3, title: 'Đại ca chợ đêm', text: () => 'Sẹo to xác, cắn thẳng không ăn thua. Chui gầm xe tải trong chợ cho nó húc đầu vào xe, rồi ra mà Cắn.', prog: () => (this.foe ? foe() : 'Vào chợ Bàn Cờ'), done: () => this.n.goose > this.b0.goose, at: () => this.goose },
       { id: 'vet', sky: 3, title: 'Hỏi tin của Vện', text: () => 'Sẹo chịu thua rồi. Lại gần rồi bấm nút vàng để hỏi chuyện.', prog: () => '', done: () => false, at: () => this.goose },
+      // After the story the city opens east: the tower district. Side jobs, in this order.
+      { id: 'van', note: 'Giờ nghỉ trưa', sky: 1, title: 'Chào dân văn phòng', text: () => 'Đi dọc phố về phía đông: dân văn phòng đang nghỉ trưa. Lại gần ai đó rồi bấm Chào, đủ năm người.', prog: () => `${Math.min(5, x().greetE - x0().greetE)}/5 người`, done: () => x().greetE - x0().greetE >= 5, at: () => ({ x: 90, z: 44 }) },
+      { id: 'trua', sky: 1, title: 'Bữa trưa khu tháp', text: () => 'Quanh quảng trường toàn xe đẩy thơm phức. Xin ăn, hoặc nhặt đồ rơi, đủ bốn lần.', prog: () => `${Math.min(4, this.n.eat - this.b0.eat)}/4 lần`, done: () => this.n.eat - this.b0.eat >= 4, at: () => ({ x: 92, z: 62 }) },
+      { id: 'cotthap', note: 'Buổi chiều', sky: 2, title: 'Cắm cờ phố tháp', text: () => 'Đất ở đây đắt lắm. Tè lên năm chỗ trong khu tháp: chân tháp, cột đèn, tượng chó vàng, thùng rác, trạm xe buýt.', prog: () => `${Math.min(5, towerMarks().filter((m) => m.mine).length)}/5 chỗ`, done: () => towerMarks().filter((m) => m.mine).length >= 5, at: near(() => towerMarks().filter((m) => !m.mine)) },
+      { id: 'anh', sky: 2, title: 'Ảnh lưu niệm phố tháp', text: () => 'Ba vòng tròn vàng mới ở phố tháp. Đứng vào rồi bấm Chụp: hai toà tháp và tượng chó vàng.', prog: () => `${[4, 5, 6].filter((i) => x().pic & (1 << i)).length}/3 tấm`, done: () => !this.card && [4, 5, 6].every((i) => x().pic & (1 << i)), at: near(() => SPOTS.filter((_, i) => i > 3 && !(x().pic & (1 << i)))) },
       { id: 'tudo', sky: 0, title: 'Tự do quậy', text: () => 'Cắm cờ hết khu Bàn Cờ để thành đại ca hẻm.', prog: () => `${marks.filter((m) => m.mine).length}/${marks.length} chỗ`, done: () => false, at: near(() => marks.filter((m) => !m.mine)) },
     ];
   }
@@ -209,7 +232,7 @@ export class Hem extends Game {
       want = cuts ? (ahead < 4 ? 0 : 2.6) : 3.8;
     } else if (b.offT && (ahead < -1.5 || ahead > 12)) b.offT = 0;
     this.bikes.forEach((o, j) => { if (j !== i && this.lanes[j].dir === l.dir && Math.abs(o.z - b.z) < 0.9) { const gap = (o.s - b.s) * l.dir; if (gap > 0 && gap < 4) want = Math.min(want, gap < 2.4 ? 0 : o.v); } });
-    b.v += (want - b.v) * ease(want < b.v ? 10 : 1.8, dt); b.s += b.v * l.dir * dt; b.off += (b.offT - b.off) * ease(0.6 + b.v * 0.5, dt); if (b.s * l.dir > 66) { b.s = -66 * l.dir; b.off = b.offT = 0; }
+    b.v += (want - b.v) * ease(want < b.v ? 10 : 1.8, dt); b.s += b.v * l.dir * dt; b.off += (b.offT - b.off) * ease(0.6 + b.v * 0.5, dt); if (l.dir > 0 ? b.s > 128 : b.s < -66) { b.s = l.dir > 0 ? -66 : 128; b.off = b.offT = 0; }
     b.x = b.s; b.z = l.z + b.off; b.mesh.visible = true; b.mesh.position.set(b.x, Math.abs(Math.sin(this.time * 17 + i)) * 0.01, b.z); b.mesh.rotation.y = b.yaw = l.dir * (H - Math.max(-0.5, Math.min(0.5, (b.offT - b.off) * 0.25)));
     if (on && !fast) this.aside(b); // never through each other
     if (on && fast && this.bumpT <= 0 && dist(b, d) < 1.05) { this.bumpT = 2; this.clean = false; b.v = 1; sfx.slap(); sfx.yelp(); sfx.honk(); this.hurt(undefined, 4); d.v = -5; say({ pos: () => V(b.x, 2.25, b.z) }, pick(['Chạy gì như bay vậy?!', 'Hú hồn! Có sao hông cưng?']), 2.2); }
@@ -308,10 +331,10 @@ export class Hem extends Game {
   }
 
   override mapArt(): MapArt {
-    return { places: [['Quán bà Sáu', COM.x + 2, COM.z], ['Chợ Bàn Cờ', MARKET.x, MARKET.z], ['Hẻm 51', 0, 18], ['Hẻm 47', 24, 18], ['Cô Hai', 7, 28.8], ['Chung cư', -46, 52], ['Chợ Bến Thành', 0, 65], ['Nhà thờ Đức Bà', -29, 71], ['Bưu điện', 31, 71]], paint: (box, dot) => {
+    return { area: { x0: -56, z0: -56, w: 190, h: 140 }, places: [['Phố tháp', 88, 40], ['Tượng chó vàng', 92, 66], ['Quán bà Sáu', COM.x + 2, COM.z], ['Chợ Bàn Cờ', MARKET.x, MARKET.z], ['Hẻm 51', 0, 18], ['Hẻm 47', 24, 18], ['Cô Hai', 7, 28.8], ['Chung cư', -46, 52], ['Chợ Bến Thành', 0, 65], ['Nhà thờ Đức Bà', -29, 71], ['Bưu điện', 31, 71]], paint: (box, dot) => {
       box(-46, -46, 46, 27, '#f3e6cb'); box(-56, 26.5, 56, 31, '#e8c9a0'); box(-56, 41, 56, 64, '#f0dcb4'); box(-56, ROAD.z0, 56, ROAD.z1, '#70757b'); for (let x = -54; x < 54; x += 4) box(x, 35.8, x + 2, 36.2, '#f2e9c8');
       blocks.forEach(([a, b, c, d], i) => box(a, b, c, d, ['#c97b5c', '#d99a5f', '#b98a78', '#cfa05a'][i % 4])); box(-56, 46, -46, 74, '#b98a78'); box(46, 46, 56, 74, '#b98a78'); box(-56, 62, 56, 74, '#a9a08e'); box(-16, 62, 16, 71, '#e8b84e'); box(-36.5, 62, -23.5, 74, '#b4573c'); box(18.8, 62, 44, 72, '#efc14f'); for (const s of SPOTS) dot(s.x, s.z, 1.3, '#f2c23c'); box(2.3, -34.2, 22.2, -15.8, '#ffd98a'); box(-22.2, -3.4, -2.3, 6.2, '#ffe9b8');
-      for (const h of hides) box(h.x0, h.z0, h.x1, h.z1, '#2f6fae'); for (const x of [-40, -26, -12, 18, 38]) dot(x, 29.8, 1.4, '#4f8a35');
+      box(46, 26.5, 127, 31, '#e8c9a0'); box(46, ROAD.z0, 127, ROAD.z1, '#70757b'); for (let x = 46; x < 126; x += 4) box(x, 35.8, x + 2, 36.2, '#f2e9c8'); box(54, 41, 127, 77, '#f0dcb4'); box(46, -20, 127, 26.5, '#8fa9bb'); box(60, 76, 127, 92, '#a9bccb'); box(82, 48, 102, 68, '#e7d9bd'); box(87.5, 53.5, 96.5, 62.5, '#7fc8de'); for (const h of hides) box(h.x0, h.z0, h.x1, h.z1, '#2f6fae'); for (const x of [-40, -26, -12, 18, 38]) dot(x, 29.8, 1.4, '#4f8a35');
     } };
   }
 }

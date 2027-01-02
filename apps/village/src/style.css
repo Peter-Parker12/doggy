@@ -35,7 +35,7 @@ h1, h2, #pts b, #banner b, #rank, #job b, #go { font-family: 'Lalezar', 'Be Viet
 #job b { display: block; font-size: 20px; line-height: 1.15; color: var(--yel); } #job p { margin: 1px 0 0; font-size: 14px; } #job em { font-style: normal; font-weight: 800; font-size: 14px; color: var(--yel); }
 #job em:empty { display: none; } #job { pointer-events: auto; } #job.min p { display: none; } #job.min { width: auto; }
 #foe { width: 200px; display: grid; grid-template-columns: auto 1fr; gap: 1px 8px; align-items: center; background: var(--pap); border-radius: 8px; padding: 3px 9px; margin-top: 4px; } #foe[hidden] { display: none; }
-#job #foe b { font: 400 15px/1.15 'Lalezar'; color: var(--ink); white-space: nowrap; } #foe i { height: 10px; background: #d9bf8a; border: 1.5px solid var(--ink); border-radius: 9px; overflow: hidden; } #foe u { display: block; height: 100%; background: var(--red); transition: width .15s; } #foe i:last-child u { background: #2f8a55; }
+#job #foe b { font: 400 15px/1.15 'Lalezar'; color: var(--ink); white-space: nowrap; } #foe i { height: 10px; background: #d9bf8a; border: 1.5px solid var(--ink); border-radius: 9px; overflow: hidden; } #foe i + b + i u { background: #d8453a; } #foe u { display: block; height: 100%; background: var(--red); transition: width .15s; } #foe i:last-child u { background: #2f8a55; }
 
 #map { position: absolute; right: calc(10px + var(--sar)); top: calc(134px + var(--sat)); width: 104px; height: 104px; pointer-events: auto; border-radius: 50%; border: 3px solid var(--ink); background: #6f9b3c; overflow: hidden; box-shadow: 0 0 0 2px var(--pap); } #map canvas { position: static; width: 100%; height: 100%; } #map ul { display: none; }
 #map.big { position: fixed; z-index: 5; inset: 0; margin: auto; right: 0; top: 0; width: min(94vw, 86vh, 560px); height: auto; aspect-ratio: 112 / 128; border-radius: 16px; display: flex; flex-direction: column; box-shadow: 0 0 0 200vmax rgba(20, 8, 4, .62); background: var(--pap); overflow: visible; } #map.big canvas { flex: 1; min-height: 0; border-radius: 12px 12px 0 0; }
@@ -114,3 +114,5 @@ body.sick::after { content: ''; position: fixed; inset: 0; pointer-events: none;
 #dressing { max-height: 44vh; }
 @media (orientation: landscape) { #dressing { max-height: 86vh; align-self: flex-end; width: min(44vw, 400px); } }
 #title.dress { touch-action: none; }
+
+.sheet select.pick { width: 100%; min-height: 44px; margin: 0 0 10px; padding: 0 8px; border: 3px solid var(--ink); border-radius: 13px; background: #fff; color: var(--ink); font: 600 16px/1.1 'Be Vietnam Pro'; } #boards[hidden] { display: none; }

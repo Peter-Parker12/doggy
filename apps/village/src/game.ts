@@ -11,6 +11,7 @@ import type { Deed, Pal, Pals } from './pals';
 import { BREEDS, COATS, COLLARS, PATTERNS, loadDress, lookOf, myLook, pack, type Dress } from './look';
 import { makeDog, makeGoose, makeMan, type DogLook, type ManLook, type Rig } from './rig';
 import { reportScore } from './account';
+import { record } from './scores';
 import { banner, bar, clearFloats, el, job, pop, say, setAct, setBite, sheet, talk } from './ui';
 import { BED, BOWL, CIRCUITS, FEAST, HAY, LIMIT, NEST, RICE, SHADOW, STALLS, WATER, blocked, buildWorld, cutaway, collide, groundY, standY, wallAt, land, marks, motorbike, onLane, pond, type Mark } from './world';
 
@@ -420,7 +421,7 @@ export class Game {
   hasSave() { return this.mi > 0; }
   /** Map id as the leaderboard knows it (the middle of the save key). */
   get mapId() { return this.key.split('.')[1]; }
-  save() { reportScore(this.mapId, this.score, localStorage.getItem('doggy.ten') || 'Chó ẩn danh'); try { localStorage.setItem(this.key, JSON.stringify({ id: this.mid, did: [...this.did], score: this.score, best: Math.max(this.best, this.score), belly: this.belly, bladder: this.bladder, hp: Math.round(this.hp), ammo: this.ammo, n: this.n, marks: marks.map((m) => (m.mine ? 1 : 0)), pals: this.men.map((m) => (m.friend ? 1 : 0)) })); } catch { /* protected mode */ } }
+  save() { record(this.mapId, Math.max(this.best, this.score)); reportScore(this.mapId, this.score, localStorage.getItem('doggy.ten') || 'Chó ẩn danh'); try { localStorage.setItem(this.key, JSON.stringify({ id: this.mid, did: [...this.did], score: this.score, best: Math.max(this.best, this.score), belly: this.belly, bladder: this.bladder, hp: Math.round(this.hp), ammo: this.ammo, n: this.n, marks: marks.map((m) => (m.mine ? 1 : 0)), pals: this.men.map((m) => (m.friend ? 1 : 0)) })); } catch { /* protected mode */ } }
   protected load() {
     try { const s = JSON.parse(localStorage.getItem(this.key) ?? 'null'); if (!s) return; const old = ['an', 'nhay', 'dat', 'sua', 'liem', 'gio', 'min', 'duong', 'hen', 'tudo'], id = String(s.id ?? ['an', 'dat', 'sua', 'gio', 'min', 'duong', 'hen', 'tudo'][s.mi | 0]), at = this.missions.findIndex((m) => m.id === id);
       this.did = new Set<string>(s.did ?? (old.includes(id) ? old.slice(0, old.indexOf(id)) : this.missions.slice(0, Math.max(0, at)).map((m) => m.id))); // saves from phase 1 have no list: whoever finished it gets the new missions next
@@ -694,7 +695,7 @@ export class Game {
     if (a.type === 'drink') { if (Math.floor(a.t / 0.4) !== Math.floor((a.t - dt) / 0.4)) sfx.plop(); this.bladder = Math.min(100, this.bladder + dt * 36); }
     if (a.type === 'beg') {
       const m = a.to as Man; m.yaw += wrap(Math.atan2(d.x - m.x, d.z - m.z) - m.yaw) * ease(8, dt);
-      if (a.mood) { if (at(0.9)) { m.greeted = this.time; m.go('laugh'); m.after = 1.8; say(m, pick(a.mood === 'play' ? L.play : m.d.lines && Math.random() < 0.5 ? m.d.lines : L.greet), 2.4); this.add(20, a.mood === 'play' ? 'Chơi với bé' : 'Chào hỏi', d.pos()); this.burst(d.pos(), '#ff8fa3', 8, 1.2, 0.07, -1.5, 1); sfx.coin(3); } } else if (at(1.2)) {
+      if (a.mood) { if (at(0.9)) { m.greeted = this.time; m.go('laugh'); m.after = 1.8; say(m, pick(a.mood === 'play' ? L.play : m.d.lines && Math.random() < 0.5 ? m.d.lines : L.greet), 2.4); this.add(20, a.mood === 'play' ? 'Chơi với bé' : 'Chào hỏi', d.pos()); this.burst(d.pos(), '#ff8fa3', 8, 1.2, 0.07, -1.5, 1); sfx.coin(3); this.onGreet(m); } } else if (at(1.2)) {
       if (m.gives > 0) { m.gives--; say(m, pick(L.beg)); this.belly = Math.min(100, this.belly + 18); this.bladder = Math.min(100, this.bladder + 12); this.ammo = Math.min(3, this.ammo + 1); this.n.eat++; this.add(30, 'Mắt long lanh!', d.pos()); sfx.munch(); this.burst(d.pos(), '#ff8fa3', 8, 1.2, 0.07, -1.5, 1); } else { say(m, pick(L.begNo)); sfx.whine(); } }
     }
     if (a.type === 'pee') {
@@ -786,7 +787,7 @@ export class Game {
     if (this.hp <= 0 || this.over || this.cut || !this.started) return;
     this.hp = Math.max(0, this.hp - v); if (this.hp > 0) return;
     const d = this.dog, pen = Math.min(this.score, Math.max(50, Math.round(this.score * 0.1)));
-    this.endFoe(); this.foeCd = 6; this.guard.talk = 0; if (this.carry === 'gio') for (const f of this.foods) if (f.kind === 'gio') f.back = 3; this.hold(''); el.fade.style.opacity = '1';
+    if (this.foe) { this.soft = Math.min(3, this.soft + 1); say(this.foe.q, pick(L.foeWin), 2.6); } this.endFoe(); this.foeCd = 6; this.guard.talk = 0; if (this.carry === 'gio') for (const f of this.foods) if (f.kind === 'gio') f.back = 3; this.hold(''); el.fade.style.opacity = '1';
     this.act = { type: 'hit', t: 0, dur: 1.2, then: () => {
       Object.assign(d, { x: BED.x, z: BED.z, y: standY(BED.x, BED.z, 2), v: 0 }); this.camYaw = this.vyaw = this.mdir = d.yaw; this.trail.length = 0; this.hp = 50; this.act = null;
       el.fade.style.opacity = '0'; this.gain(-pen); pop(`Ngất! Tỉnh dậy ở ổ, -${pen}`, d.pos().add(V(0, 0.5, 0)), 'bad big'); say(d, pick(L.faint), 3); this.save();
@@ -901,8 +902,7 @@ export class Game {
       p.mode = 'lunge'; const wall = go(q.yaw, (g ? 8.6 : 8) * mad), i = this.poops.findIndex((k) => this.low(k) && k.t > 0.5 && dist(k, q) < 0.7);
       if (i >= 0) { const k = this.poops.splice(i, 1)[0]; sfx.slip(); this.burst(V(k.x, 0.15, k.z), '#7a4a26', 14, 2.4, 0.06); this.n.slip++; f.st = 'daze'; f.t = 2.8; this.maul(3, 'Giẫm mìn!'); return; }
       if (dist(q, d) < (g ? 1.65 : 1.45) && this.lift < 0.5 && !this.safe()) { // got him
-        f.st = 'eye'; f.t = 1.5; f.gan--; this.hurt(undefined, 3); this.mdir = q.yaw; d.v = 5; say(q, pick(L.foeHit), 1.4);
-        if (f.gan <= 0 && this.foe === f) { this.endFoe(); this.foeCd = 4; this.soft = Math.min(3, this.soft + 1); this.gain(-Math.min(this.score, 50)); pop('Cụp đuôi chạy! -50', d.pos().add(V(0, 0.5, 0)), 'bad big'); say(q, pick(L.foeWin), 2.6); }
+        f.st = 'eye'; f.t = 1.5; f.gan--; this.hurt(undefined, Math.max(3, 4.5 - this.soft * 0.5)); // the bar under Mực is his health (Khỏe): the fight is lost when it is empty, he faints this.mdir = q.yaw; d.v = 5; say(q, pick(L.foeHit), 1.4);
         return;
       }
       if (wall && f.t < 0.6) { f.st = 'daze'; f.t = g ? 2.2 : 1.8; sfx.slap(); this.bonk(); return; }
@@ -992,6 +992,8 @@ export class Game {
 
   /** Cool-down after a bike bumps the dog. */
   protected rideHitT = 0;
+  /** A person was just greeted (maps can count it for a mission). */
+  protected onGreet(_m: Man) { /* nothing here */ }
   protected stepBike(b: Bike, dt: number) {
     // Riders go round a closed loop for ever: ring road and dike road (CIRCUITS).
     if (b.delay > 0) { b.delay -= dt * (this.act?.type === 'sleep' && onLane(this.dog.x, this.dog.z) ? 3 : 1); b.mesh.visible = false; if (b.delay <= 0) { b.s = b.s0 ?? 0; b.v = 6; b.off = b.offT = 0; b.wait = 0; b.asleep = false; } b.x = 0; b.z = 99; return; }
@@ -1105,7 +1107,7 @@ export class Game {
     }
     // Beat ring: white shrinks onto gold
     const g = this.time - this.barkAt; el.beat.style.opacity = g < 0.95 ? '1' : '0'; if (g < 0.95) el.beatNow.style.setProperty('r', `${Math.max(20, 60 - (g / 0.62) * 22)}px`); if (g > 1.1) this.chain = 0;
-    if (this.foe) { const f = this.foe, b = el.foe.querySelectorAll('u'); b[0].style.width = `${(f.hp / f.max) * 100}%`; b[1].style.width = `${(f.gan / f.top) * 100}%`; }
+    if (this.foe) { const f = this.foe, b = el.foe.querySelectorAll('u'); b[0].style.width = `${(f.hp / f.max) * 100}%`; b[1].style.width = `${this.hp}%`; }
     // Goal marker, or an arrow at the screen edge
     const at = this.jobDone > 0 ? null : this.missions[this.mi].at?.() ?? null; this.goal = at; this.arrow.visible = !!at; if (!at) { el.edge.style.display = 'none'; return; }
     const y = 1.7 + (land.y ? groundY(at.x, at.z) : 0) + Math.sin(this.time * 4) * 0.16; this.arrow.position.set(at.x, y + 0.3, at.z); this.arrow.rotation.y = this.time * 2; const far = dist(at, this.dog), q = this.arrow.position.clone().project(this.camera), W = innerWidth, H = innerHeight, off = q.z > 1 || Math.abs(q.x) > 0.92 || Math.abs(q.y) > 0.9; this.arrow.scale.setScalar(Math.max(this.fps ? 0.6 : 1, Math.min(2.4, far / 11))); if (this.fps && far < 2.4) this.arrow.visible = false;
