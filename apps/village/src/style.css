@@ -20,6 +20,8 @@ h1, h2, #pts b, #banner b, #rank, #job b, #go { font-family: 'Lalezar', 'Be Viet
 #edge span { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); font-weight: 800; font-size: 13px; color: #fff; text-shadow: 0 0 3px #000, 0 1px 3px #000; white-space: nowrap; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; }
+#quests { display: none; }
+@media (hover: hover) and (pointer: fine) and (min-width: 900px) { #quests { display: block; position: absolute; left: calc(10px + var(--sal)); top: calc(236px + var(--sat)); width: 290px; padding: 6px 10px 8px; background: var(--pap); border: 3px solid var(--ink); border-radius: 12px; font-size: 13px; pointer-events: none; } #quests b { display: block; font: 400 17px/1.2 'Lalezar'; color: var(--red); } #quests ul { list-style: none; margin: 2px 0 0; padding: 0; } #quests li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; border-top: 1px solid rgba(0,0,0,.12); } #quests i { font-style: normal; font-weight: 800; } }
 #card, #job { position: absolute; background: var(--pap); border: 3px solid var(--ink); border-radius: 12px; }
 #card { left: calc(10px + var(--sal)); top: calc(10px + var(--sat)); width: 164px; padding: 6px 10px 8px; }
 #rank { display: block; font-size: 19px; line-height: 1.15; color: var(--red); white-space: nowrap; }
@@ -115,4 +117,16 @@ body.sick::after { content: ''; position: fixed; inset: 0; pointer-events: none;
 @media (orientation: landscape) { #dressing { max-height: 86vh; align-self: flex-end; width: min(44vw, 400px); } }
 #title.dress { touch-action: none; }
 
+.sheet ul { max-height: 46vh; overflow-y: auto; -webkit-overflow-scrolling: touch; } @media (orientation: landscape) and (max-height: 520px) { .sheet ul { max-height: calc(100vh - 40px); } }
+.sheet li { flex-wrap: wrap; } .sheet li small { flex-basis: 100%; font-weight: 400; font-size: 13px; opacity: .72; }
 .sheet select.pick { width: 100%; min-height: 44px; margin: 0 0 10px; padding: 0 8px; border: 3px solid var(--ink); border-radius: 13px; background: #fff; color: var(--ink); font: 600 16px/1.1 'Be Vietnam Pro'; } #boards[hidden] { display: none; }
+#runner { position: fixed; inset: 0; z-index: 60; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; }
+#runner canvas { width: 100%; height: 100%; display: block; }
+#runner .rn-top { position: absolute; left: 0; right: 0; top: calc(10px + var(--sat)); display: flex; justify-content: space-between; padding: 0 calc(14px + var(--sar)) 0 calc(14px + var(--sal)); font: 400 26px/1 'Lalezar'; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.5); pointer-events: none; }
+#runner .rn-h { color: #ff6f6f; letter-spacing: 3px; }
+#runner .rn-say { position: absolute; left: 0; right: 0; top: 24%; margin: 0; text-align: center; font: 400 64px/1 'Lalezar'; color: #fff; text-shadow: 0 4px 0 rgba(0,0,0,.55); opacity: 0; transition: opacity .15s; pointer-events: none; }
+#runner .rn-say.on { opacity: 1; }
+#runner .rn-keys { position: absolute; left: 0; right: 0; bottom: calc(14px + var(--sab)); display: flex; justify-content: space-between; padding: 0 calc(18px + var(--sar)) 0 calc(18px + var(--sal)); pointer-events: none; }
+#runner .rn-keys button { pointer-events: auto; width: 128px; height: 84px; border-radius: 22px; border: 4px solid var(--ink); background: #ffc72e; color: var(--ink); font: 400 30px/1 'Lalezar'; touch-action: none; } #runner .rn-duck { background: #8fd0ff !important; } #runner .rn-keys button.on { transform: scale(.94); filter: brightness(.9); }
+@media (hover: hover) and (pointer: fine) { #runner .rn-keys button { opacity: .75; } }
+@media (max-height: 460px) { #runner .rn-keys button { width: 104px; height: 60px; font-size: 24px; border-radius: 16px; } #runner .rn-say { font-size: 44px; } }

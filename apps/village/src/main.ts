@@ -5,12 +5,14 @@ import '@fontsource/be-vietnam-pro/latin-600.css';
 import '@fontsource/be-vietnam-pro/vietnamese-800.css';
 import '@fontsource/be-vietnam-pro/latin-800.css';
 import './style.css';
+import { marks } from './world';
+import { CHAPTERS, before, road } from './story';
 import { fmt, mapBoard, totalBoard } from './scores';
 import { initAccount, mountAccount, signedIn, topScores } from './account';
 import * as THREE from 'three';
 import { isMuted, pauseAudio, setMuted, sfx, startAudio } from './audio';
 import { fakeStick, initInput, input, readInput } from './input';
-import { muteIcon, banner, clearFloats, el, sheet, tickFloats } from './ui';
+import { muteIcon, banner, clearFloats, el, sheet, talk, tickFloats } from './ui';
 import { DongVan } from './dongvan';
 import { Game, goTo, savedMap } from './game';
 import { Hem } from './hem';
@@ -39,7 +41,7 @@ let ratio = Math.min(devicePixelRatio, matchMedia('(hover: none), (pointer: coar
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 260);
 const here = MAPS.find((m) => m.id === savedMap())!, game = new { xomque: Game, saigon: Hem, langchai: LangChai, phuquoc: PhuQuoc, taynguyen: TayNguyen, dongvan: DongVan, quanmot: QuanMot }[here.id](camera, renderer);
 document.title = `Doggy: ${here.name}`; el.title.querySelector('.logo p')!.textContent = here.tag; el.map.querySelector('li:last-child')!.lastChild!.textContent = here.guide;
-el.where.append(...MAPS.map((m, i) => { const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(m === here)); b.dataset.m = m.id; b.textContent = `${i + 1}. ${m.name}`; b.onclick = () => { if (m !== here) goTo(m.id); }; return b; }));
+el.where.append(...MAPS.map((m, i) => { const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(m === here)); b.dataset.m = m.id; const ch = CHAPTERS.find((c) => c.id === m.id); let fin = false; try { fin = !!ch && (JSON.parse(localStorage.getItem(`doggy.${m.id}.v1`) || '{}').did ?? []).includes(ch.done); } catch { /* bad save */ } b.textContent = `${i + 1}. ${m.name}${fin ? ' ✓' : ''}`; b.onclick = () => { if (m !== here) goTo(m.id); }; return b; }));
 
 mark('game built');
 initPerf(here.id);
@@ -89,12 +91,26 @@ function intro() {
   const show = () => sheet({ title: `${steps[i][0]} (${i + 1}/${steps.length})`, lead: steps[i][1], buttons: [[i < steps.length - 1 ? 'Tiếp' : 'Vào việc', () => { if (++i < steps.length) show(); else done(); }], ['Bỏ qua hướng dẫn', done]] });
   show();
 }
+/** Arriving from the previous map on the story road: a card with the clue, the road so far, and Mực's first words. Any other way in goes straight on. */
+function chapter(next: () => void) {
+  let from: string | null = null; try { from = sessionStorage.getItem('doggy.from'); sessionStorage.removeItem('doggy.from'); } catch { /* private mode */ }
+  const i = CHAPTERS.findIndex((c) => c.id === here.id);
+  if (i < 1 || from !== before(here.id) || game.hasSave()) { next(); return; }
+  const c = CHAPTERS[i], saved = (id: string) => { try { return (JSON.parse(localStorage.getItem(`doggy.${id}.v1`) || '{}').did as string[]) ?? []; } catch { return []; } };
+  game.paused = true; teaching = true;
+  sheet({ title: `Chặng ${i + 1}: ${c.title}`, lead: c.clue, rows: road(here.id, saved), buttons: [['Xuống xe', () => { teaching = false; game.paused = false; sheet(null); talk('Mực', c.line); setTimeout(() => talk('', ''), 4200); next(); }]] });
+}
+/** Story line, open side quests, finished side quests: one screen with a picker (this is where phones see them). */
+function showQuests(view: 'story' | 'open' | 'done') {
+  const n = game.quests.length, d = game.sq.d.size;
+  sheet({ title: 'Nhiệm vụ', lead: view === 'story' ? 'Cốt truyện: đi theo dấu Vện, làm lần lượt.' : view === 'open' ? `Việc vặt: làm lúc nào cũng được, không cần theo thứ tự. Xong ${d}/${n}.` : `Việc vặt đã xong: ${d}/${n}.`, rows: game.questRows(view), pick: { options: [['story', 'Cốt truyện'], ['open', 'Việc vặt chưa xong'], ['done', 'Việc vặt đã xong']], value: view, on: (v) => showQuests(v as 'story' | 'open' | 'done') }, buttons: [['Quay lại', () => pause(true)], ['Quậy tiếp', () => pause(false)]] });
+}
 function pause(p: boolean) {
   if (teaching) return;
   if (p && held) { held = false; el.turn.hidden = true; } // the pause sheet takes over from the hint
   if (map.big) { showMap(false); if (!p) return; }
   if (!game.started || game.over) return; game.paused = p; pauseAudio(p);
-  const rest = (top: [string, string][]) => sheet({ title: pals && game.mapId === 'quanmot' ? 'Bảng điểm phòng' : 'Nghỉ tí', lead: 'Chó cũng cần nghỉ. Tiến trình đã được lưu.', rows: [...(pals?.list() ?? []), ...game.summary(), ...top], buttons: [['Quậy tiếp', () => pause(false)], ['Chơi lại từ đầu', () => { pause(false); game.reset(); }]] });
+  const rest = (top: [string, string][]) => sheet({ title: pals && game.mapId === 'quanmot' ? 'Bảng điểm phòng' : 'Nghỉ tí', lead: 'Chó cũng cần nghỉ. Tiến trình đã được lưu.', rows: [...(pals?.list() ?? []), ...game.summary(), ...top], buttons: [['Quậy tiếp', () => pause(false)], ['Nhiệm vụ', () => showQuests('story')], ['Chơi lại từ đầu', () => { pause(false); game.reset(); }]] });
   const mine = (): [string, string][] => [['— Bảng điểm map này —', ''], ...fmt(mapBoard(game.mapId, 5))];
   if (p) { game.save(); rest(mine()); if (game.mapId !== 'quanmot' && signedIn()) void topScores(game.mapId).then((t) => { if (game.paused && t.length) rest([...mine(), ['— Bảng điểm online —', ''], ...t.map((q, i): [string, string] => [`${i + 1}. ${q.name}`, `${q.score.toLocaleString('vi-VN')} điểm`])]); }); } else sheet(null);
   if (p) game.save(); else void goWide();
@@ -139,7 +155,7 @@ const dressBtn = document.querySelector<HTMLButtonElement>('#dress')!;
   for (const n of ['pointerup', 'pointercancel']) el.title.addEventListener(n, (e) => { if ((e as PointerEvent).pointerId === id) id = -1; });
 }
 dressBtn.hidden = locked(); dressBtn.onclick = () => { game.dressA = game.dog.yaw; game.dressH = 0; dressing.hidden = false; foot.hidden = true; game.dressing = true; el.title.classList.add('dress'); };
-el.go.onclick = () => { mark('tap start'); account.hide(); startAudio(); el.title.hidden = true; el.hud.hidden = false; game.start(); intro(); if (together) { keep('doggy.ten', el.name.value); game.gang = pals = new Pals(game, here.id, cleanName(el.name.value)); } void goWide(); sfx.bark(1, 0.8, 0.15); sfx.bark(1.05, 0.8, 0.42); };
+el.go.onclick = () => { mark('tap start'); account.hide(); startAudio(); el.title.hidden = true; el.hud.hidden = false; game.start(); chapter(intro); if (together) { keep('doggy.ten', el.name.value); game.gang = pals = new Pals(game, here.id, cleanName(el.name.value)); } void goWide(); sfx.bark(1, 0.8, 0.15); sfx.bark(1.05, 0.8, 0.42); };
 
 let last = 0, slow = 0, frames = 0, auto = true, first = false;
 function frame(now: number) {
@@ -156,7 +172,7 @@ requestAnimationFrame(frame);
 
 // Hook for the automated play-through in tools/ (step the clock by hand, no waiting).
 (window as unknown as Record<string, unknown>).__doggy = {
-  game, input, fakeStick, banner, clearFloats,
+  game, input, fakeStick, banner, clearFloats, marks,
   map, manual() { auto = false; },
   run(sec: number, each?: () => void) { for (let t = 0; t < sec; t += 1 / 30) { each?.(); pals?.tick(1 / 30); turnHint(); if (!game.paused) { readInput(); game.step(1 / 30); } tickFloats(1 / 30, camera, W, H); } },
   draw() { renderer.render(game.scene, camera); if (game.started) { map.draw(game); map.draw(game); } return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },

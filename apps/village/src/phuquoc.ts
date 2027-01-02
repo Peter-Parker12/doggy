@@ -183,7 +183,7 @@ export class PhuQuoc extends Tour {
     this.beams.forEach((b, i) => { const m = this.men[GAC[i]]; b.visible = !m.hidden && !this.cut; b.position.set(m.x, 0.07, m.z); b.rotation.y = m.yaw; (b.material as THREE.MeshBasicMaterial).color.set(m.chase > 0 ? '#ff6a4a' : '#fff3a8'); }); this.heap.forEach((h, i) => { h.scale.y = this.x.dig & (1 << i) ? 0.25 : 1; });
   }
   protected override tale(): Tale {
-    return { id: 'hoi', says: [[0.1, 'Mực', 'Con vện vện bị nhốt ở đây phải không? Nó đâu rồi?'], [3.4, 'Vằn', 'Thằng đó hả? Vào kho có một đêm, đào hầm trốn mất!'], [6.8, 'Vằn', 'Nó chui vào bao tiêu, theo ghe về đất liền, lên cao nguyên.'], [10.4, 'Mực', 'Cao nguyên nào?'], [12, 'Vằn', 'Tây Nguyên. Ông chủ tao cho người đuổi theo rồi.'], [15.2, 'Xoáy', 'Ghe chở tiêu sắp chạy kìa. Nhảy lên đi, tao lo mấy đứa này!'], [18.6, '', '']],
+    return { id: 'hoi', says: [[0.1, 'Mực', 'Con vện vện bị nhốt ở đây phải không? Nó đâu rồi?'], [3.4, 'Vằn', 'Thằng đó hả? Vừa lên bờ là bị bắt nhốt vào kho, một đêm sau đào hầm trốn mất!'], [6.8, 'Vằn', 'Nó chui vào bao tiêu, theo ghe về đất liền, lên cao nguyên.'], [10.4, 'Mực', 'Cao nguyên nào?'], [12, 'Vằn', 'Tây Nguyên. Ông chủ tao cho người đuổi theo rồi.'], [15.2, 'Xoáy', 'Ghe chở tiêu sắp chạy kìa. Nhảy lên đi, tao lo mấy đứa này!'], [18.6, '', '']],
       ride: { mesh: this.ship, x: 20, z: -8, yaw: Math.PI, v: 3.2, up: 0.9, back: -2.4, side: 1, bye: 'Giữ gìn nha, Xoáy!', last: 'Chờ tao, Vện. Lên rừng tao cũng tìm.' }, title: 'Tạm biệt đảo ngọc', lead: 'Vện trốn trong bao tiêu lên Tây Nguyên, người của bọn trộm đang đuổi theo.', next: ['taynguyen', 'Lên Tây Nguyên tìm Vện'], stay: 'Cắm cờ hết các đảo' };
   }
   override mapArt(): MapArt {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const $ = <T extends HTMLElement>(q: string) => document.querySelector(q) as T;
-export const el = { hud: $('#hud'), title: $('#title'), go: $<HTMLButtonElement>('#go'), how: $('#how'), rank: $('#rank'), pts: $('#pts b'), combo: $('#combo'), job: $('#job'), act: $('#act'), pee: $('#pee'), poop: $('#poop'), bark: $('#bark'), jump: $('#jump'), lick: $('#lick'), bite: $('#bite'), beat: $('#beat'), beatNow: $('#beat .now'), mute: $('#mute'), pause: $('#pause'), sheet: $('#sheet'), edge: $('#edge'), fade: $('#fade'), talk: $('#talk'), stick: $('#stick'), map: $('#map'), view: $('#view'), lids: $('#lids'), foe: $('#foe'), pick: $('#pick'), where: $('#where'), mode: $('#mode'), name: $<HTMLInputElement>('#name'), turn: $('#turn'), stay: $('#stay'), knob: $('#stick i') };
+export const el = { hud: $('#hud'), title: $('#title'), go: $<HTMLButtonElement>('#go'), how: $('#how'), rank: $('#rank'), pts: $('#pts b'), combo: $('#combo'), job: $('#job'), quests: $('#quests'), act: $('#act'), pee: $('#pee'), poop: $('#poop'), bark: $('#bark'), jump: $('#jump'), lick: $('#lick'), bite: $('#bite'), beat: $('#beat'), beatNow: $('#beat .now'), mute: $('#mute'), pause: $('#pause'), sheet: $('#sheet'), edge: $('#edge'), fade: $('#fade'), talk: $('#talk'), stick: $('#stick'), map: $('#map'), view: $('#view'), lids: $('#lids'), foe: $('#foe'), pick: $('#pick'), where: $('#where'), mode: $('#mode'), name: $<HTMLInputElement>('#name'), turn: $('#turn'), stay: $('#stay'), knob: $('#stick i') };
 
 const svg = (p: string) => `<svg viewBox="0 0 40 40" aria-hidden="true">${p}</svg>`;
 export const ICON: Record<string, string> = {
@@ -70,12 +70,12 @@ let shownAt = 0;
 el.job.onclick = () => { shownAt = el.job.classList.contains('min') ? performance.now() : 0; };
 /** On a phone the explanation folds away after a while, or at once in a fight; tap the card to read it again. */
 export function job(title: string, text: string, prog: string, fold = false) { card = el.job.getBoundingClientRect(); const [b, p, e] = el.job.children; if (b.textContent !== title || p.textContent !== text) shownAt = performance.now(); el.job.classList.toggle('min', fold || (Math.min(innerWidth, innerHeight) < 600 && performance.now() - shownAt > 11000)); if (b.textContent !== title) b.textContent = title; if (p.textContent !== text) p.textContent = text; if (e.textContent !== prog) e.textContent = prog; }
-export function sheet(o: { title: string; lead: string; rows?: [string, string][]; buttons: [string, () => void][]; pick?: { options: [string, string][]; value: string; on: (v: string) => void } } | null) {
+export function sheet(o: { title: string; lead: string; rows?: [string, string, string?][]; buttons: [string, () => void][]; pick?: { options: [string, string][]; value: string; on: (v: string) => void } } | null) {
   el.sheet.hidden = !o; if (!o) return;
   el.sheet.querySelector('select')?.remove();
-  if (o.pick) { const q = document.createElement('select'), k = o.pick; q.setAttribute('aria-label', 'Chọn bảng điểm'); q.className = 'pick'; q.append(...k.options.map(([v, t]) => { const e = document.createElement('option'); e.value = v; e.textContent = t; e.selected = v === k.value; return e; })); q.onchange = () => k.on(q.value); el.sheet.querySelector('.lead')!.after(q); }
+  if (o.pick) { const q = document.createElement('select'), k = o.pick; q.setAttribute('aria-label', 'Chọn danh sách'); q.className = 'pick'; q.append(...k.options.map(([v, t]) => { const e = document.createElement('option'); e.value = v; e.textContent = t; e.selected = v === k.value; return e; })); q.onchange = () => k.on(q.value); el.sheet.querySelector('.lead')!.after(q); }
   el.sheet.querySelector('h2')!.textContent = o.title; el.sheet.querySelector('.lead')!.textContent = o.lead;
-  el.sheet.querySelector('ul')!.replaceChildren(...(o.rows ?? []).map(([a, b]) => { const l = document.createElement('li'), s = document.createElement('span'), q = document.createElement('b'); s.textContent = a; q.textContent = b; l.append(s, q); return l; }));
+  el.sheet.querySelector('ul')!.replaceChildren(...(o.rows ?? []).map(([a, b, c]) => { const l = document.createElement('li'), s = document.createElement('span'), q = document.createElement('b'); s.textContent = a; q.textContent = b; l.append(s, q); if (c) { const m = document.createElement('small'); m.textContent = c; l.append(m); } return l; }));
   el.sheet.querySelector('.row')!.replaceChildren(...o.buttons.map(([t, f]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; return b; }));
 }
 const bars = Object.fromEntries([...document.querySelectorAll<HTMLElement>('.bar')].map((b) => [b.dataset.k!, b]));

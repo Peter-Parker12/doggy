@@ -123,10 +123,6 @@ export class Hem extends Game {
       { id: 'trum', note: 'Trời tối', sky: 3, title: 'Đại ca chợ đêm', text: () => 'Sẹo to xác, cắn thẳng không ăn thua. Chui gầm xe tải trong chợ cho nó húc đầu vào xe, rồi ra mà Cắn.', prog: () => (this.foe ? foe() : 'Vào chợ Bàn Cờ'), done: () => this.n.goose > this.b0.goose, at: () => this.goose },
       { id: 'vet', sky: 3, title: 'Hỏi tin của Vện', text: () => 'Sẹo chịu thua rồi. Lại gần rồi bấm nút vàng để hỏi chuyện.', prog: () => '', done: () => false, at: () => this.goose },
       // After the story the city opens east: the tower district. Side jobs, in this order.
-      { id: 'van', note: 'Giờ nghỉ trưa', sky: 1, title: 'Chào dân văn phòng', text: () => 'Đi dọc phố về phía đông: dân văn phòng đang nghỉ trưa. Lại gần ai đó rồi bấm Chào, đủ năm người.', prog: () => `${Math.min(5, x().greetE - x0().greetE)}/5 người`, done: () => x().greetE - x0().greetE >= 5, at: () => ({ x: 90, z: 44 }) },
-      { id: 'trua', sky: 1, title: 'Bữa trưa khu tháp', text: () => 'Quanh quảng trường toàn xe đẩy thơm phức. Xin ăn, hoặc nhặt đồ rơi, đủ bốn lần.', prog: () => `${Math.min(4, this.n.eat - this.b0.eat)}/4 lần`, done: () => this.n.eat - this.b0.eat >= 4, at: () => ({ x: 92, z: 62 }) },
-      { id: 'cotthap', note: 'Buổi chiều', sky: 2, title: 'Cắm cờ phố tháp', text: () => 'Đất ở đây đắt lắm. Tè lên năm chỗ trong khu tháp: chân tháp, cột đèn, tượng chó vàng, thùng rác, trạm xe buýt.', prog: () => `${Math.min(5, towerMarks().filter((m) => m.mine).length)}/5 chỗ`, done: () => towerMarks().filter((m) => m.mine).length >= 5, at: near(() => towerMarks().filter((m) => !m.mine)) },
-      { id: 'anh', sky: 2, title: 'Ảnh lưu niệm phố tháp', text: () => 'Ba vòng tròn vàng mới ở phố tháp. Đứng vào rồi bấm Chụp: hai toà tháp và tượng chó vàng.', prog: () => `${[4, 5, 6].filter((i) => x().pic & (1 << i)).length}/3 tấm`, done: () => !this.card && [4, 5, 6].every((i) => x().pic & (1 << i)), at: near(() => SPOTS.filter((_, i) => i > 3 && !(x().pic & (1 << i)))) },
       { id: 'tudo', sky: 0, title: 'Tự do quậy', text: () => 'Cắm cờ hết khu Bàn Cờ để thành đại ca hẻm.', prog: () => `${marks.filter((m) => m.mine).length}/${marks.length} chỗ`, done: () => false, at: near(() => marks.filter((m) => !m.mine)) },
     ];
   }
@@ -167,7 +163,7 @@ export class Hem extends Game {
   protected snapAt(i: number) {
     const s = SPOTS[i], d = this.dog, isNew = !(this.x.pic & (1 << i)), port = this.camera.aspect < 1, a = Math.atan2(s.to[0] - s.cam[0], s.to[1] - s.cam[1]), cam = V(s.cam[0], 0.75, s.cam[1]), q = a + s.side * (port ? 0.13 : 0.33), e = port ? 4.4 : 5;
     d.x = cam.x + Math.sin(q) * e; d.z = cam.z + Math.cos(q) * e; d.yaw = q + Math.PI; // off to one side of the frame, on any screen
-    this.photo(cam, cam.clone().add(V(Math.sin(a), Math.tan((s.pitch * Math.PI) / 180), Math.cos(a))), s.fov, s.name, 3.4, () => { d.x = s.x; d.z = s.z; this.camYaw = this.mdir = d.yaw; if (isNew) { this.x.pic |= 1 << i; this.add(100, 'Hình đẹp quá!', d.pos(), 'big'); } this.save(); }); d.pose.mode = 'sit'; d.pose.happy = 1;
+    this.photo(cam, cam.clone().add(V(Math.sin(a), Math.tan((s.pitch * Math.PI) / 180), Math.cos(a))), s.fov, s.name, 3.4, () => { d.x = s.x; d.z = s.z; this.camYaw = this.mdir = d.yaw; this.event('photo', d.x, d.z, s.name); if (isNew) { this.x.pic |= 1 << i; this.add(100, 'Hình đẹp quá!', d.pos(), 'big'); } this.save(); }); d.pose.mode = 'sit'; d.pose.happy = 1;
   }
   protected photo(cam: THREE.Vector3, aim: THREE.Vector3, fov: number, title: string, dur: number, done: () => void) { clearFloats(); el.hud.hidden = true; this.act = null; this.dash = false; this.card = { t: 0, dur, cam, aim, fov, title, done }; }
   /** Every pigeon within r of (x, z) takes off. Returns how many. */

@@ -3,6 +3,7 @@ import { sfx } from './audio';
 import { Batch } from './build';
 import type { Dog, Man, ManDef, P2 } from './game';
 import { input } from './input';
+import { runChase } from './runner';
 import { banner, pop, say, sheet } from './ui';
 import { LIMIT, WATER, blocked, collide, groundY, land, standY } from './world';
 
@@ -22,6 +23,7 @@ export interface Host {
   lift(): number; fps(): boolean; view(fps: boolean): void; pause(on: boolean): void; breath(): void;
   burst(p: THREE.Vector3, color: string, n: number, sp?: number, size?: number, g?: number, life?: number): void;
   home(): void;
+  map(): string;
 }
 
 /** Bar position (0..1) after `ph` sweeps: out and back along a sine. */
@@ -198,11 +200,10 @@ export class Catchers {
     this.h.pause(true);
     sheet({
       title: 'Bị úp rọ rồi!', lead: this.lost ? `Hai gã bắt chó tóm được Mực. Mất ${this.lost.toLocaleString('vi-VN')} điểm. Bà Nụ ra chuộc về, lần sau chạy nhanh hơn nhé.` : 'Hai gã bắt chó tóm được Mực. Chưa có điểm nào để trừ, nhưng cũng đừng ăn bậy nữa nhé.',
-      buttons: [['Chạy lại', () => this.retry()], ['Về nhà', () => this.goHome()]],
+      buttons: [['Về nhà', () => this.goHome()]],
     });
   }
   private lost = 0;
-  private retry() { sheet(null); this.h.pause(false); this.begin(); }
   private goHome() {
     sheet(null); this.h.pause(false); this.h.home(); this.phase = 'calm'; this.weak = 0; this.cool = 45; this.clearBaits(); this.restoreView();
     for (const c of this.cops) { c.st = 'hide'; c.m.hidden = true; c.m.x = c.m.z = 500; c.m.go('idle'); }
@@ -225,7 +226,9 @@ export class Catchers {
     // run away from the catchers
     const cx = (this.cops[0].m.x + this.cops[1].m.x) / 2, cz = (this.cops[0].m.z + this.cops[1].m.z) / 2; this.heading = d2(d, { x: cx, z: cz }) > 1 ? Math.atan2(d.x - cx, d.z - cz) : d.yaw; this.h.steer(this.heading);
     this.trace.push({ s: 0, x: d.x, z: d.z, y: d.y }); this.way = 0;
-    banner('Chạy đi!', 'Bấm Cách đúng lúc để né', 1800); this.ui.say.textContent = 'CHẠY!'; this.ui.root.hidden = false; this.ui.root.classList.remove('go'); this.paint();
+    // the chase is its own screen now: the village waits while it is on
+    input.mag = 0; input.gallop = false; this.h.pause(true); document.body.classList.remove('sick');
+    runChase({ map: this.h.map(), easy: this.easy, onEnd: (won) => { const p = input.press; p.act = p.bark = p.pee = p.poop = p.lick = p.jump = p.bite = false; this.h.pause(false); if (won) this.win(); else this.lose(); } });
   }
 
   // ------------------------------------------------------------------ every frame, after the village has moved

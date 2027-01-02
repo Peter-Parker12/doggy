@@ -12,6 +12,7 @@ import { BREEDS, COATS, COLLARS, PATTERNS, loadDress, lookOf, myLook, pack, type
 import { makeDog, makeGoose, makeMan, type DogLook, type ManLook, type Rig } from './rig';
 import { reportScore } from './account';
 import { record } from './scores';
+import { STORY, XOMQUE_PLACES, friendlyDog, friendlyMan, sideQuests, type Quest } from './quests';
 import { banner, bar, clearFloats, el, job, pop, say, setAct, setBite, sheet, talk } from './ui';
 import { BED, BOWL, CIRCUITS, FEAST, HAY, LIMIT, NEST, RICE, SHADOW, STALLS, WATER, blocked, buildWorld, cutaway, collide, groundY, standY, wallAt, land, marks, motorbike, onLane, pond, type Mark } from './world';
 
@@ -30,7 +31,7 @@ export interface HDog { dog: Dog; house: number; home: P2; rect: { x0: number; z
 /** Which map the page opens with. Changing it reloads the page: only one map is ever built. */
 /** `?map=<id>` (from the map picker on the main page) wins over the saved choice. */
 export const savedMap = (): MapId => { try { const m = new URLSearchParams(location.search).get('map') ?? localStorage.getItem('doggy.map'); return MAPS.find((q) => q.id === m)?.id ?? 'xomque'; } catch { return 'xomque'; } };
-export const goTo = (map: MapId) => { try { localStorage.setItem('doggy.map', map); } catch { /* private mode */ } const u = new URL(location.href); u.searchParams.set('map', map); location.replace(u); }; // ?map= wins over the saved map, so it must change too
+export const goTo = (map: MapId) => { try { sessionStorage.setItem('doggy.from', savedMap()); localStorage.setItem('doggy.map', map); } catch { /* private mode */ } const u = new URL(location.href); u.searchParams.set('map', map); location.replace(u); }; // ?map= wins over the saved map, so it must change too
 /** The chase camera's fixed offset from Mực, in metres. */
 const CHASE = { back: 3.7, up: 2.55, ahead: 0.9, aim: 0.72 };
 export type P2 = { x: number; z: number };
@@ -157,6 +158,8 @@ export class Game {
   protected sun = new THREE.DirectionalLight(); protected hemi = new THREE.HemisphereLight(); protected dome!: THREE.Mesh; protected skyI = -1; protected skyTo = 0; protected skyK = 1; protected skyFrom: Record<string, THREE.Color> = {};
   protected arrow!: THREE.Mesh; protected cut: { t: number; i: number; shot?: boolean } | null = null; protected thief!: THREE.Mesh; protected venTalk = 0; protected hintT = 0; protected snore = 0;
   protected missions: Mission[];
+  /** Side quests (built when the game starts), the extra story steps, and what Mực has done toward them. */
+  quests: Quest[] = []; storyQ: Quest[] = []; sq = { d: new Set<string>(), p: {} as Record<string, number> }; private qq: Quest[] = []; private qqT = 0; private qT = 0; private seenAct: unknown = null;
   /** The other players, when playing together. */
   gang: Pals | null = null; protected nipT = 0; protected mineC = new THREE.Color('#ffc72e');
 
@@ -203,7 +206,7 @@ export class Game {
     this.boneMesh = new THREE.Mesh(this.inst.bone.geometry, bikeMat); this.boneMesh.position.set(0, -0.13, 0.25); this.boneMesh.visible = false; this.dog.rig.bones.head.add(this.boneMesh);
     const ar = new THREE.ConeGeometry(0.34, 0.7, 4); ar.rotateX(Math.PI); this.arrow = new THREE.Mesh(ar, new THREE.MeshBasicMaterial({ color: '#ffc72e', fog: false })); this.arrow.visible = false; this.scene.add(this.arrow);
 
-    this.missions = this.jobs();
+    this.missions = this.jobs(); this.injectStory();
     this.moon = new THREE.Mesh(new THREE.CircleGeometry(9, 28), new THREE.MeshBasicMaterial({ color: '#fff4cf', fog: false })); this.moon.position.set(14, 92, 150); this.moon.lookAt(0, 0, 0); this.moon.visible = false; this.scene.add(this.moon);
     this.catchers = new Catchers({
       scene: this.scene, dog: this.dog, mat,
@@ -211,7 +214,7 @@ export class Game {
       calm: () => { this.endAct(); if (this.foe) this.endFoe(); this.dash = false; },
       score: () => this.score, addScore: (n) => { this.score = Math.max(0, this.score + n); this.best = Math.max(this.best, this.score); this.save(); },
       steer: (yaw) => { this.camYaw = this.vyaw = this.mdir = yaw; },
-      lift: () => this.lift, fps: () => this.fps, view: (f) => this.setView(f), pause: (on) => { this.paused = on; }, breath: () => { this.power = 100; this.winded = false; },
+      lift: () => this.lift, fps: () => this.fps, view: (f) => this.setView(f), pause: (on) => { this.paused = on; }, map: () => this.mapId, breath: () => { this.power = 100; this.winded = false; },
       burst: (p, c, n, sp, size, g, life) => this.burst(p, c, n, sp, size, g, life),
       home: () => { const d = this.dog; d.x = BED.x; d.z = BED.z; d.y = standY(d.x, d.z, 2); d.v = 0; this.camYaw = this.vyaw = this.mdir = d.yaw; this.trail.length = 0; },
     });
@@ -421,11 +424,12 @@ export class Game {
   hasSave() { return this.mi > 0; }
   /** Map id as the leaderboard knows it (the middle of the save key). */
   get mapId() { return this.key.split('.')[1]; }
-  save() { record(this.mapId, Math.max(this.best, this.score)); reportScore(this.mapId, this.score, localStorage.getItem('doggy.ten') || 'Chó ẩn danh'); try { localStorage.setItem(this.key, JSON.stringify({ id: this.mid, did: [...this.did], score: this.score, best: Math.max(this.best, this.score), belly: this.belly, bladder: this.bladder, hp: Math.round(this.hp), ammo: this.ammo, n: this.n, marks: marks.map((m) => (m.mine ? 1 : 0)), pals: this.men.map((m) => (m.friend ? 1 : 0)) })); } catch { /* protected mode */ } }
+  save() { record(this.mapId, Math.max(this.best, this.score)); reportScore(this.mapId, this.score, localStorage.getItem('doggy.ten') || 'Chó ẩn danh'); try { localStorage.setItem(this.key, JSON.stringify({ id: this.mid, did: [...this.did], score: this.score, best: Math.max(this.best, this.score), belly: this.belly, bladder: this.bladder, hp: Math.round(this.hp), ammo: this.ammo, n: this.n, marks: marks.map((m) => (m.mine ? 1 : 0)), pals: this.men.map((m) => (m.friend ? 1 : 0)), sq: { d: [...this.sq.d], p: this.sq.p } })); } catch { /* protected mode */ } }
   protected load() {
     try { const s = JSON.parse(localStorage.getItem(this.key) ?? 'null'); if (!s) return; const old = ['an', 'nhay', 'dat', 'sua', 'liem', 'gio', 'min', 'duong', 'hen', 'tudo'], id = String(s.id ?? ['an', 'dat', 'sua', 'gio', 'min', 'duong', 'hen', 'tudo'][s.mi | 0]), at = this.missions.findIndex((m) => m.id === id);
       this.did = new Set<string>(s.did ?? (old.includes(id) ? old.slice(0, old.indexOf(id)) : this.missions.slice(0, Math.max(0, at)).map((m) => m.id))); // saves from phase 1 have no list: whoever finished it gets the new missions next
-      this.mi = at < 0 || id === 'tudo' || this.did.has(id) ? this.next() : at; this.score = s.score | 0; this.best = s.best | 0; this.belly = +s.belly || 30; this.bladder = +s.bladder || 40; this.hp = s.hp == null ? 100 : Math.max(10, Math.min(100, +s.hp || 100)); this.ammo = s.ammo | 0; Object.assign(this.n, s.n, { met: 0 }); (s.pals ?? []).forEach((v: number, i: number) => { if (this.men[i]) this.men[i].friend = !!v; }); (s.marks ?? []).forEach((v: number, i: number) => { if (marks[i]) marks[i].mine = !!v; }); } catch { /* damaged save: start fresh */ }
+      this.mi = at < 0 || id === 'tudo' || this.did.has(id) ? this.next() : at; this.score = s.score | 0; this.best = s.best | 0; this.belly = +s.belly || 30; this.bladder = +s.bladder || 40; this.hp = s.hp == null ? 100 : Math.max(10, Math.min(100, +s.hp || 100)); this.ammo = s.ammo | 0; Object.assign(this.n, s.n, { met: 0 }); (s.pals ?? []).forEach((v: number, i: number) => { if (this.men[i]) this.men[i].friend = !!v; }); this.sq.d = new Set<string>(s.sq?.d ?? []); this.sq.p = { ...(s.sq?.p ?? {}) }; const end = this.missions[this.missions.length - 2]?.id; if (end && this.did.has(end)) for (const e of this.storyQ) this.did.add(e.id); // whoever finished the story before the extra steps existed does not go back for them
+       (s.marks ?? []).forEach((v: number, i: number) => { if (marks[i]) marks[i].mine = !!v; }); } catch { /* damaged save: start fresh */ }
   }
   /** First mission not done yet; the last one (free play) never is. */
   protected next() { return this.missions.findIndex((m) => !this.did.has(m.id)); }
@@ -434,7 +438,7 @@ export class Game {
   summary(): [string, string][] { return [['Điểm', this.score.toLocaleString('vi-VN')], ['Danh hiệu', this.rank()], ['Đất đã chiếm', `${marks.filter((m) => m.mine).length}/${marks.length} chỗ`], ['Bạn thân', `${this.men.filter((m) => m.friend).length}/${this.men.length} người`], ['Trận thắng', `${this.n.win}`], ['Người trượt chân', `${this.n.slip}`], ['Xe phải né', `${this.n.dodge}`], ['Người giật mình', `${this.n.scare}`]]; }
 
   start() {
-    this.started = true; const m = this.enter();
+    this.started = true; this.buildSide(); const m = this.enter();
     this.camYaw = this.vyaw = this.mdir = this.dog.yaw; this.setView(this.fps);
     const own = this.dog.pos; this.dog.pos = () => { const d = this.dog; return this.fps && !this.over ? V(d.x + Math.sin(this.camYaw) * 2.6, d.y + 0.66, d.z + Math.cos(this.camYaw) * 2.6) : own(); }; // his own words float in front of his nose
     banner(m.title, this.mi ? 'Tiếp tục quậy' : this.hello);
@@ -477,7 +481,7 @@ export class Game {
     if (this.skyK < 1) { this.skyK = Math.min(1, this.skyK + dt / 2.5); this.paintSky(); }
     if (!this.started) { this.titleCam(dt); if (this.dressing) this.dressCam(); this.stepNpc(dt); this.syncAll(dt); return; }
     if (this.cut) { this.stepCut(dt); this.stepNpc(dt); this.syncAll(dt); this.clearPress(); return; }
-    if (!this.over) { this.catchers.pre(dt); this.stepDog(dt); } this.stepNpc(dt); if (!this.over) this.catchers.step(dt); this.stepJob(dt); this.syncAll(dt); this.stepCam(dt); this.stepHud(dt);
+    if (!this.over) { this.catchers.pre(dt); this.stepDog(dt); } this.stepNpc(dt); if (!this.over) this.catchers.step(dt); this.stepJob(dt); this.stepQuests(dt); this.syncAll(dt); this.stepCam(dt); this.stepHud(dt);
   }
   /** Another map's own minimap picture and place names. */
   mapArt(): MapArt | null { return null; }
@@ -572,7 +576,7 @@ export class Game {
     if (this.vy > 0 || d.y > g) return;
     d.y = g; this.air = false; d.pose.land = 0.13; sfx.land(Math.min(1, -this.vy / 8)); this.vy = 0; this.burst(V(d.x, g + 0.05, d.z), '#d9b98c', 6, 1.5, 0.08, 4);
     if (g < -0.1 && land.floor(d.x, d.z) < 0.1) { sfx.splash(); this.burst(V(d.x, 0, d.z), '#cfe8ee', 22, 3); this.add(10, 'Tõm!', d.pos()); }
-    if (this.overWall && !wallAt(d.x, d.z)) { this.n.hop++; this.add(30, 'Vượt tường!', d.pos()); this.overWall = false; }
+    if (this.overWall && !wallAt(d.x, d.z)) { this.n.hop++; this.event('hop', d.x, d.z); this.add(30, 'Vượt tường!', d.pos()); this.overWall = false; }
     if (g > 0.4 && g < 0.6 && dist(d, FEAST) < 2 && this.feastT <= 0) { this.feastT = 25; this.add(70, 'Nhảy lên mâm cỗ!', d.pos(), 'big'); this.anger(this.men[1], 'Xuống ngay! Cỗ của ông!'); }
   }
   protected hold(k: string) { this.carry = k; this.gioMesh.visible = k === 'gio'; this.boneMesh.visible = k === 'bone'; }
@@ -612,7 +616,7 @@ export class Game {
   protected bark() {
     const d = this.dog; if (this.act && !['sleep'].includes(this.act.type)) return; if (this.act) this.endAct();
     if (this.carry) { pop(this.carry === 'bone' ? 'Mồm đang ngậm xương!' : this.carry === 'gio' ? 'Mồm đang ngậm giò!' : 'Mồm đang ngậm đồ!', d.pos(), 'bad'); return; }
-    const gap = this.time - this.barkAt; if (gap < 0.2) return; this.chain = gap > 0.4 && gap < 0.86 ? Math.min(5, this.chain + 1) : 1; this.barkAt = this.time; this.n.bark++; if (this.catchers.scare(d)) this.n.shoo++;
+    const gap = this.time - this.barkAt; if (gap < 0.2) return; this.chain = gap > 0.4 && gap < 0.86 ? Math.min(5, this.chain + 1) : 1; this.barkAt = this.time; this.n.bark++; this.event('bark', d.x, d.z); if (this.catchers.scare(d)) this.n.shoo++;
     const c = this.chain, R = 3.5 + c * 2.3; d.pose.bark = 0.22; sfx.bark(1.05 - c * 0.05, 0.6 + c * 0.1); this.shake = 0.02 * c; pop(['Gâu!', 'Gâu gâu!', 'GÂU!', 'GÂU GÂU!', 'GẤUUU!'][c - 1], d.pos().add(this.fwd(0.4).sub(V(d.x, 0, d.z))), c > 2 ? 'big' : '');
     let hit = 0; for (const m of this.men) if (dist(m, d) < R && m.scare <= 0 && m.mode !== 'slip' && m.mode !== 'sit') { m.scare = 5; if (m.chase <= 0) { m.go('startle'); m.after = 0.9; say(m, pick(L.startle)); hit++; if (m.hold === 'tray') this.dropCakes(m); } }
     this.gang?.tell('bark', c); if (hit) { this.n.scare += hit; this.add(15 * hit, 'Giật mình!', d.pos().add(V(0, 0.5, 0))); }
@@ -657,7 +661,7 @@ export class Game {
     if (to instanceof Man && to.mode !== 'slip') { to.wait = Math.max(to.wait, 2.6); if (to.mode !== 'sit') { to.go('laugh'); to.after = 1.9; } }
   }
   protected licked(to: Man | Dog) {
-    const d = this.dog, low = this.fps ? d.pos().setY(0.2) : V(d.x, -0.75, d.z); this.n.lick++; const heart = (n: number) => { sfx.aww(); this.burst(to.pos().setY(to instanceof Man ? 1.4 : 0.9), '#ff6f91', n, 1.3, 0.075, -1.6, 1.1); };
+    const d = this.dog, low = this.fps ? d.pos().setY(0.2) : V(d.x, -0.75, d.z); this.n.lick++; this.event('lick', to.x, to.z, to instanceof Man ? to.d.name : to.name); const heart = (n: number) => { sfx.aww(); this.burst(to.pos().setY(to instanceof Man ? 1.4 : 0.9), '#ff6f91', n, 1.3, 0.075, -1.6, 1.1); };
     if (to instanceof Dog) {
       if (to.id) this.gang?.tell('lick', to.id);
       if (to === this.vang) { this.vangPal = 60; this.vangTo = null; say(to, 'Ơ... thế hoà nhé?'); this.add(50, `Làm hoà với ${to.name}!`, low); } else say(to, this.thanks(to));
@@ -684,7 +688,7 @@ export class Game {
       if (at(a.dur * 0.6)) {
         if (f.kind === 'gio') { this.hold('gio'); f.back = 25; this.power = Math.max(this.power, 85); this.winded = false; // adrenaline
           this.add(80, 'Trộm được giò!', d.pos(), 'big'); this.anger(this.men[1], 'Bớ người ta, chó tha giò!'); }
-        else { this.n.eat++; this.belly = Math.min(100, this.belly + f.val); if (this.hp > 0) this.hp = Math.min(100, this.hp + f.val * 0.2); this.bladder = Math.min(100, this.bladder + 14); this.ammo = Math.min(3, this.ammo + 1); this.power = Math.min(100, this.power + 15); f.back = f.drop ? 1e9 : f.kind === 'bowl' ? 40 : 35; sfx.munch(); this.burst(V(f.x, f.y + 0.2, f.z), '#ffe9b8', 7, 1.2, 0.04); this.add(f.steal ? 45 : 10, f.steal ? 'Ăn vụng!' : 'Ngon!', d.pos()); if (f.steal) this.anger(this.men[f.by ?? 1]); }
+        else { this.n.eat++; this.event('eat', d.x, d.z); this.belly = Math.min(100, this.belly + f.val); if (this.hp > 0) this.hp = Math.min(100, this.hp + f.val * 0.2); this.bladder = Math.min(100, this.bladder + 14); this.ammo = Math.min(3, this.ammo + 1); this.power = Math.min(100, this.power + 15); f.back = f.drop ? 1e9 : f.kind === 'bowl' ? 40 : 35; sfx.munch(); this.burst(V(f.x, f.y + 0.2, f.z), '#ffe9b8', 7, 1.2, 0.04); this.add(f.steal ? 45 : 10, f.steal ? 'Ăn vụng!' : 'Ngon!', d.pos()); if (f.steal) this.anger(this.men[f.by ?? 1]); }
       } else if (Math.random() < dt * 6) sfx.munch();
     }
     if (a.type === 'lick' || a.type === 'nuzzle' || a.type === 'groom') {
@@ -695,15 +699,15 @@ export class Game {
     if (a.type === 'drink') { if (Math.floor(a.t / 0.4) !== Math.floor((a.t - dt) / 0.4)) sfx.plop(); this.bladder = Math.min(100, this.bladder + dt * 36); }
     if (a.type === 'beg') {
       const m = a.to as Man; m.yaw += wrap(Math.atan2(d.x - m.x, d.z - m.z) - m.yaw) * ease(8, dt);
-      if (a.mood) { if (at(0.9)) { m.greeted = this.time; m.go('laugh'); m.after = 1.8; say(m, pick(a.mood === 'play' ? L.play : m.d.lines && Math.random() < 0.5 ? m.d.lines : L.greet), 2.4); this.add(20, a.mood === 'play' ? 'Chơi với bé' : 'Chào hỏi', d.pos()); this.burst(d.pos(), '#ff8fa3', 8, 1.2, 0.07, -1.5, 1); sfx.coin(3); this.onGreet(m); } } else if (at(1.2)) {
-      if (m.gives > 0) { m.gives--; say(m, pick(L.beg)); this.belly = Math.min(100, this.belly + 18); this.bladder = Math.min(100, this.bladder + 12); this.ammo = Math.min(3, this.ammo + 1); this.n.eat++; this.add(30, 'Mắt long lanh!', d.pos()); sfx.munch(); this.burst(d.pos(), '#ff8fa3', 8, 1.2, 0.07, -1.5, 1); } else { say(m, pick(L.begNo)); sfx.whine(); } }
+      if (a.mood) { if (at(0.9)) { m.greeted = this.time; this.event(a.mood === 'play' ? 'play' : 'greet', m.x, m.z, m.d.name); m.go('laugh'); m.after = 1.8; say(m, pick(a.mood === 'play' ? L.play : m.d.lines && Math.random() < 0.5 ? m.d.lines : L.greet), 2.4); this.add(20, a.mood === 'play' ? 'Chơi với bé' : 'Chào hỏi', d.pos()); this.burst(d.pos(), '#ff8fa3', 8, 1.2, 0.07, -1.5, 1); sfx.coin(3); this.onGreet(m); } } else if (at(1.2)) {
+      if (m.gives > 0) { m.gives--; say(m, pick(L.beg)); this.belly = Math.min(100, this.belly + 18); this.bladder = Math.min(100, this.bladder + 12); this.ammo = Math.min(3, this.ammo + 1); this.n.eat++; this.event('eat', d.x, d.z); this.event('beg', m.x, m.z, m.d.name); this.add(30, 'Mắt long lanh!', d.pos()); sfx.munch(); this.burst(d.pos(), '#ff8fa3', 8, 1.2, 0.07, -1.5, 1); } else { say(m, pick(L.begNo)); sfx.whine(); } }
     }
     if (a.type === 'pee') {
       if (a.t > 0.22 && a.t < 0.95) { this.bladder = Math.max(0, this.bladder - dt * 19); const s = V(d.x + Math.cos(d.yaw) * 0.16, 0.34, d.z - Math.sin(d.yaw) * 0.16); for (let i = 0; i < 2; i++) { const b = this.bits[this.bitI++ % this.bits.length]; b.p.copy(s); b.v.set(Math.cos(d.yaw) * rand(1.7, 2.3), rand(0.7, 1.1), -Math.sin(d.yaw) * rand(1.7, 2.3)); b.t = 0; b.life = 0.42; b.s = 0.035; b.g = 9; b.c.set('#ffe23d'); } if (Math.floor(a.t / 0.13) !== Math.floor((a.t - dt) / 0.13)) sfx.pee(); }
       if (at(0.95)) {
         this.rude(); if (this.catchers.spoil(d.x, d.z)) this.n.spoil++; const m = a.to as Man | undefined, k = a.mark;
         if (m) { this.n.leg++; this.add(100, `Trúng chân\n${m.d.name}!`, d.pos(), 'big'); say(m, pick(L.leg)); if (m.mode !== 'sit') this.anger(m); }
-        else if (k && !k.mine) { k.mine = true; this.gang?.tell('mark', marks.indexOf(k)); this.n.mark++; this.add(k.pts, `Chiếm ${k.name}!`, d.pos(), 'mark'); if (k.say) say(d, k.say, 2.4); this.burst(V(k.x, 1, k.z), '#ffc72e', 12, 2.2, 0.07, 5, 0.9); if (k.name.includes('bà Lụa')) this.anger(this.men[2], 'Vại cà của tôi!'); if (k.name.includes('SH')) this.anger(this.men[1], 'Xe con rể tôi!'); }
+        else if (k && !k.mine) { k.mine = true; this.gang?.tell('mark', marks.indexOf(k)); this.n.mark++; this.event('mark', k.x, k.z, k.name); this.add(k.pts, `Chiếm ${k.name}!`, d.pos(), 'mark'); if (k.say) say(d, k.say, 2.4); this.burst(V(k.x, 1, k.z), '#ffc72e', 12, 2.2, 0.07, 5, 0.9); if (k.name.includes('bà Lụa')) this.anger(this.men[2], 'Vại cà của tôi!'); if (k.name.includes('SH')) this.anger(this.men[1], 'Xe con rể tôi!'); }
         else if (k) pop('Chỗ này của mình rồi', d.pos()); else this.add(3, 'Tưới cây', d.pos());
       }
     }
@@ -712,7 +716,7 @@ export class Game {
       if (a.t > 0.3 && a.t - dt <= 0.3) sfx.poop();
       if (at(1.05)) { this.rude(); const q = this.fwd(-0.42); this.poops.push({ x: q.x, z: q.z, y: standY(q.x, q.z, d.y), t: 0 }); if (this.poops.length > 24) this.poops.shift(); this.ammo--; sfx.plop(); const D = this.gate, gate = dist(q, D) < 2.6; this.add(gate ? 90 : 20, gate ? D.label : 'Đặt mìn!', d.pos()); if (gate) this.anger(this.men[D.who], D.cry); }
     }
-    if (a.type === 'sleep') { this.snore -= dt; if (this.snore < 0) { this.snore = 1.9; sfx.snore(); pop('Z', d.pos().add(V(rand(-0.2, 0.3), -0.3, 0))); } if (a.t > 2.2 && a.t - dt <= 2.2) { this.n.sleep++; this.save(); if (dist(d, BED) < 1.4) this.add(10, 'Ổ rơm êm quá', d.pos()); } }
+    if (a.type === 'sleep') { this.snore -= dt; if (this.snore < 0) { this.snore = 1.9; sfx.snore(); pop('Z', d.pos().add(V(rand(-0.2, 0.3), -0.3, 0))); } if (a.t > 2.2 && a.t - dt <= 2.2) { this.n.sleep++; this.event('sleep', d.x, d.z); this.save(); if (dist(d, BED) < 1.4) this.add(10, 'Ổ rơm êm quá', d.pos()); } }
     if (a.t >= a.dur) { this.endAct(); a.then?.(); }
   }
 
@@ -748,7 +752,7 @@ export class Game {
     if (m.mode === 'slip') { if (m.t > 2.5) { m.go('idle'); m.wait = 1.4; say(m, pick(L.giveUp)); m.back = true; m.path = []; } return; }
     if (m.mode === 'walk' || m.mode === 'chase') {
       const i = this.poops.findIndex((q) => q.t > 0.8 && this.low(q) && dist(q, m) < 0.46);
-      if (i >= 0) { const q = this.poops.splice(i, 1)[0]; const was = m.chase > 0; m.chase = 0; m.go('slip'); sfx.slip(); say(m, pick(L.slip), 2.2); this.burst(V(q.x, 0.15, q.z), '#7a4a26', 14, 2.4, 0.06); this.n.slip++; this.shake = 0.12; this.add(was ? 100 : 60, was ? 'Hạ gục truy binh!' : 'Vồ ếch!', m.pos(), 'big'); if (m.hold === 'tray') this.dropCakes(m); return; }
+      if (i >= 0) { const q = this.poops.splice(i, 1)[0]; const was = m.chase > 0; m.chase = 0; m.go('slip'); sfx.slip(); say(m, pick(L.slip), 2.2); this.burst(V(q.x, 0.15, q.z), '#7a4a26', 14, 2.4, 0.06); this.n.slip++; this.event('slip', this.dog.x, this.dog.z); this.shake = 0.12; this.add(was ? 100 : 60, was ? 'Hạ gục truy binh!' : 'Vồ ếch!', m.pos(), 'big'); if (m.hold === 'tray') this.dropCakes(m); return; }
     }
     if (m.chase > 0) {
       m.chase -= dt; m.toss -= dt; const clear = this.see(m, d);
@@ -880,7 +884,7 @@ export class Game {
     if (f.hp <= 0) return this.wonFoe(); if (reel) { if (f.st === 'daze') f.daze = Math.max(0, f.t - 0.3); f.st = 'reel'; f.t = 0.3; }
   }
   protected wonFoe() {
-    const q = this.foe!.q, d = this.dog, house = this.hdogs.some((h) => h.dog === q); this.endFoe(); this.soft = 0; this.foeCd = 6; if (house) this.n.house++; else this.n.win++; this.add(house ? 150 : 300, house ? `Thắng ${q.name}!` : 'Thắng rồi!', d.pos(), 'big'); sfx.win(); this.beaten(q);
+    const q = this.foe!.q, d = this.dog, house = this.hdogs.some((h) => h.dog === q); this.endFoe(); this.soft = 0; this.foeCd = 6; if (house) this.n.house++; else this.n.win++; this.event('win', d.x, d.z); this.add(house ? 150 : 300, house ? `Thắng ${q.name}!` : 'Thắng rồi!', d.pos(), 'big'); sfx.win(); this.beaten(q);
   }
   protected beaten(q: Dog) {
     const d = this.dog; if (this.hdogs.some((h) => h.dog === q)) { say(q, pick(L.houseLost), 3); return; }
@@ -900,7 +904,7 @@ export class Game {
     } else if (f.st === 'wind') { p.mode = 'growl'; if (f.t > 0.2) q.turn(to, dt, 10); if (f.t < 0) { f.st = 'rush'; f.t = g ? 0.75 : 0.4; f.hit = false; cry(q, 'rush'); } }
     else if (f.st === 'rush') {
       p.mode = 'lunge'; const wall = go(q.yaw, (g ? 8.6 : 8) * mad), i = this.poops.findIndex((k) => this.low(k) && k.t > 0.5 && dist(k, q) < 0.7);
-      if (i >= 0) { const k = this.poops.splice(i, 1)[0]; sfx.slip(); this.burst(V(k.x, 0.15, k.z), '#7a4a26', 14, 2.4, 0.06); this.n.slip++; f.st = 'daze'; f.t = 2.8; this.maul(3, 'Giẫm mìn!'); return; }
+      if (i >= 0) { const k = this.poops.splice(i, 1)[0]; sfx.slip(); this.burst(V(k.x, 0.15, k.z), '#7a4a26', 14, 2.4, 0.06); this.n.slip++; this.event('slip', this.dog.x, this.dog.z); f.st = 'daze'; f.t = 2.8; this.maul(3, 'Giẫm mìn!'); return; }
       if (dist(q, d) < (g ? 1.65 : 1.45) && this.lift < 0.5 && !this.safe()) { // got him
         f.st = 'eye'; f.t = 1.5; f.gan--; this.hurt(undefined, Math.max(3, 4.5 - this.soft * 0.5)); // the bar under Mực is his health (Khỏe): the fight is lost when it is empty, he faints this.mdir = q.yaw; d.v = 5; say(q, pick(L.foeHit), 1.4);
         return;
@@ -1002,12 +1006,75 @@ export class Game {
     let want = 6.2; const block = ahead > -0.4 && ahead < 5.2 && Math.abs(side) < 1.0 && b.offT === 0 && d.y < 1;
     if (block && !this.cut) {
       want = ahead < 3 ? 0 : 2.5; if (b.v < 0.8) { b.wait += dt; b.asleep ||= this.act?.type === 'sleep'; if (this.time - b.honked > 1.4) { b.honked = this.time; sfx.honk(); say({ pos: () => V(b.x, 2.25, b.z) }, pick(L.driver), 1.6); } if (b.wait > 2.4) { const lat = -(d.x - p.x) * fz + (d.z - p.z) * fx; b.offT = lat > -0.55 ? lat - 1.45 : lat + 1.45; b.offT = Math.max(-2.7, Math.min(0.75, b.offT)); say({ pos: () => V(b.x, 2.25, b.z) }, pick(L.driverPass), 2); } }
-    } else if (b.offT !== 0) { want = 2.6; if (ahead < -1.6) { b.offT = 0; b.wait = 0; if (b.asleep) { this.n.dodge++; this.add(100, 'Xe phải né!', d.pos(), 'big'); } else this.add(30, 'Chặn xe!', d.pos()); b.asleep = false; } }
+    } else if (b.offT !== 0) { want = 2.6; if (ahead < -1.6) { b.offT = 0; b.wait = 0; if (b.asleep) { this.n.dodge++; this.event('dodge', d.x, d.z); this.add(100, 'Xe phải né!', d.pos(), 'big'); } else this.add(30, 'Chặn xe!', d.pos()); b.asleep = false; } }
     for (const o of this.bikes) { if (o === b || !o.mesh.visible) continue; const rx2 = o.x - b.x, rz2 = o.z - b.z, ah = rx2 * Math.sin(b.yaw) + rz2 * Math.cos(b.yaw), sd = -rx2 * Math.cos(b.yaw) + rz2 * Math.sin(b.yaw); if (ah > 0.2 && ah < 3.6 && Math.abs(sd) < 0.9) want = Math.min(want, ah < 1.8 ? 0 : o.v); } // nobody rides through the bike in front
     b.v += (want - b.v) * ease(want < b.v ? 6 : 1.8, dt); b.s += b.v * dt; b.off += (b.offT - b.off) * ease(3, dt);
     if (b.s > b.tr!.len) b.s -= b.tr!.len;
     const q = at(b.s); b.x = q.x - Math.cos(q.y) * b.off; b.z = q.z + Math.sin(q.y) * b.off; b.yaw = q.y; b.mesh.visible = true; b.mesh.position.set(b.x, Math.abs(Math.sin(this.time * 17)) * 0.012 * b.v * 0.3, b.z); b.mesh.rotation.set(0, q.y - (b.offT - b.off) * 0.22, 0);
     this.rideHitT -= dt / this.bikes.length; if (this.rideHitT <= 0 && b.v > 2 && dist(b, d) < 1.05 && d.y < 0.5 && !this.safe() && !this.cut && this.started) { this.rideHitT = 2; b.v = 1; sfx.slap(); sfx.yelp(); sfx.honk(); this.hurt(undefined, 4); d.v = -5; say({ pos: () => V(b.x, 2.25, b.z) }, pick(['Chạy gì như bay vậy?!', 'Hú hồn! Có sao hông cưng?']), 2.2); } // a bike that runs into the dog bumps him
+  }
+
+  // ------------------------------------------------------------------ quests: the extra story steps and the side quests
+  /** Slips the extra story steps in after the scripted mission they follow. */
+  private injectStory() {
+    for (const e of STORY[this.mapId as MapId] ?? []) {
+      let i = this.missions.findIndex((m) => m.id === e.after); if (i < 0) continue; const sky = this.missions[i].sky; i++;
+      while (i < this.missions.length && this.storyQ.some((x) => x.id === this.missions[i].id)) i++; // after the steps already put there
+      this.storyQ.push({ ...e, story: true });
+      this.missions.splice(i, 0, { id: e.id, sky, title: e.title, text: () => e.text, prog: () => (e.n > 1 ? `${Math.min(e.n, this.sq.p[e.id] ?? 0)}/${e.n}` : ''), done: () => (this.sq.p[e.id] ?? 0) >= e.n, at: () => this.qAt(e) });
+    }
+  }
+  private qAt(e: Quest): P2 | null {
+    if (e.who) { const m = this.men.find((q) => q.d.name === e.who) ?? this.dogs.find((q) => q.name === e.who); return m && m.x < 400 ? { x: m.x, z: m.z } : null; }
+    return e.at ? { x: e.at[0], z: e.at[1] } : null;
+  }
+  /** Lists what the map offers and builds its side quests. */
+  protected buildSide() {
+    const seen = new Set<string>(), dogs: string[] = [];
+    for (const d of this.dogs) if (!d.id && d.x < 400 && friendlyDog(d.name) && !this.hdogs.some((h) => h.dog === d) && !seen.has(d.name)) { seen.add(d.name); dogs.push(d.name); }
+    const men = this.men.filter((m) => m.x < 400 && m.z > -300 && friendlyMan(m.d.name) && !m.d.angry).map((m) => ({ name: m.d.name, gives: m.gives })).filter((m, i, a) => a.findIndex((o) => o.name === m.name) === i);
+    const places = (this.mapArt()?.places ?? XOMQUE_PLACES).map(([n, x, z]) => [n, x, z] as [string, number, number]);
+    this.quests = sideQuests(this.mapId as MapId, { men, dogs, places, marks: marks.length });
+  }
+  /** Something happened that a quest may be waiting for. */
+  event(type: string, x: number, z: number, who?: string) {
+    const cur = this.missions[this.mi]?.id;
+    for (const e of this.storyQ) if (e.type === type && cur === e.id && (!e.who || e.who === who) && (!e.at || Math.hypot(x - e.at[0], z - e.at[1]) <= e.at[2])) this.sq.p[e.id] = (this.sq.p[e.id] ?? 0) + 1;
+    for (const e of this.quests) if (e.type === type && !this.sq.d.has(e.id) && (!e.who || e.who === who) && (!e.at || Math.hypot(x - e.at[0], z - e.at[1]) <= e.at[2])) this.bump(e, 1);
+  }
+  private bump(e: Quest, by: number) {
+    const v = (this.sq.p[e.id] = (this.sq.p[e.id] ?? 0) + by);
+    if (!e.story && v >= e.n && !this.sq.d.has(e.id)) { this.sq.d.add(e.id); this.qq.push(e); this.gain(e.pts); this.save(); }
+  }
+  private stepQuests(dt: number) {
+    const a = this.act; if (a !== this.seenAct) { this.seenAct = a; if (a && (a.type === 'sniff' || a.type === 'dig' || a.type === 'howl')) this.event(a.type, this.dog.x, this.dog.z); }
+    if (this.qq.length && (this.qqT -= dt) < 0) { const e = this.qq.shift()!; this.qqT = 2.8; sfx.win(); banner('Xong việc vặt!', `${e.title}  +${e.pts}`, 2400); }
+    if ((this.qT -= dt) > 0 || this.over || this.cut) return; this.qT = 0.4; const d = this.dog, cur = this.missions[this.mi]?.id;
+    for (const e of this.storyQ) if (e.type === 'visit' && e.id === cur && e.at && Math.hypot(d.x - e.at[0], d.z - e.at[1]) <= e.at[2]) this.sq.p[e.id] = e.n;
+    for (const e of this.quests) if (e.type === 'visit' && !this.sq.d.has(e.id) && e.at && Math.hypot(d.x - e.at[0], d.z - e.at[1]) <= e.at[2]) this.bump(e, e.n);
+  }
+  /** A run of steps (eat 5, 15, 30...) shows only its first step that is not done yet. */
+  private shown(): Quest[] { const first = new Set<string>(); return this.quests.filter((e) => { if (this.sq.d.has(e.id)) return false; if (!e.group) return true; if (first.has(e.group)) return false; first.add(e.group); return true; }); }
+  /** Rows for the quest screens: the story line, the side quests still open, and the ones done. */
+  questRows(view: 'story' | 'open' | 'done'): [string, string, string?][] {
+    const cur = this.mi;
+    if (view === 'story') return this.missions.map((m, i): [string, string, string?] => [m.title, this.did.has(m.id) ? '✓' : i === cur ? 'Đang làm' : '—', i === cur ? m.text() : undefined]);
+    const prog = (e: Quest) => `${Math.min(e.n, this.sq.p[e.id] ?? 0)}/${e.n}`;
+    if (view === 'done') return this.quests.filter((e) => this.sq.d.has(e.id)).map((e) => [e.title, `✓ +${e.pts}`]);
+    return this.shown().sort((a, b) => (this.sq.p[b.id] ?? 0) / b.n - (this.sq.p[a.id] ?? 0) / a.n).map((e): [string, string, string?] => [e.title, prog(e), e.text]);
+  }
+  private deskQ = typeof matchMedia !== 'undefined' && matchMedia('(hover: hover) and (pointer: fine) and (min-width: 900px)').matches; private qKey = '';
+  /** Big screens: the side quests in a panel under the job card. Phones see them in the pause screen instead. */
+  private paintQuests() {
+    if (!this.deskQ || !this.quests.length) return; const p = this.questPanel(), key = p.head + p.rows.join('|'); if (key === this.qKey) return; this.qKey = key;
+    const box = el.quests, ul = box.querySelector('ul')!; box.querySelector('b')!.textContent = p.head;
+    ul.replaceChildren(...p.rows.map(([a, b]) => { const l = document.createElement('li'), s = document.createElement('span'), i = document.createElement('i'); s.textContent = a; i.textContent = b; l.append(s, i); return l; }));
+  }
+  /** The few side quests worth showing in the panel on a big screen: the ones already begun, then the next in the list. */
+  questPanel(n = 5): { head: string; rows: [string, string][] } {
+    const open = this.shown(), begun = open.filter((e) => (this.sq.p[e.id] ?? 0) > 0).sort((a, b) => (this.sq.p[b.id] ?? 0) / b.n - (this.sq.p[a.id] ?? 0) / a.n);
+    const list = [...begun, ...open.filter((e) => !begun.includes(e) && e.type !== 'visit').slice(0, n), ...open.filter((e) => e.type === 'visit').slice(0, 1)].slice(0, n);
+    return { head: `Việc vặt ${this.sq.d.size}/${this.quests.length}`, rows: list.map((e): [string, string] => [e.title, `${Math.min(e.n, this.sq.p[e.id] ?? 0)}/${e.n}`]) };
   }
 
   // ------------------------------------------------------------------ missions and story
@@ -1103,7 +1170,7 @@ export class Game {
     if ((this.hintT -= dt) < 0) {
       this.hintT = 0.12; bar('belly', this.belly, this.belly < 12); bar('bladder', this.bladder, this.bladder < 9); bar('power', this.power, this.winded); bar('hp', this.hp, this.hp < 25); if (el.rank.textContent !== this.rank()) el.rank.textContent = this.rank();
       const s = this.score.toLocaleString('vi-VN'); if (el.pts.textContent !== s) el.pts.textContent = s; el.combo.textContent = this.comboT > 0 && this.combo > 1 ? `Quậy x${this.combo}` : ''; el.pee.classList.toggle('dim', this.bladder < 9); el.poop.classList.toggle('dim', this.ammo < 1); el.poop.querySelector('q')!.textContent = String(this.ammo);
-      const m = this.missions[this.mi]; if (this.jobDone <= 0) job(m.title, m.text(), m.prog(), !!this.foe || (!!this.guard.m && dist(this.guard.m, this.dog) < 7));
+      const m = this.missions[this.mi]; if (this.jobDone <= 0) job(m.title, m.text(), m.prog(), !!this.foe || (!!this.guard.m && dist(this.guard.m, this.dog) < 7)); this.paintQuests();
     }
     // Beat ring: white shrinks onto gold
     const g = this.time - this.barkAt; el.beat.style.opacity = g < 0.95 ? '1' : '0'; if (g < 0.95) el.beatNow.style.setProperty('r', `${Math.max(20, 60 - (g / 0.62) * 22)}px`); if (g > 1.1) this.chain = 0;
