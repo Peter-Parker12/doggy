@@ -13,9 +13,10 @@ import { makeDog, makeGoose, makeMan, type DogLook, type ManLook, type Rig } fro
 import { reportScore } from './account';
 import { record } from './scores';
 import { furthestOpen, isOpen } from './story';
+import { TEMPER_NAME, hostility, scaredFor, temper } from './housedogs';
 import { STORY, XOMQUE_PLACES, friendlyDog, friendlyMan, sideQuests, type Quest } from './quests';
 import { banner, bar, clearFloats, el, job, pop, say, setAct, setBite, sheet, talk } from './ui';
-import { BED, BOWL, CIRCUITS, FEAST, HAY, LIMIT, NEST, RICE, SHADOW, STALLS, WATER, blocked, buildWorld, cutaway, collide, groundY, standY, wallAt, land, marks, motorbike, onLane, pond, type Mark } from './world';
+import { BED, BOWL, CIRCUITS, FEAST, HAY, LIMIT, NEST, RICE, SHADOW, STALLS, WATER, blocked, buildWorld, cutaway, collide, groundY, standY, wallAt, land, marks, motorbike, onLane, pond, type Mark, boxes } from './world';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -28,7 +29,12 @@ const EAST_MARKS = ['cây đa đầu làng', 'giếng đầu làng', 'bờ sông
 /** House dogs: yard, gate side, gate position. Each yard gets one to three dogs of at most two breeds. */
 const HOUSES: [number, number, number, number, 'N' | 'S' | 'E' | 'W', number][] = [[-48, 9, -26.5, 32, 'N', -37], [25.5, 9, 48, 32, 'N', 37], [-48, -25, -26.5, -1, 'S', -37], [52, 9, 66, 28, 'N', 59], [52, -24, 66, -1, 'S', 59], [52, -48, 66, -27, 'W', -37], [85.3, -22, 93.6, -6, 'S', 89.5], [85.3, 10, 93.6, 30, 'N', 89.5], [-72, 9, -52, 32, 'N', -62], [-72, -24, -52, -1, 'S', -62], [-96, 9, -76, 32, 'N', -86], [-96, -24, -76, -1, 'S', -86], [97, -26, 113, -1, 'S', 105], [117, -26, 133, -1, 'S', 125], [97, 9, 113, 30, 'N', 105], [117, 9, 133, 30, 'N', 125], [137, -14, 151, 22, 'W', 4]];
 const DOG_NAMES = ['Khoai', 'Bắp', 'Mít', 'Sóc', 'Tô Mì', 'Nâu', 'Lu Bu', 'Đốm', 'Bin', 'Xoài', 'Nhím', 'Mướp', 'Gấu', 'Bo', 'Sữa', 'Cà Phê', 'Ú', 'Tèo', 'Mốc', 'Vằn', 'Hổ', 'Bột', 'Cốm', 'Na', 'Sen', 'Tấm', 'Cám', 'Đậu', 'Mận', 'Ổi', 'Chuối', 'Sầu Riêng', 'Bánh Bao', 'Xíu Mại', 'Gừng', 'Tiêu'];
-export interface HDog { dog: Dog; house: number; home: P2; rect: { x0: number; z0: number; x1: number; z1: number }; /** Seconds until it may be fought again. */ cd: number; st: 'yard' | 'charge' | 'fight' | 'home' | 'rest'; to: P2 | null; t: number; bark: number }
+export interface HDog { dog: Dog; house: number; home: P2; rect: { x0: number; z0: number; x1: number; z1: number }; /** Seconds until it may be fought again. */ cd: number; st: 'yard' | 'roam' | 'charge' | 'fight' | 'home' | 'rest'; to: P2 | null; t: number; bark: number;
+  /** Stable id for saving, and where this yard's gate lets out. */
+  key: string; out: P2;
+  /** 0 friendly .. 99 fierce (see housedogs.ts). */
+  hostile: number; /** Seconds of play it stays afraid of you after losing. */ scared: number;
+  /** Where to wander next, the way back home, seconds stuck, and whether its temper has been shown. */ legs: P2[]; trail: P2[]; stuck: number; met: boolean }
 /** Which map the page opens with. Changing it reloads the page: only one map is ever built. */
 /** `?map=<id>` (from the map picker on the main page) wins over the saved choice. */
 export const savedMap = (): MapId => { try { const m = new URLSearchParams(location.search).get('map') ?? localStorage.getItem('doggy.map'); const id = MAPS.find((q) => q.id === m)?.id ?? 'xomque'; return isOpen(id) ? id : furthestOpen(); } catch { return 'xomque'; } };
@@ -243,8 +249,9 @@ export class Game {
       const home = side === 'N' ? { x: g, z: z0 + 4 } : side === 'S' ? { x: g, z: z1 - 4 } : side === 'W' ? { x: x0 + 4, z: g } : { x: x1 - 4, z: g }, n = 1 + Math.floor(Math.random() * 3), A = Math.floor(Math.random() * BREEDS.length), B = Math.random() < 0.5 ? A : Math.floor(Math.random() * BREEDS.length);
       for (let i = 0; i < n; i++) {
         const ix = (o: number) => Math.floor(Math.random() * o), dress: Dress = { breed: i % 2 ? B : A, fur: ix(COATS.length), fur2: ix(COATS.length), pattern: ix(PATTERNS.length), collar: ix(COLLARS.length), extra: ix(3) };
+        const out = side === 'N' ? { x: g, z: z0 - 2.5 } : side === 'S' ? { x: g, z: z1 + 2.5 } : side === 'W' ? { x: x0 - 2.5, z: g } : { x: x1 + 2.5, z: g };
         const o = (i - (n - 1) / 2) * 1.3, dog = new Dog(DOG_NAMES[(h * 3 + i) % DOG_NAMES.length], lookOf(dress), mat, home.x + (side === 'N' || side === 'S' ? o : 0), home.z + (side === 'E' || side === 'W' ? o : 0), Math.random() * 6);
-        this.dogs.push(dog); this.scene.add(dog.rig.group); this.hdogs.push({ dog, house: h, home, rect: { x0, z0, x1, z1 }, cd: 0, st: 'yard', to: null, t: Math.random() * 4, bark: 2 + Math.random() * 4 });
+        this.dogs.push(dog); this.scene.add(dog.rig.group); this.hdogs.push({ dog, house: h, home, rect: { x0, z0, x1, z1 }, cd: 0, st: 'yard', to: null, t: Math.random() * 4, bark: 2 + Math.random() * 4, key: `${h}:${i}`, out, hostile: hostility(h, i), scared: 0, legs: [], trail: [], stuck: 0, met: false });
       }
     });
 
@@ -425,11 +432,12 @@ export class Game {
   hasSave() { return this.mi > 0; }
   /** Map id as the leaderboard knows it (the middle of the save key). */
   get mapId() { return this.key.split('.')[1]; }
-  save() { record(this.mapId, Math.max(this.best, this.score)); reportScore(this.mapId, this.score, localStorage.getItem('doggy.ten') || 'Chó ẩn danh'); try { localStorage.setItem(this.key, JSON.stringify({ id: this.mid, did: [...this.did], score: this.score, best: Math.max(this.best, this.score), belly: this.belly, bladder: this.bladder, hp: Math.round(this.hp), ammo: this.ammo, n: this.n, marks: marks.map((m) => (m.mine ? 1 : 0)), pals: this.men.map((m) => (m.friend ? 1 : 0)), sq: { d: [...this.sq.d], p: this.sq.p, k: [...this.sq.k] } })); } catch { /* protected mode */ } }
+  save() { record(this.mapId, Math.max(this.best, this.score)); reportScore(this.mapId, this.score, localStorage.getItem('doggy.ten') || 'Chó ẩn danh'); try { localStorage.setItem(this.key, JSON.stringify({ id: this.mid, did: [...this.did], score: this.score, best: Math.max(this.best, this.score), belly: this.belly, bladder: this.bladder, hp: Math.round(this.hp), ammo: this.ammo, n: this.n, marks: marks.map((m) => (m.mine ? 1 : 0)), pals: this.men.map((m) => (m.friend ? 1 : 0)), sq: { d: [...this.sq.d], p: this.sq.p, k: [...this.sq.k] }, fear: Object.fromEntries(this.hdogs.filter((h) => h.scared > 0).map((h) => [h.key, Math.round(h.scared)])) })); } catch { /* protected mode */ } }
   protected load() {
     try { const s = JSON.parse(localStorage.getItem(this.key) ?? 'null'); if (!s) return; const old = ['an', 'nhay', 'dat', 'sua', 'liem', 'gio', 'min', 'duong', 'hen', 'tudo'], id = String(s.id ?? ['an', 'dat', 'sua', 'gio', 'min', 'duong', 'hen', 'tudo'][s.mi | 0]), at = this.missions.findIndex((m) => m.id === id);
       this.did = new Set<string>(s.did ?? (old.includes(id) ? old.slice(0, old.indexOf(id)) : this.missions.slice(0, Math.max(0, at)).map((m) => m.id))); // saves from phase 1 have no list: whoever finished it gets the new missions next
       this.mi = at < 0 || id === 'tudo' || this.did.has(id) ? this.next() : at; this.score = s.score | 0; this.best = s.best | 0; this.belly = +s.belly || 30; this.bladder = +s.bladder || 40; this.hp = s.hp == null ? 100 : Math.max(10, Math.min(100, +s.hp || 100)); this.ammo = s.ammo | 0; Object.assign(this.n, s.n, { met: 0 }); (s.pals ?? []).forEach((v: number, i: number) => { if (this.men[i]) this.men[i].friend = !!v; }); this.sq.d = new Set<string>(s.sq?.d ?? []); this.sq.p = { ...(s.sq?.p ?? {}) }; this.sq.k = new Set<string>(s.sq?.k ?? []); const end = this.missions[this.missions.length - 2]?.id; if (end && this.did.has(end)) for (const e of this.storyQ) this.did.add(e.id); // whoever finished the story before the extra steps existed does not go back for them
+       for (const h of this.hdogs) h.scared = +s.fear?.[h.key] || 0;
        (s.marks ?? []).forEach((v: number, i: number) => { if (marks[i]) marks[i].mine = !!v; }); } catch { /* damaged save: start fresh */ }
   }
   /** First mission not done yet; the last one (free play) never is. */
@@ -601,7 +609,7 @@ export class Game {
     }
     if (this.mid === 'tan' && this.love.step === 4 && this.carry === 'bone' && dist(d, this.bong) < 2.4) return { label: 'Tặng', icon: 'heart', hot: true, run: () => this.gift() };
     const w = [this.vang, this.goose].find((q) => dist(q, d) < 2.2 && this.foeCd <= 0 && (q === this.vang ? this.vangPal <= 0 && this.vangRun <= 0 : this.mid === 'tudo')); if (w && !this.carry && !this.noBite) return { label: 'Cắn', icon: 'bite', hot: this.mid === 'can' || this.mid === 'tan', run: () => this.bite(w) };
-    const hdg = this.hdogs.find((h) => h.cd <= 0 && h.st !== 'home' && this.foeCd <= 0 && dist(h.dog, d) < 2.2); if (hdg && !this.carry && !this.noBite) return { label: 'Cắn', icon: 'bite', hot: false, run: () => this.bite(hdg.dog) };
+    const hdg = this.hdogs.find((h) => h.cd <= 0 && h.scared <= 0 && this.foeCd <= 0 && dist(h.dog, d) < 2.2); if (hdg && !this.carry && !this.noBite) return { label: 'Cắn', icon: 'bite', hot: false, run: () => this.bite(hdg.dog) };
     let f: Food | null = null, fd = 1e9; for (const q of this.foods) { if (q.back > 0 || (q.kind === 'gio' && this.carry)) continue; const e = dist(q, d), r = q.kind === 'gio' ? 2.9 : q.steal ? 2.25 : 1.25; if (e < r && (q.kind === 'gio' ? -1 : e) < fd) { fd = q.kind === 'gio' ? -1 : e; f = q; } }
     if (f?.kind === 'bone' && !this.carry && this.mid === 'tan' && this.love.step === 4) { const q = f; return { label: 'Tha', icon: 'eat', hot: true, run: () => { q.back = 35; this.hold('bone'); sfx.munch(); pop('Quà cho Bông!', d.pos()); } }; }
     if (f && (f.steal || f.kind === 'gio') && !this.carry) { const q = f; return { label: q.steal ? 'Trộm' : 'Ăn', icon: 'eat', hot: true, run: () => { this.act = { type: 'eat', t: 0, dur: q.kind === 'gio' ? 0.45 : 0.95, to: q }; d.yaw = Math.atan2(q.x - d.x, q.z - d.z); } }; }
@@ -847,25 +855,98 @@ export class Game {
   protected tough = 'Cổ dài quá! Né đã.';
   protected endFoe() {
     const q = this.foe?.q; this.foe = null; el.foe.hidden = true; if (q) this.save(); // health is kept after every fight
-    const h = q && this.hdogs.find((k) => k.dog === q); if (h) { h.st = 'home'; h.cd = 45; h.to = null; this.later(0.8, () => say(q, pick(L.houseHome), 2.2)); } // it runs back to its yard and needs a rest before it will fight again
+    const h = q && this.hdogs.find((k) => k.dog === q); if (h) { h.st = 'home'; h.cd = 45; h.to = null; this.later(0.8, () => say(q, pick(h.scared > 0 ? L.houseScared : L.houseHome), 2.2)); } // it runs back to its yard and needs a rest before it will fight again
   }
-  /** House dogs: wander in the yard, warn off strangers, charge whoever walks in, run home after a fight. */
+  private inYard(h: HDog, p: P2) { const r = h.rect; return p.x > r.x0 - 0.2 && p.x < r.x1 + 0.2 && p.z > r.z0 - 0.2 && p.z < r.z1 + 0.2; }
+  /** No wall or house between the two. */
+  private clearView(a: P2, b: P2) {
+    const n = Math.ceil(dist(a, b) / 0.4);
+    for (let i = 1; i < n; i++) { const x = a.x + ((b.x - a.x) * i) / n, z = a.z + ((b.z - a.z) * i) / n; if (boxes.some((o) => o.h >= 1.2 && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1)) return false; }
+    return true;
+  }
+  /** A dog sees what is in front of it, or anything very close. */
+  private sees(q: Dog, d: P2, far: number) {
+    const e = dist(q, d); return e < far && (e < 4 || Math.abs(wrap(Math.atan2(d.x - q.x, d.z - q.z) - q.yaw)) < 1.8) && this.clearView(q, d);
+  }
+  /** Remembers the way out, so the dog can walk it backwards instead of running into walls. */
+  private crumb(h: HDog) {
+    const q = h.dog; if (this.inYard(h, q)) { h.trail.length = 0; return; }
+    const j = h.trail.findIndex((c) => dist(c, q) < 1.2);
+    if (j >= 0) h.trail.length = j + 1; else if (h.st !== 'home' && (!h.trail.length || dist(h.trail[h.trail.length - 1], q) > 1.8)) h.trail.push({ x: q.x, z: q.z });
+  }
+  /** A few stops out on the lanes, starting through the gate. */
+  private roamLegs(h: HDog) {
+    const legs: P2[] = [h.home, h.out]; let from = h.out;
+    for (let i = 0; i < 2 + Math.floor(Math.random() * 4); i++) {
+      for (let k = 0; k < 8; k++) {
+        const a = Math.random() * Math.PI * 2, r = 6 + Math.random() * 9, to = { x: from.x + Math.sin(a) * r, z: from.z + Math.cos(a) * r };
+        if (to.x > LIMIT.x0 + 2 && to.x < LIMIT.x1 - 2 && to.z > LIMIT.z0 + 2 && to.z < LIMIT.z1 - 2 && !WATER.some((w) => dist(w, to) < w.r) && this.clearView(from, to)) { legs.push(to); from = to; break; }
+      }
+    }
+    return legs;
+  }
+  /** House dogs: wander the yard and the lanes, act by temper, run home after a fight, stay clear of whoever beat them. */
   protected stepHouse(dt: number) {
     const d = this.dog;
     for (const h of this.hdogs) {
-      const q = h.dog; if (this.foe?.q === q) { h.st = 'fight'; continue; } if (h.st === 'fight') h.st = 'home';
-      h.cd -= dt; h.bark -= dt; h.t -= dt; const e = dist(q, d), p = q.pose, r = h.rect, inYard = d.x > r.x0 - 0.2 && d.x < r.x1 + 0.2 && d.z > r.z0 - 0.2 && d.z < r.z1 + 0.2;
-      const walk = (to: P2, sp: number) => { q.turn(Math.atan2(to.x - q.x, to.z - q.z), dt, 8); const ox = q.x, oz = q.z; q.x += Math.sin(q.yaw) * sp * dt; q.z += Math.cos(q.yaw) * sp * dt; collide(q, 0.32); this.unmix(q, dt * (sp + 4)); q.y = 0; p.mode = 'move'; p.speed = sp; return Math.hypot(q.x - ox, q.z - oz) < sp * dt * 0.25; };
-      if (h.st === 'home') { if (dist(q, h.home) < 0.9 + (h.house % 3) * 0.4) { h.st = 'rest'; p.mode = 'sleep'; } else walk(h.home, 5.4); continue; }
-      if (h.st === 'rest') { p.mode = 'sleep'; if (h.cd <= 0) { h.st = 'yard'; h.t = 0; p.mode = 'idle'; } continue; }
-      const calm = this.started && !this.cut && !this.over && this.mid !== 'trong' && this.mid !== 'hen' && this.foeCd <= 0 && !this.foe && h.cd <= 0;
+      const q = h.dog; if (this.foe?.q === q) { h.st = 'fight'; this.crumb(h); continue; } if (h.st === 'fight') h.st = 'home';
+      h.cd -= dt; h.bark -= dt; h.t -= dt; if (this.started) h.scared -= dt;
+      const e = dist(q, d), p = q.pose, mine = this.inYard(h, q), inYard = this.inYard(h, d), kind = temper(h.hostile);
+      const walk = (to: P2, sp: number) => { q.turn(Math.atan2(to.x - q.x, to.z - q.z), dt, 8); const ox = q.x, oz = q.z; q.x += Math.sin(q.yaw) * sp * dt; q.z += Math.cos(q.yaw) * sp * dt; collide(q, 0.32); this.unmix(q, dt * (sp + 4)); q.y = 0; p.mode = 'move'; p.speed = sp; this.crumb(h); return Math.hypot(q.x - ox, q.z - oz) < sp * dt * 0.25; };
+      if (!h.met && this.started && e < 7 && this.clearView(q, d)) { h.met = true; pop(`${q.name} · ${TEMPER_NAME[kind]}`, q.pos().add(V(0, 0.6, 0)), kind === 'fierce' ? 'bad' : undefined); }
+
+      // Walk back the way it came; if that jams, skip a step, and only jump home when you cannot see it
+      const goHome = (sp: number) => {
+        const back = h.trail[h.trail.length - 1];
+        if (back && dist(q, back) < 0.8) { h.trail.pop(); h.stuck = 0; }
+        else if (!back && dist(q, h.home) < 0.9 + (h.house % 3) * 0.4) return true;
+        h.stuck += walk(h.trail[h.trail.length - 1] ?? h.home, sp) ? dt * 4 : dt; // time spent on this step; blocked counts extra
+        if (h.stuck > 6) { h.stuck = 0; if (h.trail.length) h.trail.pop(); else if (mine) return true; else if (e > 20) { q.x = h.home.x; q.z = h.home.z; } }
+        return false;
+      };
+
+      if (h.scared > 0) {
+        if (h.st === 'charge' || h.st === 'roam' || h.st === 'yard') { if (!mine) h.st = 'home'; else if (h.st !== 'yard') h.st = 'yard'; }
+        if (h.st === 'home') { if (goHome(5.4)) h.st = 'yard'; continue; }
+        h.st = 'yard';
+        if (e < 6 && this.clearView(q, d)) {
+          const away = Math.atan2(q.x - d.x, q.z - d.z), to = { x: q.x + Math.sin(away) * 2, z: q.z + Math.cos(away) * 2 };
+          if (this.inYard(h, to)) walk(to, 3.6); else { p.mode = 'sit'; q.turn(away + Math.PI, dt, 6); }
+          if (h.bark <= 0) { h.bark = 6; say(q, pick(L.houseScared), 1.8); }
+        } else if (!mine) h.st = 'home'; else p.mode = 'idle';
+        continue;
+      }
+
+      const calm = this.started && !this.cut && !this.over && this.mid !== 'trong' && this.mid !== 'hen' && this.foeCd <= 0 && !this.foe && h.cd <= 0 && this.act?.type !== 'sleep' && !this.safe();
       if (h.st === 'charge') {
-        if (!inYard || !calm) { h.st = 'yard'; h.t = 1; continue; }
+        // A guard gives up at the gate; a fierce dog keeps after you for a while
+        const on = calm && (inYard || (kind === 'fierce' && h.t > 0 && e < 16));
+        if (!on) { h.st = mine ? 'yard' : 'home'; h.cd = Math.max(h.cd, kind === 'fierce' ? 10 : 0); h.t = 1; continue; }
         walk(d, 4.8); if (e < 2.5) { this.startFoe(q, 7); h.st = 'fight'; } continue;
       }
-      if (calm && inYard && e < 16) { h.st = 'charge'; q.pose.bark = 0.3; say(q, pick(L.houseBark), 1.6); continue; }
-      if (calm && e < 9 && h.bark <= 0) { h.bark = 5 + Math.random() * 4; q.turn(Math.atan2(d.x - q.x, d.z - q.z), 1, 1); q.pose.bark = 0.3; say(q, pick(L.houseBark), 1.6); }
-      if (!h.to && h.t <= 0) { h.to = { x: h.home.x + (Math.random() - 0.5) * 5, z: h.home.z + (Math.random() - 0.5) * 3.5 }; h.t = 6; if (Math.random() < 0.35) h.to = null; }
+      // Fierce dogs do not hunt a new player on the lanes during the first mission or the courting one
+      const hunts = kind === 'fierce' && this.mid !== 'an' && this.mid !== 'tan' && this.sees(q, d, 10);
+      const attack = calm && (kind !== 'kind' && ((inYard && mine && e < 16) || hunts));
+      if (attack) { h.st = 'charge'; h.t = 7; h.legs = []; q.pose.bark = 0.3; say(q, pick(kind === 'fierce' ? L.houseFierce : L.houseBark), 1.6); continue; }
+
+      if (h.st === 'home') { if (goHome(h.cd > 0 ? 5.4 : 1.8)) { h.st = 'rest'; p.mode = 'sleep'; } continue; }
+      if (h.st === 'rest') { p.mode = 'sleep'; if (h.cd <= 0) { h.st = 'yard'; h.t = 0; p.mode = 'idle'; } continue; }
+
+      if (kind === 'kind' && e < 3.5) { p.mode = 'idle'; p.happy = 1; q.turn(Math.atan2(d.x - q.x, d.z - q.z), dt, 5); if (h.bark <= 0) { h.bark = 9 + Math.random() * 6; say(q, pick(L.houseKind), 1.8); } continue; }
+      if (kind !== 'kind' && calm && e < 9 && h.bark <= 0) { h.bark = 5 + Math.random() * 4; q.turn(Math.atan2(d.x - q.x, d.z - q.z), 1, 1); q.pose.bark = 0.3; say(q, pick(L.houseBark), 1.6); }
+
+      if (h.st === 'roam') {
+        const to = h.legs[0];
+        if (!to) { h.st = 'home'; continue; }
+        if (h.t > 0) { p.mode = 'idle'; continue; } // stops to sniff
+        h.stuck += walk(to, 1.8) ? dt * 12 : dt;
+        if (dist(q, to) < 0.7 || h.stuck > 12) { h.stuck = 0; h.legs.shift(); if (Math.random() < 0.35) h.t = 1 + Math.random() * 3; }
+        continue;
+      }
+      if (!h.to && h.t <= 0) {
+        if (Math.random() < 0.3) { h.st = 'roam'; h.legs = this.roamLegs(h); h.stuck = 0; continue; }
+        h.to = { x: h.home.x + (Math.random() - 0.5) * 5, z: h.home.z + (Math.random() - 0.5) * 3.5 }; h.t = 6; if (Math.random() < 0.35) h.to = null;
+      }
       if (h.to) { if (dist(q, h.to) < 0.5 || walk(h.to, 1.5) || h.t <= 0) { h.to = null; h.t = 2 + Math.random() * 5; p.mode = 'idle'; } } else if (p.mode === 'move') p.mode = 'idle';
     }
   }
@@ -886,6 +967,7 @@ export class Game {
   }
   protected wonFoe() {
     const q = this.foe!.q, d = this.dog, house = this.hdogs.some((h) => h.dog === q); this.endFoe(); this.soft = 0; this.foeCd = 6; if (house) this.n.house++; else this.n.win++; this.event('win', d.x, d.z); this.add(house ? 150 : 300, house ? `Thắng ${q.name}!` : 'Thắng rồi!', d.pos(), 'big'); sfx.win(); this.beaten(q);
+    const h = this.hdogs.find((k) => k.dog === q); if (h) { h.scared = scaredFor(); this.save(); }
   }
   protected beaten(q: Dog) {
     const d = this.dog; if (this.hdogs.some((h) => h.dog === q)) { say(q, pick(L.houseLost), 3); return; }
