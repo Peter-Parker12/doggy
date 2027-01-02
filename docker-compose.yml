@@ -14,9 +14,15 @@ services:
     environment:
       PORT: "4029"
       DATA_DIR: /data
+      NODE_OPTIONS: "--max-old-space-size=768"
     volumes:
       # Accounts and saved progress: this volume is what keeps them across redeploys.
       - doggy-data:/data
+    # Resource caps: 1 CPU core and 1 GB RAM (V8 heap capped below that for headroom).
+    cpus: "1.0"
+    mem_limit: 1g
+    memswap_limit: 1g
+    pids_limit: 512
 
 volumes:
   doggy-data:
