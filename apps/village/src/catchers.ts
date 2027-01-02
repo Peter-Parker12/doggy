@@ -24,6 +24,8 @@ export interface Host {
   burst(p: THREE.Vector3, color: string, n: number, sp?: number, size?: number, g?: number, life?: number): void;
   home(): void;
   map(): string;
+  /** How many pieces of food there are to eat. */
+  edible(): number;
 }
 
 /** Bar position (0..1) after `ph` sweeps: out and back along a sine. */
@@ -33,7 +35,9 @@ export const inZone = (u: number, c: number, w: number) => Math.abs(u - c) <= w;
 /** Points lost when caught: a fifth, at least 200, never more than there is. */
 export const penalty = (score: number) => Math.min(score, Math.max(50, Math.round(score * 0.1)));
 
-const WINS = 5, LIVES = 3, MAX_BAITS = 3, BAIT_LIFE = 150, START_GAP = 7;
+const WINS = 5, LIVES = 3, MAX_BAITS = 3, BAIT_LIFE = 900, START_GAP = 7;
+/** For every 10 pieces of food Mực can eat on the map there are 3 poisoned baits lying about (never fewer than MAX_BAITS, never more than 40). */
+export const baitsFor = (edible: number) => Math.min(40, Math.max(MAX_BAITS, Math.round((edible * 3) / 10)));
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -45,7 +49,7 @@ const dry = (x: number, z: number) => !WATER.some((w) => Math.hypot(x - w.x, z -
 const open = (x: number, z: number) => inside(x, z) && dry(x, z) && !blocked(x, z, 0.3) && (!land.y || Math.abs(groundY(x + 1, z) - groundY(x - 1, z)) < 1.1) && !collide({ x, z }, 0.5, 0);
 
 type Phase = 'calm' | 'weak' | 'run' | 'lost' | 'won';
-interface Bait { x: number; z: number; t: number; mesh: THREE.Mesh; ring: THREE.Mesh; smoke: number }
+interface Bait { x: number; z: number; t: number; mesh: THREE.Mesh; ring: THREE.Object3D; smoke: number; /** Seconds until a new bait turns up somewhere else. */ rest: number }
 interface Cop { m: Man; st: 'hide' | 'roam' | 'lay' | 'chase' | 'flee'; to: P2; wait: number; stuck: number; lay: number; talk: number; since: number }
 interface Trace { s: number; x: number; z: number; y: number }
 
@@ -73,12 +77,11 @@ export class Catchers {
   private ui: { root: HTMLElement; hearts: HTMLElement[]; zone: HTMLElement; mark: HTMLElement; say: HTMLElement; sub: HTMLElement; gap: HTMLElement; track: HTMLElement };
 
   constructor(private h: Host) {
-    const bait = new Batch(); bait.ball(0, 0.1, 0, 0.2, 0.09, 0.12, '#e0707a', { det: 1 }); bait.ball(-0.12, 0.13, 0.02, 0.08, 0.06, 0.07, '#c9505c'); bait.bar([0.1, 0.1, -0.02], [0.28, 0.14, 0.02], 0.03, '#fff6de', 5); bait.ball(0.02, 0.19, 0, 0.04, 0.02, 0.04, '#7fd13b', { det: 0 });
-    const geo = bait.single(), ring = new THREE.RingGeometry(0.36, 0.48, 24); ring.rotateX(-Math.PI / 2);
-    const ringMat = new THREE.MeshBasicMaterial({ color: '#79e03a', transparent: true, opacity: 0.85, depthWrite: false });
-    for (let i = 0; i < MAX_BAITS; i++) {
-      const mesh = new THREE.Mesh(geo, h.mat), r = new THREE.Mesh(ring, ringMat); mesh.visible = r.visible = false; h.scene.add(mesh, r);
-      this.baits.push({ x: 0, z: 0, t: -1, mesh, ring: r, smoke: 0 });
+    const bait = new Batch(); bait.ball(0, 0.1, 0, 0.2, 0.09, 0.12, '#e0707a', { det: 1 }); bait.ball(-0.12, 0.13, 0.02, 0.08, 0.06, 0.07, '#c9505c'); bait.bar([0.1, 0.1, -0.02], [0.28, 0.14, 0.02], 0.03, '#fff6de', 5); bait.ball(0.02, 0.19, 0, 0.04, 0.02, 0.04, '#7fd13b', { det: 0 }); bait.ball(0, 0.02, 0, 0.44, 0.015, 0.44, '#79e03a', { det: 0 }); // the green disk under it says what it is
+    const geo = bait.single();
+    for (let i = 0, n = baitsFor(h.edible()); i < n; i++) {
+      const mesh = new THREE.Mesh(geo, h.mat), r = new THREE.Object3D(); mesh.visible = false; h.scene.add(mesh);
+      this.baits.push({ x: 0, z: 0, t: -1, mesh, ring: r, smoke: 0, rest: 0.4 + i * 0.35 }); // they turn up one after another at the start
     }
     const looks: ManDef[] = [
       { name: 'Gã bắt chó', look: { shirt: '#4a5a3a', pants: '#2b2d31', hat: 'cap', cap: '#4a5a3a', hold: 'net', skin: '#c99468' }, x: 500, z: 500, rest: 'idle', lick: '' },
@@ -98,7 +101,7 @@ export class Catchers {
   lures(): P2[] { return this.baits.filter((b) => b.t >= 0); }
   /** Mực peed at (x, z): any bait within two metres is ruined. */
   spoil(x: number, z: number) {
-    let hit = false; for (const b of this.baits) if (b.t >= 0 && d2(b, { x, z }) < 2) { b.t = -1; b.mesh.visible = b.ring.visible = false; hit = true; this.h.burst(new THREE.Vector3(b.x, 0.3, b.z), '#8fe04a', 10, 1.4, 0.07, 3, 0.8); pop('Phá bả!', new THREE.Vector3(b.x, 1, b.z), 'big'); }
+    let hit = false; for (const b of this.baits) if (b.t >= 0 && d2(b, { x, z }) < 2) { this.free(b); hit = true; this.h.burst(new THREE.Vector3(b.x, 0.3, b.z), '#8fe04a', 10, 1.4, 0.07, 3, 0.8); pop('Phá bả!', new THREE.Vector3(b.x, 1, b.z), 'big'); }
     if (hit) { sfx.coin(6); this.h.addScore(60); }
     return hit;
   }
@@ -210,11 +213,20 @@ export class Catchers {
   }
   private shut() { this.ui.root.hidden = true; this.ui.root.classList.remove('go', 'hurt'); input.mag = 0; input.gallop = false; this.restoreView(); }
   private restoreView() { if (this.wasFps) { this.h.view(true); this.wasFps = false; } }
-  private clearBaits() { for (const b of this.baits) { b.t = -1; b.mesh.visible = b.ring.visible = false; } }
+  private clearBaits() { for (const b of this.baits) this.free(b); }
+  private free(b: Bait) { b.t = -1; b.mesh.visible = false; b.rest = rnd(12, 35); }
+  /** A new bait somewhere open, away from Mực and from the other baits. */
+  private scatter(b: Bait) {
+    const d = this.h.dog; for (let i = 0; i < 50; i++) {
+      const x = rnd(LIMIT.x0 + 4, LIMIT.x1 - 4), z = rnd(LIMIT.z0 + 4, LIMIT.z1 - 4); if (!open(x, z) || d2({ x, z }, d) < 14 || this.baits.some((o) => o.t >= 0 && d2(o, { x, z }) < 7)) continue;
+      b.x = x; b.z = z; b.t = 0; b.smoke = 0; return;
+    }
+    b.rest = 3; // no room just now: try again shortly
+  }
 
   // ------------------------------------------------------------------ eating the bait
   private weaken(b: Bait) {
-    const d = this.h.dog; this.safe = 0; b.t = -1; b.mesh.visible = b.ring.visible = false; this.h.calm(); sfx.munch(); this.later(() => sfx.whine(), 400);
+    const d = this.h.dog; this.safe = 0; this.free(b); this.h.calm(); sfx.munch(); this.later(() => sfx.whine(), 400);
     this.phase = 'weak'; this.weak = 99; this.alert = 0; banner('Dính bả rồi!', 'Chân nhũn ra, hai gã đang lao tới!', 2600); pop('Chóng mặt...', d.pos(), 'bad');
     for (const c of this.cops) { c.st = 'chase'; c.since = 0; c.m.hidden = false; if (c.m.x > 400) this.place(c, d, 30, 45); say(c.m, pick(LINES_RUSH), 2.4); }
   }
@@ -239,9 +251,9 @@ export class Catchers {
     this.active += dt; this.cool -= dt; if (this.hunt) this.cool = Math.min(this.cool, 0); if (this.phase === 'calm') this.safe += dt;
     // baits: age, show, smell
     for (const b of this.baits) {
-      if (b.t < 0) continue; b.t += dt; if (b.t > BAIT_LIFE) { b.t = -1; b.mesh.visible = b.ring.visible = false; continue; }
-      const y = gy(b.x, b.z); b.mesh.position.set(b.x, y, b.z); b.mesh.rotation.y = b.x * 3; b.ring.position.set(b.x, y + 0.04, b.z); b.ring.scale.setScalar(1 + Math.sin(this.active * 5 + b.x) * 0.14);
-      const near = d2(b, this.h.dog); b.smoke -= dt; if (near < 18 && b.smoke < 0) { b.smoke = 0.5; this.h.burst(new THREE.Vector3(b.x, y + 0.25, b.z), '#8fe04a', 1, 0.3, 0.06, -0.5, 1.4); }
+      if (b.t < 0) { if ((b.rest -= dt) <= 0 && this.phase === 'calm' && this.active > 25) this.scatter(b); if (b.t < 0) continue; }
+      b.t += dt; if (b.t > BAIT_LIFE) { this.free(b); continue; }
+      const y = gy(b.x, b.z), near = d2(b, this.h.dog); b.mesh.visible = near < 48; b.mesh.position.set(b.x, y, b.z); b.mesh.rotation.y = b.x * 3; b.smoke -= dt; if (near < 18 && b.smoke < 0) { b.smoke = 0.5; this.h.burst(new THREE.Vector3(b.x, y + 0.25, b.z), '#8fe04a', 1, 0.3, 0.06, -0.5, 1.4); }
       if (!this.told && near < 15) { this.told = true; try { if (!localStorage.getItem('doggy.bait')) { localStorage.setItem('doggy.bait', '1'); banner('Coi chừng bả!', 'Thịt có khói xanh là bả của người bắt chó', 3400); } } catch { /* ignore */ } }
       if (this.phase === 'calm' && near < 0.95 && this.h.lift() < 1) this.weaken(b);
     }
@@ -293,6 +305,6 @@ export class Catchers {
   }
   private drop(c: Cop) {
     const b = this.baits.find((q) => q.t < 0); if (!b) return; const m = c.m, fx = m.x + Math.sin(m.yaw) * 0.9, fz = m.z + Math.cos(m.yaw) * 0.9, ok = open(fx, fz);
-    b.x = ok ? fx : m.x; b.z = ok ? fz : m.z; b.t = 0; b.smoke = 0; b.mesh.visible = b.ring.visible = true; sfx.plop();
+    b.x = ok ? fx : m.x; b.z = ok ? fz : m.z; b.t = 0; b.smoke = 0; b.mesh.visible = true; sfx.plop();
   }
 }

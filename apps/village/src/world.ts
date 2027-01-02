@@ -500,7 +500,7 @@ export function buildWorld(scene: THREE.Scene) {
   // Shop boards: each stall shows what it sells on a board under its awning, and the workshops have a board on a post
   STALLS.forEach((t, i) => { const z = t.cz + t.f * 0.99; sign.add(7 + i, t.cx, 1.95, z, 2.9, 0.52, t.f > 0 ? 0 : Math.PI); });
   for (const [k, x, z, ry] of [[7, -88.6, 14, 0], [8, -81.4, 17.4, 0], [9, -58.2, 25.3, 0], [10, -80.4, -5.4, Math.PI], [11, 121.6, -8.6, Math.PI], [12, 103.4, 16.8, Math.PI], [13, 119.4, 12.6, Math.PI], [14, -84.6, -10, Math.PI]] as const) {
-    for (const dx of [-0.9, 0.9]) b.bar([x + dx, 0, z], [x + dx, 2.0, z], 0.04, '#6a7075'); b.box(x, 1.55, z + (ry ? 0.05 : -0.05), 2.0, 0.66, 0.05, '#3a2a20'); sign.add(k, x, 1.55, z, 1.9, 0.56, ry); rounds.push({ x: x - 0.9, z, r: 0.1 }, { x: x + 0.9, z, r: 0.1 });
+    for (const dx of [-0.9, 0.9]) b.bar([x + dx, 0, z], [x + dx, 2.0, z], 0.04, '#6a7075'); sign.add(k, x, 1.55, z, 1.9, 0.56, ry); rounds.push({ x: x - 0.9, z, r: 0.1 }, { x: x + 0.9, z, r: 0.1 });
   }
 
   boxes.push({ x0: -200, x1: 200, z0: -200, z1: LIMIT.z0, h: 9 }, { x0: -200, x1: LIMIT.x0, z0: -200, z1: 200, h: 9 }, { x0: LIMIT.x1, x1: 200, z0: -200, z1: 200, h: 9 }, { x0: -200, x1: 200, z0: LIMIT.z1, z1: 200, h: 0 }, { x0: 86, x1: 200, z0: 58, z1: 200, h: 6 });
