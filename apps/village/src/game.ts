@@ -12,6 +12,7 @@ import { BREEDS, COATS, COLLARS, PATTERNS, loadDress, lookOf, myLook, pack, type
 import { makeDog, makeGoose, makeMan, type DogLook, type ManLook, type Rig } from './rig';
 import { reportScore } from './account';
 import { record } from './scores';
+import { furthestOpen, isOpen } from './story';
 import { STORY, XOMQUE_PLACES, friendlyDog, friendlyMan, sideQuests, type Quest } from './quests';
 import { banner, bar, clearFloats, el, job, pop, say, setAct, setBite, sheet, talk } from './ui';
 import { BED, BOWL, CIRCUITS, FEAST, HAY, LIMIT, NEST, RICE, SHADOW, STALLS, WATER, blocked, buildWorld, cutaway, collide, groundY, standY, wallAt, land, marks, motorbike, onLane, pond, type Mark } from './world';
@@ -30,7 +31,7 @@ const DOG_NAMES = ['Khoai', 'Bắp', 'Mít', 'Sóc', 'Tô Mì', 'Nâu', 'Lu Bu',
 export interface HDog { dog: Dog; house: number; home: P2; rect: { x0: number; z0: number; x1: number; z1: number }; /** Seconds until it may be fought again. */ cd: number; st: 'yard' | 'charge' | 'fight' | 'home' | 'rest'; to: P2 | null; t: number; bark: number }
 /** Which map the page opens with. Changing it reloads the page: only one map is ever built. */
 /** `?map=<id>` (from the map picker on the main page) wins over the saved choice. */
-export const savedMap = (): MapId => { try { const m = new URLSearchParams(location.search).get('map') ?? localStorage.getItem('doggy.map'); return MAPS.find((q) => q.id === m)?.id ?? 'xomque'; } catch { return 'xomque'; } };
+export const savedMap = (): MapId => { try { const m = new URLSearchParams(location.search).get('map') ?? localStorage.getItem('doggy.map'); const id = MAPS.find((q) => q.id === m)?.id ?? 'xomque'; return isOpen(id) ? id : furthestOpen(); } catch { return 'xomque'; } };
 export const goTo = (map: MapId) => { try { sessionStorage.setItem('doggy.from', savedMap()); localStorage.setItem('doggy.map', map); } catch { /* private mode */ } const u = new URL(location.href); u.searchParams.set('map', map); location.replace(u); }; // ?map= wins over the saved map, so it must change too
 /** The chase camera's fixed offset from Mực, in metres. */
 const CHASE = { back: 3.7, up: 2.55, ahead: 0.9, aim: 0.72 };
@@ -159,7 +160,7 @@ export class Game {
   protected arrow!: THREE.Mesh; protected cut: { t: number; i: number; shot?: boolean } | null = null; protected thief!: THREE.Mesh; protected venTalk = 0; protected hintT = 0; protected snore = 0;
   protected missions: Mission[];
   /** Side quests (built when the game starts), the extra story steps, and what Mực has done toward them. */
-  quests: Quest[] = []; storyQ: Quest[] = []; sq = { d: new Set<string>(), p: {} as Record<string, number> }; private qq: Quest[] = []; private qqT = 0; private qT = 0; private seenAct: unknown = null;
+  quests: Quest[] = []; storyQ: Quest[] = []; sq = { d: new Set<string>(), p: {} as Record<string, number>, k: new Set<string>() }; private qq: Quest[] = []; private qqT = 0; private qT = 0; private seenAct: unknown = null;
   /** The other players, when playing together. */
   gang: Pals | null = null; protected nipT = 0; protected mineC = new THREE.Color('#ffc72e');
 
@@ -424,11 +425,11 @@ export class Game {
   hasSave() { return this.mi > 0; }
   /** Map id as the leaderboard knows it (the middle of the save key). */
   get mapId() { return this.key.split('.')[1]; }
-  save() { record(this.mapId, Math.max(this.best, this.score)); reportScore(this.mapId, this.score, localStorage.getItem('doggy.ten') || 'Chó ẩn danh'); try { localStorage.setItem(this.key, JSON.stringify({ id: this.mid, did: [...this.did], score: this.score, best: Math.max(this.best, this.score), belly: this.belly, bladder: this.bladder, hp: Math.round(this.hp), ammo: this.ammo, n: this.n, marks: marks.map((m) => (m.mine ? 1 : 0)), pals: this.men.map((m) => (m.friend ? 1 : 0)), sq: { d: [...this.sq.d], p: this.sq.p } })); } catch { /* protected mode */ } }
+  save() { record(this.mapId, Math.max(this.best, this.score)); reportScore(this.mapId, this.score, localStorage.getItem('doggy.ten') || 'Chó ẩn danh'); try { localStorage.setItem(this.key, JSON.stringify({ id: this.mid, did: [...this.did], score: this.score, best: Math.max(this.best, this.score), belly: this.belly, bladder: this.bladder, hp: Math.round(this.hp), ammo: this.ammo, n: this.n, marks: marks.map((m) => (m.mine ? 1 : 0)), pals: this.men.map((m) => (m.friend ? 1 : 0)), sq: { d: [...this.sq.d], p: this.sq.p, k: [...this.sq.k] } })); } catch { /* protected mode */ } }
   protected load() {
     try { const s = JSON.parse(localStorage.getItem(this.key) ?? 'null'); if (!s) return; const old = ['an', 'nhay', 'dat', 'sua', 'liem', 'gio', 'min', 'duong', 'hen', 'tudo'], id = String(s.id ?? ['an', 'dat', 'sua', 'gio', 'min', 'duong', 'hen', 'tudo'][s.mi | 0]), at = this.missions.findIndex((m) => m.id === id);
       this.did = new Set<string>(s.did ?? (old.includes(id) ? old.slice(0, old.indexOf(id)) : this.missions.slice(0, Math.max(0, at)).map((m) => m.id))); // saves from phase 1 have no list: whoever finished it gets the new missions next
-      this.mi = at < 0 || id === 'tudo' || this.did.has(id) ? this.next() : at; this.score = s.score | 0; this.best = s.best | 0; this.belly = +s.belly || 30; this.bladder = +s.bladder || 40; this.hp = s.hp == null ? 100 : Math.max(10, Math.min(100, +s.hp || 100)); this.ammo = s.ammo | 0; Object.assign(this.n, s.n, { met: 0 }); (s.pals ?? []).forEach((v: number, i: number) => { if (this.men[i]) this.men[i].friend = !!v; }); this.sq.d = new Set<string>(s.sq?.d ?? []); this.sq.p = { ...(s.sq?.p ?? {}) }; const end = this.missions[this.missions.length - 2]?.id; if (end && this.did.has(end)) for (const e of this.storyQ) this.did.add(e.id); // whoever finished the story before the extra steps existed does not go back for them
+      this.mi = at < 0 || id === 'tudo' || this.did.has(id) ? this.next() : at; this.score = s.score | 0; this.best = s.best | 0; this.belly = +s.belly || 30; this.bladder = +s.bladder || 40; this.hp = s.hp == null ? 100 : Math.max(10, Math.min(100, +s.hp || 100)); this.ammo = s.ammo | 0; Object.assign(this.n, s.n, { met: 0 }); (s.pals ?? []).forEach((v: number, i: number) => { if (this.men[i]) this.men[i].friend = !!v; }); this.sq.d = new Set<string>(s.sq?.d ?? []); this.sq.p = { ...(s.sq?.p ?? {}) }; this.sq.k = new Set<string>(s.sq?.k ?? []); const end = this.missions[this.missions.length - 2]?.id; if (end && this.did.has(end)) for (const e of this.storyQ) this.did.add(e.id); // whoever finished the story before the extra steps existed does not go back for them
        (s.marks ?? []).forEach((v: number, i: number) => { if (marks[i]) marks[i].mine = !!v; }); } catch { /* damaged save: start fresh */ }
   }
   /** First mission not done yet; the last one (free play) never is. */
@@ -1061,20 +1062,25 @@ export class Game {
     if (view === 'story') return this.missions.map((m, i): [string, string, string?] => [m.title, this.did.has(m.id) ? '✓' : i === cur ? 'Đang làm' : '—', i === cur ? m.text() : undefined]);
     const prog = (e: Quest) => `${Math.min(e.n, this.sq.p[e.id] ?? 0)}/${e.n}`;
     if (view === 'done') return this.quests.filter((e) => this.sq.d.has(e.id)).map((e) => [e.title, `✓ +${e.pts}`]);
-    return this.shown().sort((a, b) => (this.sq.p[b.id] ?? 0) / b.n - (this.sq.p[a.id] ?? 0) / a.n).map((e): [string, string, string?] => [e.title, prog(e), e.text]);
+    const now = this.current(); return this.shown().sort((a, b) => (a === now ? -1 : b === now ? 1 : (this.sq.p[b.id] ?? 0) / b.n - (this.sq.p[a.id] ?? 0) / a.n)).map((e): [string, string, string?] => [(e === now ? '▶ ' : '') + e.title, prog(e), e.text]);
   }
-  private deskQ = typeof matchMedia !== 'undefined' && matchMedia('(hover: hover) and (pointer: fine) and (min-width: 900px)').matches; private qKey = '';
-  /** Big screens: the side quests in a panel under the job card. Phones see them in the pause screen instead. */
+  private deskQ = typeof matchMedia !== 'undefined' && matchMedia('(hover: hover) and (pointer: fine) and (min-width: 900px)').matches; private qKey = ''; private qTop = -1;
+  /** The side quest on offer right now: one at a time. One already begun comes first; skipped ones wait until the rest are done or skipped. */
+  current(): Quest | null {
+    const list = this.shown(); if (!list.length) return null; const fresh = list.filter((e) => !this.sq.k.has(e.id)), pool = fresh.length ? fresh : list;
+    return pool.find((e) => (this.sq.p[e.id] ?? 0) > 0) ?? pool[0];
+  }
+  /** Not in the mood for this one: on to the next. Only side quests can be skipped, never the story. */
+  skipSide() {
+    const e = this.current(); if (!e) return; this.sq.k.add(e.id); if (this.shown().every((q) => this.sq.k.has(q.id))) this.sq.k.clear(); this.qKey = ''; this.save();
+  }
+  /** Big screens: the side quest on offer, in a panel under the job card. Phones see the list in the pause screen instead. */
   private paintQuests() {
-    if (!this.deskQ || !this.quests.length) return; const p = this.questPanel(), key = p.head + p.rows.join('|'); if (key === this.qKey) return; this.qKey = key;
-    const box = el.quests, ul = box.querySelector('ul')!; box.querySelector('b')!.textContent = p.head;
-    ul.replaceChildren(...p.rows.map(([a, b]) => { const l = document.createElement('li'), s = document.createElement('span'), i = document.createElement('i'); s.textContent = a; i.textContent = b; l.append(s, i); return l; }));
-  }
-  /** The few side quests worth showing in the panel on a big screen: the ones already begun, then the next in the list. */
-  questPanel(n = 5): { head: string; rows: [string, string][] } {
-    const open = this.shown(), begun = open.filter((e) => (this.sq.p[e.id] ?? 0) > 0).sort((a, b) => (this.sq.p[b.id] ?? 0) / b.n - (this.sq.p[a.id] ?? 0) / a.n);
-    const list = [...begun, ...open.filter((e) => !begun.includes(e) && e.type !== 'visit').slice(0, n), ...open.filter((e) => e.type === 'visit').slice(0, 1)].slice(0, n);
-    return { head: `Việc vặt ${this.sq.d.size}/${this.quests.length}`, rows: list.map((e): [string, string] => [e.title, `${Math.min(e.n, this.sq.p[e.id] ?? 0)}/${e.n}`]) };
+    if (!this.deskQ || !this.quests.length) return; const box = el.quests, top = Math.round(el.job.getBoundingClientRect().bottom + 10);
+    if (top !== this.qTop) { this.qTop = top; box.style.top = `${top}px`; }
+    const e = this.current(), got = e ? Math.min(e.n, this.sq.p[e.id] ?? 0) : 0, key = `${this.sq.d.size}|${e?.id}|${got}`; if (key === this.qKey) return; this.qKey = key;
+    const q = (k: string) => box.querySelector(k) as HTMLElement; q('b').textContent = `Việc vặt ${this.sq.d.size}/${this.quests.length}`;
+    q('strong').textContent = e ? e.title : 'Xong hết việc vặt!'; q('p').textContent = e ? e.text : 'Cả map không còn việc nào. Quậy tiếp đi.'; q('em').textContent = e && e.n > 1 ? `${got}/${e.n}` : ''; q('button').hidden = !e;
   }
 
   // ------------------------------------------------------------------ missions and story

@@ -15,3 +15,17 @@ export function road(here: MapId, saved: (id: MapId) => string[]): [string, stri
 }
 /** The chapter that comes right before this one, if this map is on the story road. */
 export const before = (id: MapId) => { const i = CHAPTERS.findIndex((c) => c.id === id); return i > 0 ? CHAPTERS[i - 1].id : null; };
+
+/** Maps open one after another: a map opens when the one before it is finished (its ending mission is in its save). Map 7 follows map 6. */
+export const ORDER: MapId[] = [...CHAPTERS.map((c) => c.id), 'quanmot'];
+/** Automated play-throughs and ?unlock skip the locks. */
+const bypass = () => (typeof navigator !== 'undefined' && navigator.webdriver) || (typeof location !== 'undefined' && /[?&]unlock/.test(location.search));
+export function finished(id: MapId): boolean {
+  const c = CHAPTERS.find((q) => q.id === id); if (!c) return false;
+  try { return ((JSON.parse(localStorage.getItem(`doggy.${id}.v1`) || '{}').did as string[]) ?? []).includes(c.done); } catch { return false; }
+}
+export function isOpen(id: MapId): boolean { const i = ORDER.indexOf(id); return i <= 0 || bypass() || finished(ORDER[i - 1]); }
+/** The map to finish first, for the lock message. */
+export const needs = (id: MapId): string => { const i = ORDER.indexOf(id); return i > 0 ? CHAPTERS.find((c) => c.id === ORDER[i - 1])?.title ?? '' : ''; };
+/** The last map that is open. */
+export const furthestOpen = (): MapId => { let k: MapId = ORDER[0]; for (const id of ORDER) if (isOpen(id)) k = id; else break; return k; };

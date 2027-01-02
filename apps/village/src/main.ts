@@ -6,7 +6,7 @@ import '@fontsource/be-vietnam-pro/vietnamese-800.css';
 import '@fontsource/be-vietnam-pro/latin-800.css';
 import './style.css';
 import { marks } from './world';
-import { CHAPTERS, before, road } from './story';
+import { CHAPTERS, before, isOpen, needs, road } from './story';
 import { fmt, mapBoard, totalBoard } from './scores';
 import { initAccount, mountAccount, signedIn, topScores } from './account';
 import * as THREE from 'three';
@@ -41,7 +41,7 @@ let ratio = Math.min(devicePixelRatio, matchMedia('(hover: none), (pointer: coar
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 260);
 const here = MAPS.find((m) => m.id === savedMap())!, game = new { xomque: Game, saigon: Hem, langchai: LangChai, phuquoc: PhuQuoc, taynguyen: TayNguyen, dongvan: DongVan, quanmot: QuanMot }[here.id](camera, renderer);
 document.title = `Doggy: ${here.name}`; el.title.querySelector('.logo p')!.textContent = here.tag; el.map.querySelector('li:last-child')!.lastChild!.textContent = here.guide;
-el.where.append(...MAPS.map((m, i) => { const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(m === here)); b.dataset.m = m.id; const ch = CHAPTERS.find((c) => c.id === m.id); let fin = false; try { fin = !!ch && (JSON.parse(localStorage.getItem(`doggy.${m.id}.v1`) || '{}').did ?? []).includes(ch.done); } catch { /* bad save */ } b.textContent = `${i + 1}. ${m.name}${fin ? ' ✓' : ''}`; b.onclick = () => { if (m !== here) goTo(m.id); }; return b; }));
+el.where.append(...MAPS.map((m, i) => { const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(m === here)); b.dataset.m = m.id; const ch = CHAPTERS.find((c) => c.id === m.id); let fin = false; try { fin = !!ch && (JSON.parse(localStorage.getItem(`doggy.${m.id}.v1`) || '{}').did ?? []).includes(ch.done); } catch { /* bad save */ } b.textContent = `${i + 1}. ${m.name}${fin ? ' ✓' : ''}`; const open = isOpen(m.id); if (!open) { b.classList.add('locked'); b.setAttribute('aria-disabled', 'true'); b.textContent = `🔒 ${i + 1}. ${m.name}`; } b.onclick = () => { if (!open) { banner('Chưa mở khoá', `Xong map ${needs(m.id)} trước đã`, 2600); return; } if (m !== here) goTo(m.id); }; return b; }));
 
 mark('game built');
 initPerf(here.id);
@@ -103,14 +103,19 @@ function chapter(next: () => void) {
 /** Story line, open side quests, finished side quests: one screen with a picker (this is where phones see them). */
 function showQuests(view: 'story' | 'open' | 'done') {
   const n = game.quests.length, d = game.sq.d.size;
-  sheet({ title: 'Nhiệm vụ', lead: view === 'story' ? 'Cốt truyện: đi theo dấu Vện, làm lần lượt.' : view === 'open' ? `Việc vặt: làm lúc nào cũng được, không cần theo thứ tự. Xong ${d}/${n}.` : `Việc vặt đã xong: ${d}/${n}.`, rows: game.questRows(view), pick: { options: [['story', 'Cốt truyện'], ['open', 'Việc vặt chưa xong'], ['done', 'Việc vặt đã xong']], value: view, on: (v) => showQuests(v as 'story' | 'open' | 'done') }, buttons: [['Quay lại', () => pause(true)], ['Quậy tiếp', () => pause(false)]] });
+  sheet({ title: 'Nhiệm vụ', lead: view === 'story' ? 'Cốt truyện: đi theo dấu Vện, làm lần lượt.' : view === 'open' ? `Việc vặt: làm lúc nào cũng được, không cần theo thứ tự. Xong ${d}/${n}.` : `Việc vặt đã xong: ${d}/${n}.`, rows: game.questRows(view), pick: { options: [['story', 'Cốt truyện'], ['open', 'Việc vặt chưa xong'], ['done', 'Việc vặt đã xong']], value: view, on: (v) => showQuests(v as 'story' | 'open' | 'done') }, buttons: [...(view === 'open' && game.current() ? [['Bỏ qua việc đầu danh sách', () => { game.skipSide(); showQuests('open'); }] as [string, () => void]] : []), ['Quay lại', () => pause(true)], ['Quậy tiếp', () => pause(false)]] });
+}
+/** Pick another map from the pause screen. Maps open one after another. */
+function showMaps(sel: string) {
+  const m = MAPS.find((q) => q.id === sel)!, open = isOpen(m.id);
+  sheet({ title: 'Đổi map', lead: open ? 'Tiến trình mỗi map được lưu riêng, đi rồi quay lại vẫn còn.' : `Chưa mở khoá: xong map ${needs(m.id)} trước đã.`, pick: { options: MAPS.map((q, i): [string, string] => [q.id, `${isOpen(q.id) ? '' : '🔒 '}${i + 1}. ${q.name}`]), value: sel, on: showMaps }, buttons: [[open ? (m.id === here.id ? 'Ở lại map này' : 'Đi tới map này') : 'Chưa mở', () => { if (!open) return; if (m.id === here.id) { pause(false); return; } game.save(); goTo(m.id); }], ['Quay lại', () => pause(true)]] });
 }
 function pause(p: boolean) {
   if (teaching) return;
   if (p && held) { held = false; el.turn.hidden = true; } // the pause sheet takes over from the hint
   if (map.big) { showMap(false); if (!p) return; }
   if (!game.started || game.over) return; game.paused = p; pauseAudio(p);
-  const rest = (top: [string, string][]) => sheet({ title: pals && game.mapId === 'quanmot' ? 'Bảng điểm phòng' : 'Nghỉ tí', lead: 'Chó cũng cần nghỉ. Tiến trình đã được lưu.', rows: [...(pals?.list() ?? []), ...game.summary(), ...top], buttons: [['Quậy tiếp', () => pause(false)], ['Nhiệm vụ', () => showQuests('story')], ['Chơi lại từ đầu', () => { pause(false); game.reset(); }]] });
+  const rest = (top: [string, string][]) => sheet({ title: pals && game.mapId === 'quanmot' ? 'Bảng điểm phòng' : 'Nghỉ tí', lead: 'Chó cũng cần nghỉ. Tiến trình đã được lưu.', rows: [...(pals?.list() ?? []), ...game.summary(), ...top], buttons: [['Quậy tiếp', () => pause(false)], ['Nhiệm vụ', () => showQuests('story')], ['Đổi map', () => showMaps(here.id)], ['Về trang chủ', () => { game.save(); location.reload(); }]] });
   const mine = (): [string, string][] => [['— Bảng điểm map này —', ''], ...fmt(mapBoard(game.mapId, 5))];
   if (p) { game.save(); rest(mine()); if (game.mapId !== 'quanmot' && signedIn()) void topScores(game.mapId).then((t) => { if (game.paused && t.length) rest([...mine(), ['— Bảng điểm online —', ''], ...t.map((q, i): [string, string] => [`${i + 1}. ${q.name}`, `${q.score.toLocaleString('vi-VN')} điểm`])]); }); } else sheet(null);
   if (p) game.save(); else void goWide();
@@ -142,6 +147,7 @@ el.view.onclick = () => { if (game.started && !game.paused) game.setView(!game.f
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
 const dressing = document.querySelector<HTMLElement>('#dressing')!, foot = document.querySelector<HTMLElement>('.foot')!;
+el.quests.querySelector('button')!.onclick = () => game.skipSide();
 const boardBtn = document.querySelector<HTMLButtonElement>('#boards')!;
 const showBoards = (v = 'all') => sheet({ title: 'Bảng điểm', lead: v === 'all' ? 'Tổng điểm tốt nhất của mỗi chú chó trên mọi map (trên máy này).' : `Điểm tốt nhất trên map ${MAPS.find((m) => m.id === v)!.name} (trên máy này).`, rows: fmt(v === 'all' ? totalBoard() : mapBoard(v)), pick: { options: [['all', 'Tổng tất cả các map'], ...MAPS.map((m): [string, string] => [m.id, m.name])], value: v, on: showBoards }, buttons: [['Đóng', () => sheet(null)]] });
 boardBtn.onclick = () => showBoards();
