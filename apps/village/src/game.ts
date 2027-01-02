@@ -214,7 +214,7 @@ export class Game {
       calm: () => { this.endAct(); if (this.foe) this.endFoe(); this.dash = false; },
       score: () => this.score, addScore: (n) => { this.score = Math.max(0, this.score + n); this.best = Math.max(this.best, this.score); this.save(); },
       steer: (yaw) => { this.camYaw = this.vyaw = this.mdir = yaw; },
-      lift: () => this.lift, fps: () => this.fps, view: (f) => this.setView(f), pause: (on) => { this.paused = on; }, map: () => this.mapId, breath: () => { this.power = 100; this.winded = false; },
+      lift: () => this.lift, fps: () => this.fps, view: (f) => this.setView(f), pause: (on) => { this.paused = on; }, map: () => this.mapId, edible: () => this.foods.filter((f) => !f.drop).length, breath: () => { this.power = 100; this.winded = false; },
       burst: (p, c, n, sp, size, g, life) => this.burst(p, c, n, sp, size, g, life),
       home: () => { const d = this.dog; d.x = BED.x; d.z = BED.z; d.y = standY(d.x, d.z, 2); d.v = 0; this.camYaw = this.vyaw = this.mdir = d.yaw; this.trail.length = 0; },
     });
