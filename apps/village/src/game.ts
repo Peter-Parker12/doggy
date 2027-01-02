@@ -448,12 +448,12 @@ export class Game {
     }
     // Water is drunk the same way: stand at the bowl or bucket while thirsty. Only when standing still and below 85, so crossing the river or running past does not stop you.
     if (!this.act && this.started && !this.over && !this.cut && !this.air && !this.carry && this.bladder < 85 && input.mag < 0.2 && !this.catchers.run && WATER.some((w) => dist(w, d) < w.r)) this.act = { type: 'drink', t: 0, dur: 1.6 };
-    // Standing still for 5 s lays the dog down to sleep. Any move wakes it (see the Movement block). Not during fights, talks, night guard, chases or while carrying.
-    const idle = !wants && !this.act && this.started && !this.over && !this.cut && !this.air && !this.carry && !this.foe && !this.guard.m && !this.catchers.run && !Object.values(pr).some(Boolean);
-    this.stillT = idle ? this.stillT + dt : 0;
-    if (this.stillT >= 5) { this.stillT = 0; this.act = { type: 'sleep', t: 0, dur: 1e9 }; say(d, pick(L.sleep)); this.snore = 0.4; }
     this.noBite = false; const bc = this.context(); const bite = bc.icon === 'bite' ? bc : null; this.noBite = true; const ctx = this.context(); this.noBite = false;
     if (!this.act || this.act.type === 'sleep') setAct(ctx.label, ctx.icon, ctx.hot); setBite(!!bite && !this.act, !!bite?.hot);
+    // Standing still for 5 s lays the dog down to sleep. Any move wakes it (see the Movement block). Not during fights, with a rival in reach to bite, talks, night guard, chases or while carrying.
+    const idle = !wants && !this.act && this.started && !this.over && !this.cut && !this.air && !this.carry && !this.foe && !this.guard.m && !this.catchers.run && !bite && !this.noNap && !Object.values(pr).some(Boolean);
+    this.stillT = idle ? this.stillT + dt : 0;
+    if (this.stillT >= 5) { this.stillT = 0; this.act = { type: 'sleep', t: 0, dur: 1e9 }; say(d, pick(L.sleep)); this.snore = 0.4; }
     if (pr.bark) this.bark(); if (pr.bite && bite && !this.air && !this.act) bite.run(); if (this.air) { /* paws off the ground: only barking */ } else if (pr.act && (!this.act || this.act.type === 'sleep')) ctx.run(); else if (pr.pee && !this.act) this.pee(); else if (pr.poop && !this.act) this.poopNow(); else if (pr.lick && !this.act) this.lick();
     this.clearPress(); if (this.act) this.stepAct(dt, awake);
     if (this.carry === 'gio' && dist(d, HAY) < 3.5) { this.hold(''); this.n.gio++; this.belly = Math.min(100, this.belly + 45); this.ammo = Math.min(3, this.ammo + 2); this.add(300, 'Giò về tổ!', d.pos(), 'big'); sfx.munch(); this.act = { type: 'eat', t: 0, dur: 1.4, fired: true }; for (const m of this.men) if (m.chase > 0) this.quit(m); }
@@ -487,6 +487,8 @@ export class Game {
   protected noBite = false;
   /** Seconds the dog has stood still with nothing to do. */
   protected stillT = 0;
+  /** The automated play-through turns the nap off so long waits do not put the dog to sleep. */
+  noNap = false;
   protected context(): { label: string; icon: string; hot: boolean; run: () => void } {
     const d = this.dog;
     if (this.act?.type === 'sleep') return { label: 'Dậy', icon: 'wake', hot: false, run: () => this.endAct() };

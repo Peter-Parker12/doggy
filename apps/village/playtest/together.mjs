@@ -18,10 +18,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function player(name, map = 'xomque', w = 390, h = 844) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true }), p = await ctx.newPage(); p.setDefaultTimeout(90000); p.on('pageerror', (e) => check('no script errors', false, String(e)));
-  await p.addInitScript((m) => { localStorage.setItem('doggy.map', m); delete Element.prototype.requestFullscreen; }, map);
+  await p.addInitScript((m) => { for (const i of ['xomque', 'saigon', 'langchai', 'phuquoc', 'taynguyen', 'dongvan', 'quanmot']) localStorage.setItem('doggy.intro.' + i, '1'); localStorage.setItem('doggy.map', m); delete Element.prototype.requestFullscreen; }, map);
   await p.goto(`http://localhost:${PORT}/`); await p.waitForFunction(() => window.__doggy && !document.querySelector('#go').disabled);
   await p.fill('#name', name); if (name === 'Mít') await p.screenshot({ path: join(shots, 'together-title.png') });
-  await p.click('#go'); await p.evaluate(() => { __doggy.manual(); document.querySelector('#stay').click(); }); return p;
+  await p.click('#go'); await p.evaluate(() => { __doggy.manual(); __doggy.game.noNap = true; document.querySelector('#stay').click(); }); return p;
 }
 /** Lets real time pass for the network while every game's clock is stepped by hand. */
 const run = async (ps, sec) => { for (let t = 0; t < sec; t += 0.2) { await Promise.all(ps.map((p) => p.evaluate(() => __doggy.run(0.2)))); await sleep(60); } };
@@ -44,7 +44,7 @@ try {
 
   await at(a, 0.3, 10.9); await at(b, 0.3, 12.3, Math.PI); await at(c, -6, 4); await run(all, 0.8);
   const label = await a.evaluate(() => __doggy.game.context().label); check('near another player the gold button bites', label === 'Cắn', label);
-  await tap(a, 'act'); await run(all, 1.4); check('the bitten one feels it', (await b.evaluate(() => __doggy.game.act?.type)) === 'hit');
+  await tap(a, 'bite'); let hit = false; for (let i = 0; i < 8 && !hit; i++) { await run(all, 0.2); hit = (await b.evaluate(() => __doggy.game.act?.type)) === 'hit'; } check('the bitten one feels it', hit);
   check('no boss fight starts over it', await a.evaluate(() => !__doggy.game.foe));
   await run(all, 2.5); await at(a, 0.3, 10.9); await at(b, 0.3, 12.3, Math.PI); await run(all, 0.6); const pts = await b.evaluate(() => __doggy.game.score);
   await tap(a, 'lick'); await run(all, 1.8); check('a lick makes both happy', (await b.evaluate(() => __doggy.game.score)) > pts);

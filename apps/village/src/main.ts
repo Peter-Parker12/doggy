@@ -23,19 +23,24 @@ import { TayNguyen } from './taynguyen';
 import { Minimap } from './minimap';
 import { mountDress } from './dress';
 import { locked } from './look';
+import { initPerf, mark, tick as perfTick } from './perf';
 
+mark('imports');
 await initAccount(); // signed in: start from the saves on the server
 const account = mountAccount('tr');
 const canvas = document.querySelector<HTMLCanvasElement>('#c')!;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE.NoToneMapping;
-let ratio = Math.min(devicePixelRatio, 2);
+// Phones often report 3x: 2x already means four times the pixels of a normal screen, which is what slows a weak GPU, so touch devices start lower. The auto step-down below still applies.
+let ratio = Math.min(devicePixelRatio, matchMedia('(hover: none), (pointer: coarse)').matches ? 1.5 : 2);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 260);
 const here = MAPS.find((m) => m.id === savedMap())!, game = new { xomque: Game, saigon: Hem, langchai: LangChai, phuquoc: PhuQuoc, taynguyen: TayNguyen, dongvan: DongVan, quanmot: QuanMot }[here.id](camera, renderer);
 document.title = `Doggy: ${here.name}`; el.title.querySelector('.logo p')!.textContent = here.tag; el.map.querySelector('li:last-child')!.lastChild!.textContent = here.guide;
 el.where.append(...MAPS.map((m, i) => { const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(m === here)); b.dataset.m = m.id; b.textContent = `${i + 1}. ${m.name}`; b.onclick = () => { if (m !== here) goTo(m.id); }; return b; }));
 
+mark('game built');
+initPerf(here.id);
 const map = new Minimap(el.map, el.map.querySelector('canvas')!, game.mapArt());
 let W = 0, H = 0;
 function resize() {
@@ -125,19 +130,19 @@ const dressBtn = document.querySelector<HTMLButtonElement>('#dress')!;
   for (const n of ['pointerup', 'pointercancel']) el.title.addEventListener(n, (e) => { if ((e as PointerEvent).pointerId === id) id = -1; });
 }
 dressBtn.hidden = locked(); dressBtn.onclick = () => { game.dressA = game.dog.yaw; game.dressH = 0; dressing.hidden = false; foot.hidden = true; game.dressing = true; el.title.classList.add('dress'); };
-el.go.onclick = () => { account.hide(); startAudio(); el.title.hidden = true; el.hud.hidden = false; game.start(); intro(); if (together) { keep('doggy.ten', el.name.value); game.gang = pals = new Pals(game, here.id, cleanName(el.name.value)); } void goWide(); sfx.bark(1, 0.8, 0.15); sfx.bark(1.05, 0.8, 0.42); };
+el.go.onclick = () => { mark('tap start'); account.hide(); startAudio(); el.title.hidden = true; el.hud.hidden = false; game.start(); intro(); if (together) { keep('doggy.ten', el.name.value); game.gang = pals = new Pals(game, here.id, cleanName(el.name.value)); } void goWide(); sfx.bark(1, 0.8, 0.15); sfx.bark(1.05, 0.8, 0.42); };
 
-let last = 0, slow = 0, frames = 0, auto = true;
+let last = 0, slow = 0, frames = 0, auto = true, first = false;
 function frame(now: number) {
   if (auto) requestAnimationFrame(frame);
   const real = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, real); last = now;
   if (innerWidth !== W || innerHeight !== H) resize(); // some phones report the old size in the resize event
   pals?.tick(real); turnHint(); if (!game.paused) { readInput(); game.step(dt); }
-  renderer.render(game.scene, camera); if (game.started) map.draw(game); tickFloats(game.paused ? 0 : dt, camera, W, H);
+  renderer.render(game.scene, camera); if (game.started) map.draw(game); if (!first) { first = true; mark('first frame'); } perfTick(real, game.dog.x, game.dog.z, renderer.info.render.triangles, renderer.info.render.calls, game.started); tickFloats(game.paused ? 0 : dt, camera, W, H);
   // Drop resolution on phones that cannot keep up.
   if (game.started && !game.paused && ++frames > 40) { slow = slow * 0.97 + (real > 1 / 34 ? 1 : 0) * 0.03; if (slow > 0.6 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.78); slow = 0; frames = 0; resize(); } }
 }
-document.fonts.ready.then(() => { el.go.disabled = false; el.go.textContent = game.hasSave() ? 'Quậy tiếp' : here.go; });
+document.fonts.ready.then(() => { mark('button ready'); el.go.disabled = false; el.go.textContent = game.hasSave() ? 'Quậy tiếp' : here.go; });
 requestAnimationFrame(frame);
 
 // Hook for the automated play-through in tools/ (step the clock by hand, no waiting).
